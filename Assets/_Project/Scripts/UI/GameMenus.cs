@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Threading.Tasks;
+using BarOwner.Bar;
 using BarOwner.Networking;
 using BarOwner.Player;
 using BarOwner.Saving;
