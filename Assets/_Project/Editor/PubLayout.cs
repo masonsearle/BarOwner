@@ -12,6 +12,7 @@ using BarOwner.Networking;
 using BarOwner.Player;
 using BarOwner.Saving;
 using BarOwner.Staff;
+using BarOwner.UI;
 using Unity.Netcode;
 using UnityEditor;
 using UnityEngine;
