@@ -30,6 +30,18 @@ namespace BarOwner.Player
         /// <summary>Interact button currently down (for hold-to-use things like taps).</summary>
         public bool InteractHeld => GameplayActive && _interact != null && _interact.IsPressed();
 
+        /// <summary>F / d-pad up: talk to (or inspect) the person you're looking at.</summary>
+        public bool TalkPressed
+        {
+            get
+            {
+                if (!GameplayActive) return false;
+                bool key = Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame;
+                bool pad = Gamepad.current != null && Gamepad.current.dpad.up.wasPressedThisFrame;
+                return key || pad;
+            }
+        }
+
         /// <summary>Right mouse / left trigger: throw the held object.</summary>
         public bool ThrowPressed
         {

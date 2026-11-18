@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BarOwner.Bar;
 using BarOwner.Day;
 using BarOwner.Decor;
@@ -6,6 +7,7 @@ using BarOwner.Events;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using BarOwner.Staff;
+using BarOwner.UI;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -24,23 +26,43 @@ namespace BarOwner.Customers
         Drinking = 5,
         Leaving = 6,
         CausingTrouble = 7,
+        IdCheck = 8,
+    }
+
+    /// <summary>Who someone came in with.</summary>
+    public enum GroupKind : byte
+    {
+        None = 0,
+        Couple = 1,
+        Mates = 2,
+    }
+
+    /// <summary>Things you can say to a customer from the talk panel.</summary>
+    public enum TalkTopic : byte
+    {
+        Greet = 0,
+        HowsYourNight = 1,
+        Opinion = 2,
+        AboutYou = 3,
+        AskToLeave = 4,
     }
 
     /// <summary>
-    /// A pub customer. The SERVER runs the brain (NavMeshAgent pathing, patience, ordering, paying);
-    /// clients only see the synced state: position, speech bubble, patience bar, pint in hand, how
-    /// drunk they are, and a name tag if they're a regular.
+    /// A pub customer. The SERVER runs the brain (NavMeshAgent pathing, patience, ordering, paying,
+    /// chatting); clients only see the synced state: position, speech bubbles, patience bar, pint in
+    /// hand, how drunk they are, and a name tag if they're a regular. Their identity (name, age, job,
+    /// licence) is worked out from the synced seed on every machine (see <see cref="Identity"/>).
     ///
-    /// Visit: arrive → queue (if the bar is full) → order → get served or storm out → drink at a table
-    /// → maybe go back for another round (getting merrier each time) → leave the empty, go home.
-    /// Rowdy types who've had a few can start CAUSING TROUBLE: they wander about shouting and spoil the
-    /// atmosphere until someone chucks them out (a player, or a bouncer).
+    /// Visit: arrive → ID check at the door if a bouncer's on → queue → order → get served or storm
+    /// out → drink at a table, chatting to their mates or wandering over to talk to someone → maybe
+    /// another round (getting merrier) → leave the empty, go home. Arguments can turn into trouble.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public class Customer : NetworkBehaviour, IInteractable
+    public class Customer : NetworkBehaviour, IInteractable, ITalkable
     {
         [Header("Visuals")]
         [SerializeField] private Renderer bodyRenderer;
+        [SerializeField] private Renderer hairRenderer;
         [SerializeField] private Transform visualRoot;
         [SerializeField] private GameObject speechRoot;
         [SerializeField] private Text speech;
@@ -60,6 +82,7 @@ namespace BarOwner.Customers
         [SerializeField] private float serveRange = 3f;
         [SerializeField, Tooltip("Patience lost when you hand over the wrong thing.")] private float refusePenalty = 0.12f;
         [SerializeField, Tooltip("Drunkenness at which they're 'sloshed' (can be cut off; may kick off).")] private float sloshed = 0.7f;
+        [SerializeField, Tooltip("Seconds the bouncer spends looking at an ID.")] private float idCheckSeconds = 2.5f;
 
         private static readonly string[] TroubleLines =
         {
@@ -76,6 +99,10 @@ namespace BarOwner.Customers
         private readonly NetworkVariable<float> _drunk = new(0f);
         private readonly NetworkVariable<FixedString32Bytes> _regularName = new();
         private readonly NetworkVariable<DrinkType> _usual = new(DrinkType.None);
+        private readonly NetworkVariable<int> _visits = new(0);
+        private readonly NetworkVariable<int> _groupId = new(0);
+        private readonly NetworkVariable<GroupKind> _groupKind = new(GroupKind.None);
+        private readonly NetworkVariable<int> _surnameSeed = new(0);
 
         // Server-only brain state.
         private NavMeshAgent _agent;
@@ -86,26 +113,80 @@ namespace BarOwner.Customers
         private float _nextTroubleMove;
         private Vector3 _faceDirection;
         private Vector3 _glassDropPoint;
+        private Vector3 _seatPosition;
         private bool _hasDestination;
         private int _drinksHad;
         private int _regularId = -1;
         private float _worstMoodAtServe = 1f;
         private DrinkType _lastDrink = DrinkType.Lager;
         private bool _visitRecorded;
+        private bool _doorChecked;
+        private StaffWorker _doorman;
+        private float _idCheckDoneAt;
+        private string _pendingLine;
+        private float _pendingAt;
+        private float _nextChatAt;
+        private float _talkedUntil;
+        private Customer _mingleTarget;
+        private float _mingleUntil;
+        private readonly HashSet<ulong> _met = new();
 
         // Client-side visuals.
         private float _reactionUntil;
         private MaterialPropertyBlock _props;
+        private Identity _identity;
+        private (int seed, CustomerType type, int surname, bool regular) _identityKey = (int.MinValue, CustomerType.Local, 0, false);
 
         /// <summary>Every spawned customer (staff look for people waiting / causing trouble).</summary>
-        public static readonly System.Collections.Generic.List<Customer> All = new();
+        public static readonly List<Customer> All = new();
 
         public CustomerState State => _state.Value;
         public DrinkType WantsDrink => _wants.Value;
         public bool IsTroublemaker => _state.Value == CustomerState.CausingTrouble;
         public bool IsSloshed => _drunk.Value >= sloshed;
+        public float Drunkenness => _drunk.Value;
         public bool IsRegular => _regularName.Value.Length > 0;
+        public string RegularName => _regularName.Value.ToString();
+        public DrinkType Usual => _usual.Value;
+        public int Visits => _visits.Value;
+        public CustomerType Type => _type.Value;
+        public int Seed => _seed.Value;
+        public int GroupId => _groupId.Value;
+        public GroupKind Group => _groupKind.Value;
         private CustomerTraits Traits => CustomerTypes.Traits(_type.Value);
+
+        /// <summary>Name, age, licence and so on (the same on every machine).</summary>
+        public Identity Identity
+        {
+            get
+            {
+                var key = (_seed.Value, _type.Value, _surnameSeed.Value, IsRegular);
+                if (key != _identityKey)
+                {
+                    _identityKey = key;
+                    _identity = Identity.For(_seed.Value, _type.Value, _surnameSeed.Value, canBeUnderage: !IsRegular);
+                }
+                return _identity;
+            }
+        }
+
+        /// <summary>The name people call them by (regulars keep the name the pub knows them by).</summary>
+        public string DisplayName => IsRegular ? RegularName : Identity.FullName;
+
+        /// <summary>Hair colour for a hair shade (pensioners go grey). Used for the head and the licence photo.</summary>
+        public static Color HairColour(CustomerType type, int shade)
+        {
+            var hair = Identity.HairPalette[Mathf.Clamp(shade, 0, Identity.HairColours - 1)];
+            return type == CustomerType.Pensioner ? Color.Lerp(hair, new Color(0.85f, 0.85f, 0.85f), 0.8f) : hair;
+        }
+
+        /// <summary>The people they came in with (same group), if still here.</summary>
+        public IEnumerable<Customer> Mates()
+        {
+            if (_groupId.Value == 0) yield break;
+            foreach (var c in All)
+                if (c != this && c != null && c.IsSpawned && c._groupId.Value == _groupId.Value) yield return c;
+        }
 
         private void Awake()
         {
@@ -131,6 +212,7 @@ namespace BarOwner.Customers
                 _agent.enabled = true;
                 if (!_agent.Warp(transform.position))
                     Debug.LogWarning("[Customer] Spawned off the NavMesh. Did the CustomerDirector build it (navMeshRoot set)?");
+                _nextChatAt = Time.time + Random.Range(4f, 10f);
             }
         }
 
@@ -143,6 +225,7 @@ namespace BarOwner.Customers
             _seed.OnValueChanged -= OnLookChanged;
             _type.OnValueChanged -= OnTypeChanged;
             _regularName.OnValueChanged -= OnNameChanged;
+            CustomerPanel.OnCustomerGone(this);
             if (IsServer)
             {
                 RecordVisit(RegularsBook.VisitOutcome.Meh); // no-op if already recorded
@@ -153,17 +236,23 @@ namespace BarOwner.Customers
         // ================================================================ server brain
 
         /// <summary>SERVER: called by the director right after spawning.</summary>
-        public void ServerInit(CustomerDirector director, int seed, CustomerType type, RegularsBook.Regular regular)
+        public void ServerInit(CustomerDirector director, int seed, CustomerType type, RegularsBook.Regular regular,
+            int groupId = 0, GroupKind group = GroupKind.None, int surnameSeed = 0)
         {
             _director = director;
-            _seed.Value = seed;
             _type.Value = type;
+            _groupId.Value = groupId;
+            _groupKind.Value = groupId != 0 ? group : GroupKind.None;
+            _surnameSeed.Value = surnameSeed;
             if (regular != null)
             {
+                if (regular.seed != 0) seed = regular.seed; // same person, same face and licence every visit
                 _regularId = regular.id;
                 _usual.Value = (DrinkType)regular.favourite;
+                _visits.Value = regular.visits;
                 _regularName.Value = new FixedString32Bytes(regular.name.Length > 28 ? regular.name.Substring(0, 28) : regular.name);
             }
+            _seed.Value = seed;
 
             var traits = Traits;
             var rng = new System.Random(seed);
@@ -199,17 +288,30 @@ namespace BarOwner.Customers
             var clock = DayClock.Instance;
             bool closing = clock != null && !clock.IsServing;
             float dt = Time.deltaTime;
+            float talkingSlowdown = Time.time < _talkedUntil ? 0.3f : 1f; // chatting to the bar staff passes the time
+
+            // A reply in a conversation, said a moment after the other person spoke.
+            if (_pendingAt > 0f && Time.time >= _pendingAt)
+            {
+                _pendingAt = 0f;
+                if (_state.Value != CustomerState.Leaving) ReactRpc(_pendingLine);
+            }
 
             switch (_state.Value)
             {
                 case CustomerState.Arriving:
                     if (closing) { Leave(RegularsBook.VisitOutcome.Meh); break; }
+                    if (!_doorChecked && TryStartIdCheck()) break;
                     if (!_director.ServerRequestPlace(this)) Leave(RegularsBook.VisitOutcome.Meh);
+                    break;
+
+                case CustomerState.IdCheck:
+                    UpdateIdCheck(closing);
                     break;
 
                 case CustomerState.Queueing:
                     if (closing) { Leave(RegularsBook.VisitOutcome.Meh); break; }
-                    _patience.Value = Mathf.Max(0f, _patience.Value - _patienceRate * queuePatienceFactor * dt * TroubleStress());
+                    _patience.Value = Mathf.Max(0f, _patience.Value - _patienceRate * queuePatienceFactor * dt * TroubleStress() * talkingSlowdown);
                     if (_patience.Value <= 0f) StormOut();
                     break;
 
@@ -221,7 +323,7 @@ namespace BarOwner.Customers
                 case CustomerState.Ordering:
                     if (closing) { ReactRpc("Aw, closed already?"); Leave(RegularsBook.VisitOutcome.Meh); break; }
                     FaceTowards(_faceDirection);
-                    _patience.Value = Mathf.Max(0f, _patience.Value - _patienceRate * dt * TroubleStress());
+                    _patience.Value = Mathf.Max(0f, _patience.Value - _patienceRate * dt * TroubleStress() * talkingSlowdown);
                     if (_patience.Value <= 0f) StormOut();
                     break;
 
@@ -235,10 +337,17 @@ namespace BarOwner.Customers
                     break;
 
                 case CustomerState.Drinking:
-                    FaceTowards(_faceDirection);
+                    if (_mingleTarget != null) UpdateMingle();
+                    else if (Arrived()) FaceTowards(_faceDirection);
+
                     // At closing time they neck it.
                     if (Time.time >= _drinkUntil || (clock != null && clock.Phase == PubPhase.ClosingUp))
+                    {
+                        _mingleTarget = null;
                         FinishDrink(closing);
+                        break;
+                    }
+                    ServerChatTick();
                     break;
 
                 case CustomerState.CausingTrouble:
@@ -253,7 +362,7 @@ namespace BarOwner.Customers
                     {
                         _nextTroubleMove = Time.time + Random.Range(4f, 8f);
                         MoveTo(_director.RandomPublicPoint());
-                        ReactRpc(TroubleLines[Random.Range(0, TroubleLines.Length)]);
+                        ReactRpc(Shout(TroubleLines[Random.Range(0, TroubleLines.Length)]));
                     }
                     break;
 
@@ -271,11 +380,59 @@ namespace BarOwner.Customers
             return 1f + 0.5f * trouble;
         }
 
+        // ---------------------------------------------------------------- the door
+
+        /// <summary>If a bouncer is on the door, queue up to show them some ID first.</summary>
+        private bool TryStartIdCheck()
+        {
+            _doorChecked = true;
+            var staff = StaffManager.Instance;
+            _doorman = staff != null ? staff.ServerFindDoorman() : null;
+            if (_doorman == null) return false;
+
+            _state.Value = CustomerState.IdCheck;
+            _idCheckDoneAt = 0f;
+            MoveTo(staff.DoorCheckPosition);
+            return true;
+        }
+
+        private void UpdateIdCheck(bool closing)
+        {
+            if (closing) { Leave(RegularsBook.VisitOutcome.Meh); return; }
+            if (_doorman == null || !_doorman.IsSpawned) { _state.Value = CustomerState.Arriving; return; }
+            if (!Arrived()) return;
+
+            FaceTowards(_doorman.transform.position - transform.position);
+            if (_idCheckDoneAt <= 0f)
+            {
+                _idCheckDoneAt = Time.time + idCheckSeconds;
+                _doorman.ServerSay("ID please.");
+                ReactRpc(Identity.IsFake && Random.value < 0.5f ? "*hands over ID, not making eye contact*" : "*hands over ID*");
+                return;
+            }
+            if (Time.time < _idCheckDoneAt) return;
+
+            bool admitted = _doorman.ServerJudgeId(Identity);
+            if (admitted)
+            {
+                _doorman.ServerSay(IsRegular ? $"Evening, {DisplayName}." : "In you go.");
+                _state.Value = CustomerState.Arriving; // carry on in to the bar
+                return;
+            }
+
+            _doorman.ServerSay(Identity.IsFake ? "Nice try. This is fake. Off you go." : "Not tonight, pal.");
+            ReactRpc(Identity.IsFake ? "Aw, come ON! It's real!" : "Seriously?!");
+            PubLedger.Instance?.ServerRecordRefusedAtDoor(Identity.IsUnderage);
+            Leave(RegularsBook.VisitOutcome.Refused);
+        }
+
+        // ---------------------------------------------------------------- ordering
+
         private void BeginOrdering()
         {
-            // Regulars mostly have "the usual".
-            DrinkType wants = _usual.Value != DrinkType.None && Random.value < 0.8f
-                ? _usual.Value
+            // Regulars mostly have "the usual"; everyone leans towards their favourite.
+            DrinkType wants = _usual.Value != DrinkType.None && Random.value < 0.8f ? _usual.Value
+                : Random.value < 0.55f ? Identity.Favourite
                 : CustomerTypes.PickDrink(_type.Value, Tonight);
             var ledger = PubLedger.Instance;
             if (ledger != null && ledger.PriceRatio(wants) > EffectiveTolerance())
@@ -322,9 +479,9 @@ namespace BarOwner.Customers
                 return;
             }
 
-            // Another round? Happier people (and regulars) are more likely to stay.
-            bool fancyAnother = !closing && _drinksHad < traits.MaxDrinks && _worstMoodAtServe > 0.3f
-                                && Random.value < 0.75f - 0.15f * _drinksHad + (IsRegular ? 0.15f : 0f);
+            // Another round? Happier people (and regulars) are more likely to stay; groups go home together.
+            bool fancyAnother = !closing && _drinksHad < traits.MaxDrinks && _worstMoodAtServe > 0.3f && !GroupHeadingHome()
+                                && Random.value < 0.75f - 0.15f * _drinksHad + (IsRegular ? 0.15f : 0f) + (_groupId.Value != 0 ? 0.1f : 0f);
             if (fancyAnother)
             {
                 _director.ServerReleaseEverything(this);
@@ -336,8 +493,15 @@ namespace BarOwner.Customers
             Leave(_worstMoodAtServe > 0.4f ? RegularsBook.VisitOutcome.Happy : RegularsBook.VisitOutcome.Meh);
         }
 
+        private bool GroupHeadingHome()
+        {
+            foreach (var m in Mates()) if (m._state.Value == CustomerState.Leaving) return true;
+            return false;
+        }
+
         private void StartTrouble()
         {
+            _mingleTarget = null;
             _director.ServerReleaseEverything(this);
             _state.Value = CustomerState.CausingTrouble;
             _nextTroubleMove = 0f;
@@ -363,13 +527,19 @@ namespace BarOwner.Customers
         private void Leave(RegularsBook.VisitOutcome outcome)
         {
             RecordVisit(outcome);
+            _mingleTarget = null;
             _director.ServerReleaseEverything(this);
             _wants.Value = DrinkType.None;
             _state.Value = CustomerState.Leaving;
             MoveTo(_director.ExitPosition);
+
+            // Their mates drink up and follow them out (unless they were thrown out: then mates stay, sheepishly).
+            if (outcome == RegularsBook.VisitOutcome.Happy || outcome == RegularsBook.VisitOutcome.Meh)
+                foreach (var m in Mates())
+                    if (m._state.Value == CustomerState.Drinking) m._drinkUntil = Mathf.Min(m._drinkUntil, Time.time + Random.Range(3f, 8f));
         }
 
-        /// <summary>Regulars update their loyalty; happy strangers might become regulars.</summary>
+        /// <summary>Regulars update their loyalty; happy strangers might become regulars; mates become friends.</summary>
         private void RecordVisit(RegularsBook.VisitOutcome outcome)
         {
             if (_visitRecorded) return;
@@ -382,34 +552,216 @@ namespace BarOwner.Customers
                 book.OnVisitEnded(_regularId, outcome);
                 if (outcome == RegularsBook.VisitOutcome.Happy) PubLedger.Instance?.ServerRecordRegularHappy();
             }
-            else if (outcome == RegularsBook.VisitOutcome.Happy && _drinksHad > 0)
+            else if (outcome == RegularsBook.VisitOutcome.Happy && _drinksHad > 0 && !Identity.IsUnderage)
             {
-                book.MaybeRecruit(_type.Value, _lastDrink, 0.15f + 0.1f * _drinksHad);
+                var recruited = book.MaybeRecruit(_type.Value, _lastDrink, _seed.Value, Identity.FullName, 0.15f + 0.1f * _drinksHad);
+                if (recruited != null) _regularId = recruited.id;
+            }
+
+            // People who came in together (or got chatting) and are both regulars now know each other.
+            if (_regularId >= 0)
+            {
+                foreach (var m in Mates()) if (m._regularId >= 0) book.ServerNoteFriends(_regularId, m._regularId);
+                foreach (var c in All)
+                    if (c != this && c._regularId >= 0 && _met.Contains(c.NetworkObjectId)) book.ServerNoteFriends(_regularId, c._regularId);
             }
         }
 
-        private void MoveTo(Vector3 position)
+        // ---------------------------------------------------------------- chatting (server)
+
+        /// <summary>SERVER: say something in a moment (a reply in a conversation).</summary>
+        private void SayLater(string line, float delay)
         {
-            if (!_agent.enabled || !_agent.isOnNavMesh) return;
-            _agent.SetDestination(position);
-            _hasDestination = true;
+            _pendingLine = line;
+            _pendingAt = Time.time + delay;
         }
 
-        private bool Arrived()
+        private void ServerChatTick()
         {
-            if (!_hasDestination || !_agent.enabled || !_agent.isOnNavMesh) return true;
-            if (_agent.pathPending) return false;
-            return _agent.remainingDistance <= _agent.stoppingDistance + 0.2f;
+            if (Time.time < _nextChatAt || Time.time < _talkedUntil || _pendingAt > 0f) return;
+            _nextChatAt = Time.time + Random.Range(7f, 14f);
+            if (Random.value < 0.3f) return; // a comfortable silence
+
+            Customer partner = _mingleTarget;
+            bool stranger = partner != null;
+            if (partner == null) partner = NearestDrinker(4f, mates: true);
+            if (partner == null && Random.value < 0.35f) { partner = NearestDrinker(2.4f, mates: false); stranger = partner != null; }
+            if (partner == null)
+            {
+                MaybeStartMingle();
+                return;
+            }
+            if (partner._pendingAt > 0f || Time.time < partner._talkedUntil) return; // they're busy
+
+            bool couple = _groupKind.Value == GroupKind.Couple && partner._groupId.Value == _groupId.Value;
+            float heat = (Traits.Rowdiness + partner.Traits.Rowdiness) * 0.5f + (couple ? 0.08f : 0f);
+            bool argue = _drunk.Value > 0.45f && partner._drunk.Value > 0.3f && Random.value < heat * _drunk.Value;
+
+            (string a, string b) = argue ? Chatter.PickArgument()
+                : stranger && !_met.Contains(partner.NetworkObjectId) ? Chatter.PickIntroduction()
+                : Chatter.PickChat(_type.Value, couple);
+            if (stranger)
+            {
+                _met.Add(partner.NetworkObjectId);
+                partner._met.Add(NetworkObjectId);
+            }
+
+            ReactRpc(argue ? Shout(a) : Chatter.Slur(a, _drunk.Value));
+            partner.SayLater(argue ? Shout(b) : Chatter.Slur(b, partner._drunk.Value), 2.6f);
+            partner._nextChatAt = Mathf.Max(partner._nextChatAt, Time.time + 6f);
+
+            // A heated row between two sloshed people can boil over.
+            if (argue && IsSloshed && Random.value < Traits.Rowdiness * 0.5f) StartTrouble();
         }
 
-        private void FaceTowards(Vector3 direction)
+        private Customer NearestDrinker(float range, bool mates)
         {
-            direction.y = 0f;
-            if (direction.sqrMagnitude < 0.001f) return;
-            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), 6f * Time.deltaTime);
+            Customer best = null;
+            float bestDist = range;
+            foreach (var c in All)
+            {
+                if (c == this || c == null || !c.IsSpawned || c._state.Value != CustomerState.Drinking) continue;
+                bool isMate = _groupId.Value != 0 && c._groupId.Value == _groupId.Value;
+                if (isMate != mates) continue;
+                float d = Vector3.Distance(c.transform.position, transform.position);
+                if (d < bestDist) { bestDist = d; best = c; }
+            }
+            return best;
         }
 
-        // ================================================================ players (IInteractable)
+        /// <summary>Sociable types sometimes get up and wander over to talk to someone.</summary>
+        private void MaybeStartMingle()
+        {
+            float chance = _type.Value switch
+            {
+                CustomerType.Student => 0.35f,
+                CustomerType.Local => 0.3f,
+                CustomerType.Lad => 0.3f,
+                CustomerType.SportsFan => 0.25f,
+                CustomerType.OfficeWorker => 0.15f,
+                _ => 0.08f,
+            } + _drunk.Value * 0.2f;
+            if (Random.value > chance) return;
+
+            var options = new List<Customer>();
+            foreach (var c in All)
+            {
+                if (c == this || c == null || !c.IsSpawned || c._state.Value != CustomerState.Drinking || c._mingleTarget != null) continue;
+                if (_groupId.Value != 0 && c._groupId.Value == _groupId.Value) continue;
+                if (Vector3.Distance(c.transform.position, transform.position) > 14f) continue;
+                options.Add(c);
+            }
+            if (options.Count == 0) return;
+
+            _mingleTarget = options[Random.Range(0, options.Count)];
+            _mingleUntil = Time.time + Random.Range(18f, 30f);
+            _nextChatAt = Time.time + 1f;
+            Vector3 toMe = transform.position - _mingleTarget.transform.position;
+            toMe.y = 0f;
+            Vector3 stand = _mingleTarget.transform.position + (toMe.sqrMagnitude > 0.01f ? toMe.normalized : Vector3.back) * 0.9f;
+            MoveTo(NavMesh.SamplePosition(stand, out var hit, 1f, NavMesh.AllAreas) ? hit.position : stand);
+        }
+
+        private void UpdateMingle()
+        {
+            if (_mingleTarget == null || !_mingleTarget.IsSpawned || _mingleTarget._state.Value != CustomerState.Drinking
+                || Time.time >= _mingleUntil)
+            {
+                _mingleTarget = null;
+                MoveTo(_seatPosition); // back to my seat
+                return;
+            }
+            if (Arrived()) FaceTowards(_mingleTarget.transform.position - transform.position);
+        }
+
+        // ---------------------------------------------------------------- talking to players
+
+        /// <summary>CLIENT: ask them something (from the talk panel). The answer comes back as a speech line.</summary>
+        public void ClientAsk(TalkTopic topic) => AskRpc(topic);
+
+        [Rpc(SendTo.Server)]
+        private void AskRpc(TalkTopic topic, RpcParams rpcParams = default)
+        {
+            if (_state.Value == CustomerState.Leaving) return;
+            var sender = NetworkManager.ConnectedClients.TryGetValue(rpcParams.Receive.SenderClientId, out var client) ? client.PlayerObject : null;
+            if (sender == null || Vector3.Distance(sender.transform.position, transform.position) > 4f) return;
+
+            _talkedUntil = Time.time + 12f;
+            _pendingAt = 0f;
+            var id = Identity;
+            string line;
+            switch (topic)
+            {
+                case TalkTopic.Greet:
+                    line = IsTroublemaker ? Shout("What do YOU want?!")
+                        : id.IsFake && Random.value < 0.5f ? "Oh! Er... hi. Is there a problem?"
+                        : IsRegular ? (Random.value < 0.5f ? "Alright! Usual spot, usual pint." : "Good to see you!")
+                        : Chatter.Slur(Random.value < 0.5f ? "Alright?" : "Hiya.", _drunk.Value);
+                    break;
+                case TalkTopic.HowsYourNight:
+                    bool waiting = _state.Value == CustomerState.Ordering || _state.Value == CustomerState.Queueing;
+                    line = Chatter.HowsYourNight(waiting ? _patience.Value : 1f, _drunk.Value, IsTroublemaker, _drinksHad);
+                    break;
+                case TalkTopic.Opinion:
+                    if (IsTroublemaker) { line = Shout("This place is a DUMP, that's what I think!"); break; }
+                    var ledger = PubLedger.Instance;
+                    DrinkType drink = _wants.Value != DrinkType.None ? _wants.Value : _lastDrink;
+                    int trouble = 0;
+                    foreach (var c in All) if (c != this && c.IsTroublemaker) trouble++;
+                    var context = new Chatter.OpinionContext
+                    {
+                        Type = _type.Value,
+                        Drink = drink,
+                        PriceRatio = ledger != null ? ledger.PriceRatio(drink) : 1f,
+                        Tolerance = EffectiveTolerance(),
+                        WorstMood = _worstMoodAtServe,
+                        HasBeenServed = _drinksHad > 0 || _holding.Value != DrinkType.None,
+                        Ambience = Atmosphere.Instance != null ? Atmosphere.Instance.Normalised : 0f,
+                        Troublemakers = trouble,
+                        Tonight = Tonight,
+                        Drunk = _drunk.Value,
+                        IsRegular = IsRegular,
+                    };
+                    line = Chatter.Opinion(context);
+                    break;
+                case TalkTopic.AboutYou:
+                    line = IsTroublemaker ? Shout("None of your business!")
+                        : id.IsFake && Random.value < 0.4f ? $"I'm... {id.CardAge}. Definitely {id.CardAge}. At uni."
+                        : Chatter.Slur(Chatter.AboutMe(id, IsRegular, _visits.Value), _drunk.Value);
+                    break;
+                case TalkTopic.AskToLeave:
+                    ServerAskedToLeave();
+                    return;
+                default:
+                    return;
+            }
+            ReactRpc(line);
+        }
+
+        /// <summary>You asked them to leave: right call for troublemakers and kids, rude for anyone else.</summary>
+        private void ServerAskedToLeave()
+        {
+            if (IsTroublemaker) { ServerEject(byBouncer: false); return; }
+            var ledger = PubLedger.Instance;
+            if (Identity.IsUnderage)
+            {
+                ReactRpc("Aw man... how did you know?");
+                ledger?.ServerRecordRefusedUnderage();
+            }
+            else if (IsSloshed)
+            {
+                ReactRpc("Fine. I know when I'm not wanted. *hic*");
+                ledger?.ServerRecordCutOff();
+            }
+            else
+            {
+                ReactRpc("What?! What've I done?! I'm never coming back here!");
+                ledger?.ServerRecordWronglyRefused();
+            }
+            Leave(RegularsBook.VisitOutcome.Refused);
+        }
+
+        // ================================================================ players (IInteractable / ITalkable)
 
         public string GetPrompt(PlayerInteractor interactor)
         {
@@ -430,6 +782,11 @@ namespace BarOwner.Customers
             if (glass != null) ServeRpc(glass.NetworkObject);
             else if (IsSloshed) CutOffRpc();
         }
+
+        public string GetTalkPrompt(PlayerInteractor interactor) =>
+            IsSpawned && _state.Value != CustomerState.Leaving ? $"Talk to {DisplayName}" : null;
+
+        public void Talk(PlayerInteractor interactor) => CustomerPanel.Open(this);
 
         [Rpc(SendTo.Server)]
         private void ChuckOutRpc()
@@ -482,7 +839,7 @@ namespace BarOwner.Customers
             ServerCompleteServe(drink, fill, staff);
         }
 
-        /// <summary>SERVER: take payment, then go and sit down with the drink.</summary>
+        /// <summary>SERVER: take payment, then go and sit down with the drink (near their mates if they can).</summary>
         private void ServerCompleteServe(DrinkType wanted, float fill, StaffWorker staff)
         {
             var ledger = PubLedger.Instance;
@@ -516,6 +873,7 @@ namespace BarOwner.Customers
             BarTill.Instance?.ServerDeposit(paid + tip - skimmed, transform.position + Vector3.up * 2f);
             ledger?.ServerRecordSale(paid, tip, shortPint);
             if (skimmed > 0) ledger?.ServerRecordSkimmed(skimmed);
+            if (Identity.IsUnderage) ledger?.ServerRecordUnderageServed(); // you'd better hope licensing don't find out
             ReactRpc($"{line}  (+{Money.Format(paid + tip)})");
 
             _worstMoodAtServe = Mathf.Min(_worstMoodAtServe, shortPint ? _patience.Value * 0.6f : _patience.Value);
@@ -537,9 +895,33 @@ namespace BarOwner.Customers
                 _glassDropPoint = seat + Vector3.up * 0.1f + transform.forward * 0.4f;
             }
 
+            _seatPosition = seat;
             _state.Value = CustomerState.WalkingToSeat;
             MoveTo(seat);
         }
+
+        private void MoveTo(Vector3 position)
+        {
+            if (!_agent.enabled || !_agent.isOnNavMesh) return;
+            _agent.SetDestination(position);
+            _hasDestination = true;
+        }
+
+        private bool Arrived()
+        {
+            if (!_hasDestination || !_agent.enabled || !_agent.isOnNavMesh) return true;
+            if (_agent.pathPending) return false;
+            return _agent.remainingDistance <= _agent.stoppingDistance + 0.2f;
+        }
+
+        private void FaceTowards(Vector3 direction)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.001f) return;
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(direction), 6f * Time.deltaTime);
+        }
+
+        private static string Shout(string line) => $"<color=#ff6b5a>{line}</color>";
 
         // ================================================================ visuals (everyone)
 
@@ -547,8 +929,9 @@ namespace BarOwner.Customers
         private void ReactRpc(string line)
         {
             if (speech != null) speech.text = line;
-            _reactionUntil = Time.time + 2.5f;
+            _reactionUntil = Time.time + Mathf.Clamp(1.5f + line.Length * 0.045f, 2.5f, 6f);
             RefreshVisuals();
+            CustomerPanel.OnCustomerSaid(this, line);
         }
 
         private void ClientTick()
@@ -582,7 +965,7 @@ namespace BarOwner.Customers
         private void OnHoldingChanged(DrinkType previous, DrinkType current) => RefreshVisuals();
         private void OnLookChanged(int previous, int current) => ApplyLook();
         private void OnTypeChanged(CustomerType previous, CustomerType current) => ApplyLook();
-        private void OnNameChanged(FixedString32Bytes previous, FixedString32Bytes current) => RefreshVisuals();
+        private void OnNameChanged(FixedString32Bytes previous, FixedString32Bytes current) { ApplyLook(); RefreshVisuals(); }
 
         private void RefreshVisuals()
         {
@@ -624,7 +1007,13 @@ namespace BarOwner.Customers
                 _props.SetColor("_BaseColor", traits.Outfits[rng.Next(traits.Outfits.Length)]);
                 bodyRenderer.SetPropertyBlock(_props);
             }
-            float height = (0.92f + 0.14f * (float)rng.NextDouble()) * traits.Height;
+            if (hairRenderer != null)
+            {
+                hairRenderer.GetPropertyBlock(_props);
+                _props.SetColor("_BaseColor", HairColour(_type.Value, Identity.HairShade));
+                hairRenderer.SetPropertyBlock(_props);
+            }
+            float height = (0.92f + 0.14f * (float)rng.NextDouble()) * traits.Height * (Identity.IsUnderage ? 0.96f : 1f);
             transform.localScale = new Vector3(1f, height, 1f);
         }
     }

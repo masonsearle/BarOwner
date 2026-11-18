@@ -896,6 +896,7 @@ namespace BarOwner.EditorTools
             SetRefs(manager, "idleSpots", Marker("Idle_0", new Vector3(-3.0f, 0f, 2.0f)), Marker("Idle_1", new Vector3(-4.4f, 0f, 2.0f)), Marker("Idle_2", new Vector3(-5.8f, 0f, 2.0f)));
             SetRef(manager, "glassReturnPoint", Marker("GlassReturn", new Vector3(-6.6f, 0f, 2.0f)));
             SetRef(manager, "securitySpot", Marker("Bouncer", new Vector3(-3.6f, 0f, -5.1f)));
+            SetRef(manager, "doorCheckSpot", Marker("DoorCheck", new Vector3(-5.0f, 0f, -5.1f)));
             var so = new SerializedObject(manager);
             so.FindProperty("staffLaneZ").floatValue = 1.95f;
             so.ApplyModifiedPropertiesWithoutUndo();

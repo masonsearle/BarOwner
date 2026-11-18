@@ -95,7 +95,27 @@ Each milestone ends in a playable build, tested in co-op.
 | ✅ M6 | Staff & rota | Hire, rota grid, staff AI serve/clean, wages |
 | **M7** | **Decor & theme nights** | Furniture placement mode, ambience, theme night scheduling |
 | **M8** | **Vertical slice** | Corner pub level + progression ✔, menus + online co-op (join codes) ✔ (in progress); audio + feel, art polish, Steam page |
-| **M9** | **Living pub: NPC personalities** | ✔ Phase 1: 6 customer types (local, student, office worker, pensioner, lad, sports fan) drawn by time of day and theme night; several rounds and drunkenness; troublemakers (chuck out / cut off); bouncer staff role; saved named regulars who order "the usual". Next: moods, groups of friends, toilets/incidents, "too little space behind the bar" as a staffing mechanic |
+| ✅ M9 | Living pub: NPC personalities | 6 customer types drawn by time of day and theme night; several rounds and drunkenness; troublemakers (chuck out / cut off); bouncer staff role; saved named regulars who order "the usual" |
+| **M10** | **Social pub** | ✔ Phase 1: every customer has an identity (name, age, job, town, favourite drink) and a UK driving licence you can inspect (F); fake IDs with tells (expired, misspelt, no hologram, wrong photo); bouncers ID-check at the door; licensing fines for serving under-18s; talk to customers (how's your night, opinion of the pub, about them, ask to leave); couples and groups of mates arrive and sit together; customers chat, argue (can boil over into trouble) and wander over to talk to strangers; regulars remember friends and come in together. Next: moods that change over the night, gossip/reviews, regulars' life events, seating on stools/chairs with sit animations |
+| M11 | Staff personalities | Reliability (no-shows, late), preferred days off and how often they'll work, morale/fatigue, student staff around exams, personalities that clash, raises, sick days, references |
+| M12 | Pub games & gambling | Darts, pool, fruit machine, quiz machine; customers play each other; you can play them too; tournaments and leagues as theme nights |
+| M13 | Food & kitchen | Kitchen expansion: menu, cooking, chef staff, food hygiene inspections, Sunday roasts |
+| M14 | Beer garden & outdoor | Garden seating, weather, summer trade, BBQs, smokers' corner |
+| M15 | Pub identity & upgrades | Specialise the pub (sports bar, gastropub, music venue, real-ale house, student bar): each draws a different crowd, unlocks its own upgrades, decor and events |
+| M16 | Art & character pass | Final character models (made by the developer once the features are settled), animations: sitting on chairs and stools, drinking, gesturing while talking, walking over to friends |
+
+## Vision: the living pub (from the developer)
+The aim is total immersion: every feature a real pub has, so the pub feels alive and every punter is a person.
+- **People, not punters.** Each customer has a name, age, job, home town and favourite drink, shown on
+  their ID (driving licence) when you inspect them. You can have a conversation with anyone.
+- **Relationships.** Customers form relationships: couples, friend groups, people who meet in your pub and
+  become mates. They chat to each other, argue, walk around to talk to people, use the chairs and stools.
+- **Opinions.** Customers have views on your pub (prices, service, decor, what's missing) and tell you if you ask.
+- **The door.** Bouncers check IDs for age and spot fakes; underage drinkers are a real risk to your licence.
+- **Staff are people too.** Personalities, reliability (students no-show), preferred days off, they don't
+  want to work every day.
+- **Later:** food, beer garden, games (darts, pool), gambling (fruit machines), and choosing what kind of pub
+  you become (with upgrades that suit that type).
 
 ## Decisions
 - **Setting: a British pub.** Pints, £ (prices stored in pence), lager/bitter/cider on tap, quiz nights, "last orders".

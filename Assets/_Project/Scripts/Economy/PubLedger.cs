@@ -33,6 +33,7 @@ namespace BarOwner.Economy
         // Today's numbers (server only; summarised in the report).
         private int _sales, _tips, _deposits, _kegCosts, _wages, _skimmed, _decor, _entertainment, _building, _openingBalance;
         private int _served, _walkouts, _pricedOut, _shortPints;
+        private int _refusedAtDoor, _underageAtDoor, _underageServed, _refusedUnderage, _wronglyRefused;
         private int _troubleStarted, _troubleUnresolved, _ejected, _cutOff, _regularsHappy, _newRegulars, _regularsLost;
 
         public float Reputation => _reputation.Value;
@@ -97,6 +98,7 @@ namespace BarOwner.Economy
             if (!IsServer) return;
             _sales = _tips = _deposits = _kegCosts = _wages = _skimmed = _decor = _entertainment = _building = 0;
             _served = _walkouts = _pricedOut = _shortPints = 0;
+            _refusedAtDoor = _underageAtDoor = _underageServed = _refusedUnderage = _wronglyRefused = 0;
             _troubleStarted = _troubleUnresolved = _ejected = _cutOff = _regularsHappy = _newRegulars = _regularsLost = 0;
             _openingBalance = BarTill.Instance != null ? BarTill.Instance.Pence : 0;
         }
@@ -125,6 +127,13 @@ namespace BarOwner.Economy
         public void ServerRecordRegularHappy() => _regularsHappy++;
         public void ServerRecordNewRegular() => _newRegulars++;
         public void ServerRecordRegularLost() => _regularsLost++;
+        public void ServerRecordRefusedAtDoor(bool underage) { _refusedAtDoor++; if (underage) _underageAtDoor++; }
+        public void ServerRecordUnderageServed() => _underageServed++;
+        public void ServerRecordRefusedUnderage() => _refusedUnderage++;
+        public void ServerRecordWronglyRefused() => _wronglyRefused++;
+
+        [SerializeField, Tooltip("Fine if licensing catch you serving under-18s.")] private int underageFinePence = 15000;
+        [SerializeField, Tooltip("Chance per under-18 served that licensing find out.")] private float licensingCatchChance = 0.3f;
 
         /// <summary>SERVER: close the books, move reputation, and show everyone the report.</summary>
         public void ServerEndDay(int day)
@@ -134,7 +143,17 @@ namespace BarOwner.Economy
             int customers = _served + _walkouts + _pricedOut;
             float satisfaction = customers == 0 ? 0f
                 : (_served - 2f * _walkouts - 0.5f * _pricedOut - 0.5f * _shortPints - 1.5f * _troubleUnresolved
-                   + 0.5f * _regularsHappy) / customers;
+                   + 0.5f * _regularsHappy - 1.5f * _wronglyRefused + 0.5f * (_refusedUnderage + _underageAtDoor)) / customers;
+
+            // Licensing: did anyone notice you serving kids?
+            int caught = 0;
+            for (int i = 0; i < _underageServed; i++) if (UnityEngine.Random.value < licensingCatchChance) caught++;
+            int fine = caught > 0 ? underageFinePence * caught : 0;
+            if (fine > 0)
+            {
+                BarTill.Instance?.ServerSpend(Mathf.Min(fine, Mathf.Max(0, BarTill.Instance.Pence)), transform.position);
+                satisfaction -= 0.3f * caught;
+            }
             float before = _reputation.Value;
             float ambienceBonus = customers > 0 && Atmosphere.Instance != null ? Atmosphere.Instance.Normalised * 0.15f : 0f;
             float change = Mathf.Clamp(satisfaction * 0.5f + ambienceBonus, -0.5f, 0.6f);
@@ -153,6 +172,13 @@ namespace BarOwner.Economy
             if (_troubleStarted > 0)
                 sb.AppendLine($"Trouble      {_troubleStarted}  (chucked out {_ejected}{(_troubleUnresolved > 0 ? $", <color=#ff8866>{_troubleUnresolved} never dealt with</color>" : "")})");
             if (_cutOff > 0) sb.AppendLine($"Cut off      {_cutOff}");
+            if (_refusedAtDoor > 0) sb.AppendLine($"Door         {_refusedAtDoor} turned away{(_underageAtDoor > 0 ? $" ({_underageAtDoor} under 18)" : "")}");
+            if (_refusedUnderage > 0) sb.AppendLine($"Kids spotted {_refusedUnderage} asked to leave");
+            if (_wronglyRefused > 0) sb.AppendLine($"<color=#ff8866>Turfed out   {_wronglyRefused} who'd done nothing wrong</color>");
+            if (_underageServed > 0)
+                sb.AppendLine(fine > 0
+                    ? $"<color=#ff8866>LICENSING    caught you serving under-18s: fined {Money.Format(fine)}</color>"
+                    : $"<color=#ffcc66>Served {_underageServed} under-18{(_underageServed > 1 ? "s" : "")}... got away with it this time</color>");
             if (_regularsHappy > 0 || _newRegulars > 0 || _regularsLost > 0)
                 sb.AppendLine($"Regulars     {_regularsHappy} happy · {_newRegulars} new{(_regularsLost > 0 ? $" · {_regularsLost} lost" : "")}");
             sb.AppendLine();
@@ -164,9 +190,10 @@ namespace BarOwner.Economy
             if (_entertainment > 0) sb.AppendLine($"Entertainment -{Money.Format(_entertainment)}");
             if (_decor > 0) sb.AppendLine($"Furniture    -{Money.Format(_decor)}");
             if (_building > 0) sb.AppendLine($"Building work -{Money.Format(_building)}");
+            if (fine > 0) sb.AppendLine($"Fines        -{Money.Format(fine)}");
             // Staff don't confess; the till just comes up short.
             if (_skimmed > 0) sb.AppendLine($"<color=#ff8866>Till short   -{Money.Format(_skimmed)}  (someone's light-fingered...)</color>");
-            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _wages - _skimmed - _entertainment - _decor - _building)}</b>");
+            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _wages - _skimmed - _entertainment - _decor - _building - fine)}</b>");
             sb.AppendLine();
             sb.AppendLine($"Till         {Money.Format(_openingBalance)} -> {Money.Format(closing)}");
             if (Atmosphere.Instance != null) sb.AppendLine($"Ambience     {Atmosphere.Instance.Ambience:0}/{Atmosphere.Max:0}");

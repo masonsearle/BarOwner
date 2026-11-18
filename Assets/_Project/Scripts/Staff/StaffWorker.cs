@@ -302,7 +302,37 @@ namespace BarOwner.Staff
 
             _task = Task.None;
             MoveTo(_manager.SecurityPosition);
-            if (Arrived(0.5f)) FaceTowards(Vector3.forward);
+            if (Arrived(0.5f))
+            {
+                Vector3 toDoor = _manager.DoorCheckPosition - transform.position;
+                toDoor.y = 0f;
+                if (toDoor.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(toDoor);
+            }
+        }
+
+        /// <summary>A bouncer standing at their post with nothing else on (free to check IDs).</summary>
+        public bool IsOnDoor => _data.JobRole == StaffRole.Bouncer && _task == Task.None && _manager != null
+                                && HorizontalDistance(_manager.SecurityPosition) < 1.2f;
+
+        /// <summary>SERVER: say something (shown above their head).</summary>
+        public void ServerSay(string line) => SetStatus(line);
+
+        /// <summary>
+        /// SERVER: look at someone's licence. Genuine IDs pass; a fake is spotted more often by a
+        /// sharper (faster) bouncer, and some tells are easier to catch than others.
+        /// </summary>
+        public bool ServerJudgeId(in Identity id)
+        {
+            if (!id.IsFake) return true;
+            float sharp = 0.35f + 0.12f * _data.Speed; // Speed 1..5 → 47%..95%
+            float tellBonus = id.Tell switch
+            {
+                FakeTell.Expired => 0.1f,
+                FakeTell.Misspelt => 0.05f,
+                FakeTell.WrongPhoto => 0f,
+                _ => -0.1f, // missing hologram is easy to miss in a dark doorway
+            };
+            return Random.value > sharp + tellBonus;
         }
 
         private void HeadToCustomerWithPint()

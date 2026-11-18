@@ -52,6 +52,8 @@ namespace BarOwner.Customers
         private Customer[] _seatOccupants;
         private float _nextSpawnAt;
         private bool _wasAccepting;
+        private int _nextGroupId = 1;
+        private readonly List<(float at, CustomerType type, RegularsBook.Regular regular, int groupId, GroupKind kind, int surnameSeed)> _pendingArrivals = new();
         private NavMeshDataInstance _navMesh;
         private NavMeshData _navData;
 
@@ -126,9 +128,18 @@ namespace BarOwner.Customers
             if (accepting && !_wasAccepting) _nextSpawnAt = Time.time + 2f; // first customer soon after opening
             _wasAccepting = accepting;
 
+            // Group members follow the first one in, a moment apart.
+            for (int i = _pendingArrivals.Count - 1; i >= 0; i--)
+            {
+                var p = _pendingArrivals[i];
+                if (Time.time < p.at) continue;
+                _pendingArrivals.RemoveAt(i);
+                if (accepting) SpawnOne(p.type, p.regular, p.groupId, p.kind, p.surnameSeed, Random.Range(int.MinValue, int.MaxValue));
+            }
+
             if (!accepting || _active.Count >= maxCustomers || Time.time < _nextSpawnAt) return;
 
-            SpawnCustomer();
+            SpawnArrival(clock.Hour);
             // Word gets around: a 5-star pub draws customers ~2.5x as often as a 0-star dive.
             float reputation = PubLedger.Instance != null ? PubLedger.Instance.Reputation : 1f;
             float popularity = Mathf.Lerp(1.5f, 0.6f, reputation / 5f);
@@ -150,21 +161,63 @@ namespace BarOwner.Customers
             return Mathf.Lerp(quietInterval, busyInterval, busyness);
         }
 
-        private void SpawnCustomer()
+        /// <summary>Someone (or a couple, or a gang of mates) walks in.</summary>
+        private void SpawnArrival(float hour)
+        {
+            var night = EventSchedule.Instance != null ? EventSchedule.Instance.Tonight : ThemeNight.None;
+            var book = RegularsBook.Instance;
+
+            // A regular popping in, maybe bringing one of their mates from the pub.
+            var regular = book != null ? book.PickVisitor(hour, night) : null;
+            if (regular != null)
+            {
+                var friend = book.PickFriendOf(regular, 0.4f);
+                int gid = friend != null ? _nextGroupId++ : 0;
+                SpawnOne((CustomerType)regular.type, regular, gid, GroupKind.Mates, 0, 0);
+                if (friend != null) QueueArrival((CustomerType)friend.type, friend, gid, GroupKind.Mates, 0, 1.2f);
+                return;
+            }
+
+            var type = CustomerTypes.Pick(hour, night);
+            int room = maxCustomers - _active.Count;
+            float evening = hour >= 17f ? 1f : 0.5f;
+
+            // Couples: most types, any time.
+            if (room >= 2 && type != CustomerType.Lad && Random.value < 0.18f)
+            {
+                int gid = _nextGroupId++;
+                int first = Random.Range(int.MinValue, int.MaxValue);
+                SpawnOne(type, null, gid, GroupKind.Couple, 0, first);
+                bool married = type == CustomerType.Pensioner || type == CustomerType.Local ? Random.value < 0.6f : Random.value < 0.2f;
+                QueueArrival(type, null, gid, GroupKind.Couple, married ? first : 0, 1.0f);
+                return;
+            }
+
+            // Mates: lads, students, sports fans and office workers come mob-handed in the evening.
+            bool sociable = type is CustomerType.Lad or CustomerType.Student or CustomerType.SportsFan or CustomerType.OfficeWorker;
+            if (room >= 3 && sociable && Random.value < 0.3f * evening)
+            {
+                int gid = _nextGroupId++;
+                int size = Mathf.Min(room, Random.Range(2, 5));
+                SpawnOne(type, null, gid, GroupKind.Mates, 0, Random.Range(int.MinValue, int.MaxValue));
+                for (int i = 1; i < size; i++) QueueArrival(type, null, gid, GroupKind.Mates, 0, 1.1f * i);
+                return;
+            }
+
+            SpawnOne(type, null, 0, GroupKind.None, 0, Random.Range(int.MinValue, int.MaxValue));
+        }
+
+        private void QueueArrival(CustomerType type, RegularsBook.Regular regular, int groupId, GroupKind kind, int surnameSeed, float delay) =>
+            _pendingArrivals.Add((Time.time + delay, type, regular, groupId, kind, surnameSeed));
+
+        private void SpawnOne(CustomerType type, RegularsBook.Regular regular, int groupId, GroupKind kind, int surnameSeed, int seed)
         {
             Vector3 at = entrance != null ? entrance.position : transform.position;
             NetworkObject obj = Instantiate(customerPrefab, at, entrance != null ? entrance.rotation : Quaternion.identity);
             obj.Spawn();
             var customer = obj.GetComponent<Customer>();
             _active.Add(customer);
-
-            // A regular popping in, or a stranger of whatever sort is about at this hour?
-            var clock = DayClock.Instance;
-            float hour = clock != null ? clock.Hour : 18f;
-            var night = EventSchedule.Instance != null ? EventSchedule.Instance.Tonight : ThemeNight.None;
-            var regular = RegularsBook.Instance != null ? RegularsBook.Instance.PickVisitor(hour, night) : null;
-            var type = regular != null ? (CustomerType)regular.type : CustomerTypes.Pick(hour, night);
-            customer.ServerInit(this, Random.Range(int.MinValue, int.MaxValue), type, regular);
+            customer.ServerInit(this, seed, type, regular, groupId, kind, surnameSeed);
         }
 
         // ---------------------------------------------------------------- places (server, called by Customer)
@@ -212,19 +265,38 @@ namespace BarOwner.Customers
             for (int i = 0; i < _seatOccupants.Length; i++) if (SeatAvailable(i)) free++;
             if (free == 0) return false;
 
-            int pick = Random.Range(0, free);
-            for (int i = 0; i < _seatOccupants.Length; i++)
+            // With mates already sat down? Take the free seat nearest to them.
+            int chosen = -1;
+            if (c.GroupId != 0)
             {
-                if (!SeatAvailable(i)) continue;
-                if (pick-- > 0) continue;
-                _seatOccupants[i] = c;
-                Transform seat = seats[i];
-                position = seat.position;
-                facing = seat.forward;
-                glassDrop = seat.position + seat.forward * 0.8f + Vector3.up * 0.86f; // on the table top
-                return true;
+                float best = 3.5f;
+                for (int m = 0; m < _seatOccupants.Length; m++)
+                {
+                    var occupant = _seatOccupants[m];
+                    if (occupant == null || occupant.GroupId != c.GroupId) continue;
+                    for (int i = 0; i < _seatOccupants.Length; i++)
+                    {
+                        if (!SeatAvailable(i)) continue;
+                        float d = Vector3.Distance(seats[i].position, seats[m].position);
+                        if (d < best) { best = d; chosen = i; }
+                    }
+                }
             }
-            return false;
+
+            if (chosen < 0)
+            {
+                int pick = Random.Range(0, free);
+                for (int i = 0; i < _seatOccupants.Length && chosen < 0; i++)
+                    if (SeatAvailable(i) && pick-- == 0) chosen = i;
+            }
+            if (chosen < 0) return false;
+
+            _seatOccupants[chosen] = c;
+            Transform seat = seats[chosen];
+            position = seat.position;
+            facing = seat.forward;
+            glassDrop = seat.position + seat.forward * 0.8f + Vector3.up * 0.86f; // on the table top
+            return true;
         }
 
         /// <summary>Somewhere random in an open customer area (troublemakers wander about).</summary>

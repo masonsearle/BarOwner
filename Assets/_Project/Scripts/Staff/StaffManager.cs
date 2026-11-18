@@ -25,6 +25,7 @@ namespace BarOwner.Staff
         [SerializeField, Tooltip("Where staff wait behind the bar when there's nothing to do.")] private Transform[] idleSpots;
         [SerializeField, Tooltip("Where staff drop collected glasses (near the glass rack).")] private Transform glassReturnPoint;
         [SerializeField, Tooltip("Where a bouncer stands when nobody's kicking off (by the front door).")] private Transform securitySpot;
+        [SerializeField, Tooltip("Where arriving customers stand to show the bouncer their ID.")] private Transform doorCheckSpot;
         [SerializeField, Tooltip("Z of the walkway behind the bar where staff stand to serve.")] private float staffLaneZ = 3.55f;
 
         private NetworkList<StaffData> _applicants;
@@ -40,6 +41,15 @@ namespace BarOwner.Staff
         public NetworkList<StaffData> Hired => _hired;
         public float StaffLaneZ => staffLaneZ;
         public Vector3 SecurityPosition => securitySpot != null ? securitySpot.position : transform.position;
+        public Vector3 DoorCheckPosition => doorCheckSpot != null ? doorCheckSpot.position : SecurityPosition + Vector3.left;
+
+        /// <summary>SERVER: a bouncer free to check IDs at the door, or null (customers walk straight in).</summary>
+        public StaffWorker ServerFindDoorman()
+        {
+            foreach (var w in _workers)
+                if (w != null && w.IsSpawned && w.IsOnDoor) return w;
+            return null;
+        }
         public Vector3 GlassReturnPosition => glassReturnPoint != null ? glassReturnPoint.position : transform.position;
 
         private void Awake()

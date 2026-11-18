@@ -18,6 +18,7 @@ Design doc: [`docs/GDD.md`](docs/GDD.md).
 | Scroll | Push/pull held item |
 | Q / R | Turn held item |
 | E | Use (e.g. light switch by the door) |
+| F | Talk to / inspect a customer (their ID, opinions, ask them to leave) |
 | Esc | Pause menu (invite code, settings, leave) |
 
 ## Playing with friends

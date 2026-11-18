@@ -55,6 +55,7 @@ namespace BarOwner.Player
 
         private Grabbable _lookGrabbable;
         private IInteractable _lookInteractable;
+        private ITalkable _lookTalkable;
         private IHoldInteractable _activeHold;
 
         public Grabbable Held => _held;
@@ -110,6 +111,12 @@ namespace BarOwner.Player
             else if (_held == null && _input.GrabPressed && _lookGrabbable != null && _lookGrabbable.CanBeGrabbed)
             {
                 _lookGrabbable.RequestGrab(this);
+            }
+            else if (_input.TalkPressed && _lookTalkable != null)
+            {
+                _lookTalkable.Talk(this);
+                PlayerHUD.SetPrompt(null);
+                return;
             }
 
             UpdatePrompt();
@@ -188,6 +195,7 @@ namespace BarOwner.Player
         {
             _lookGrabbable = null;
             _lookInteractable = null;
+            _lookTalkable = null;
 
             int count = Physics.RaycastNonAlloc(cameraTransform.position, cameraTransform.forward, HitBuffer, reach,
                 interactMask, QueryTriggerInteraction.Ignore);
@@ -204,6 +212,8 @@ namespace BarOwner.Player
             if (nearest == null) return;
             Collider col = nearest.Value.collider;
             _lookInteractable = col.GetComponentInParent<IInteractable>();
+            _lookTalkable = col.GetComponentInParent<ITalkable>();
+            if (_lookTalkable != null && string.IsNullOrEmpty(_lookTalkable.GetTalkPrompt(this))) _lookTalkable = null;
             _lookGrabbable = _held == null ? col.GetComponentInParent<Grabbable>() : null;
 
             if (_lookInteractable != null && string.IsNullOrEmpty(_lookInteractable.GetPrompt(this)))
@@ -238,6 +248,12 @@ namespace BarOwner.Player
             else if (_lookGrabbable != null && _lookGrabbable.CanBeGrabbed)
             {
                 look = $"[LMB] Pick up {_lookGrabbable.DisplayName}{(_lookGrabbable.IsHeavy ? " (heavy)" : "")}";
+            }
+
+            if (_lookTalkable != null)
+            {
+                string talk = $"[F] {_lookTalkable.GetTalkPrompt(this)}";
+                look = look != null ? $"{look}\n{talk}" : talk;
             }
 
             if (_held == null)

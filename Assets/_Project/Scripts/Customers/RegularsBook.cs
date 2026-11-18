@@ -27,15 +27,12 @@ namespace BarOwner.Customers
             public int favourite;
             public float loyalty = 0.5f;
             public int visits;
+            public int seed;                       // their identity (face, licence) stays the same every visit
+            public List<int> friends = new();      // other regulars they know
         }
 
-        public enum VisitOutcome { Happy, Meh, WalkedOut, PricedOut, CutOff, Ejected }
+        public enum VisitOutcome { Happy, Meh, WalkedOut, PricedOut, CutOff, Ejected, Refused }
 
-        private static readonly string[] FirstNames =
-        {
-            "Pete", "Dave", "Sue", "Kev", "Maureen", "Barry", "Jan", "Terry", "Lynn", "Gary", "Brenda", "Steve",
-            "Pam", "Rob", "Carol", "Mick", "Denise", "Tony", "Shirley", "Raj", "Aisha", "Callum", "Niamh", "Tom",
-        };
 
         private readonly List<Regular> _regulars = new();
         private readonly HashSet<int> _inPub = new();
@@ -97,6 +94,7 @@ namespace BarOwner.Customers
                 VisitOutcome.PricedOut => -0.15f,
                 VisitOutcome.WalkedOut => -0.2f,
                 VisitOutcome.Ejected => -0.35f,
+                VisitOutcome.Refused => -0.25f,
                 _ => 0f,
             };
             r.loyalty = Mathf.Clamp01(r.loyalty);
@@ -108,20 +106,39 @@ namespace BarOwner.Customers
             }
         }
 
-        /// <summary>A first-timer had a great time: maybe they'll become a regular. Returns the new name, or null.</summary>
-        public string MaybeRecruit(CustomerType type, DrinkType favourite, float chance)
+        /// <summary>A first-timer had a great time: maybe they'll become a regular. Returns them, or null.</summary>
+        public Regular MaybeRecruit(CustomerType type, DrinkType favourite, int seed, string fullName, float chance)
         {
             if (_regulars.Count >= MaxRegulars || UnityEngine.Random.value > chance) return null;
-            string first = FirstNames[UnityEngine.Random.Range(0, FirstNames.Length)];
-            string name = type == CustomerType.Pensioner ? $"Old {first}"
-                : type == CustomerType.Lad ? $"Big {first}"
-                : $"{first} {(char)('A' + UnityEngine.Random.Range(0, 26))}.";
-            if (_regulars.Any(r => r.name == name)) return null;
+            if (_regulars.Any(r => r.seed == seed || r.name == fullName)) return null;
 
-            _regulars.Add(new Regular { id = _nextId++, name = name, type = (int)type, favourite = (int)favourite, loyalty = 0.4f });
+            var regular = new Regular { id = _nextId++, name = fullName, type = (int)type, favourite = (int)favourite, loyalty = 0.4f, seed = seed };
+            _regulars.Add(regular);
+            _inPub.Add(regular.id); // they're still here (on their way out)
             Economy.PubLedger.Instance?.ServerRecordNewRegular();
-            DayClock.Instance?.ServerAnnounce($"{name} has become a regular!", 3.5f);
-            return name;
+            DayClock.Instance?.ServerAnnounce($"{fullName} has become a regular!", 3.5f);
+            return regular;
+        }
+
+        /// <summary>Two regulars came in together or got chatting: they're friends now.</summary>
+        public void ServerNoteFriends(int a, int b)
+        {
+            if (a == b) return;
+            var ra = Get(a);
+            var rb = Get(b);
+            if (ra == null || rb == null) return;
+            ra.friends ??= new List<int>();
+            rb.friends ??= new List<int>();
+            if (!ra.friends.Contains(b)) ra.friends.Add(b);
+            if (!rb.friends.Contains(a)) rb.friends.Add(a);
+        }
+
+        /// <summary>A regular is coming in: maybe they bring a friend (another regular who isn't here yet).</summary>
+        public Regular PickFriendOf(Regular r, float chance)
+        {
+            if (r?.friends == null || r.friends.Count == 0 || UnityEngine.Random.value > chance) return null;
+            var free = r.friends.Where(id => !_inPub.Contains(id)).Select(Get).Where(f => f != null).ToList();
+            return free.Count == 0 ? null : Arrive(free[UnityEngine.Random.Range(0, free.Count)]);
         }
 
         public void ServerOnDayEnded() => _inPub.Clear();
@@ -136,6 +153,8 @@ namespace BarOwner.Customers
             _inPub.Clear();
             foreach (var r in regulars ?? Enumerable.Empty<Regular>())
             {
+                if (r.seed == 0) r.seed = r.id * 7919 + 17; // saves from before identities: give them a fixed face
+                r.friends ??= new List<int>();
                 _regulars.Add(r);
                 _nextId = Mathf.Max(_nextId, r.id + 1);
             }

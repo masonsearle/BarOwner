@@ -403,6 +403,8 @@ namespace BarOwner.EditorTools
                 new Vector3(0.6f, 0.85f, 0.6f), m.Customer, keepCollider: false);
             Primitive(PrimitiveType.Sphere, "Head", visual, new Vector3(0f, 1.78f, 0f),
                 new Vector3(0.32f, 0.32f, 0.32f), m.Skin, keepCollider: false);
+            var hair = Primitive(PrimitiveType.Sphere, "Hair", visual, new Vector3(0f, 1.86f, -0.02f),
+                new Vector3(0.34f, 0.2f, 0.34f), m.Dark, keepCollider: false);
             Primitive(PrimitiveType.Cube, "Eyes", visual, new Vector3(0f, 1.82f, 0.15f),
                 new Vector3(0.18f, 0.04f, 0.04f), m.Dark, keepCollider: false);
             var pint = Primitive(PrimitiveType.Cylinder, "HeldPint", visual, new Vector3(0.33f, 1.1f, 0.18f),
@@ -446,6 +448,7 @@ namespace BarOwner.EditorTools
             var customer = root.AddComponent<Customer>();
             SetRef(customer, "bodyRenderer", body.GetComponent<Renderer>());
             SetRef(customer, "visualRoot", visual);
+            SetRef(customer, "hairRenderer", hair.GetComponent<Renderer>());
             SetRef(customer, "nameTagRoot", tagCanvas.gameObject);
             SetRef(customer, "nameTag", tagText);
             SetRef(customer, "speechRoot", speechCanvas.gameObject);
@@ -569,6 +572,7 @@ namespace BarOwner.EditorTools
             SetRef(hud, "moneyText", money);
             SetRef(hud, "moneyGainText", moneyGain);
 
+            BuildTalkPanel(canvasGo.transform, font);
             BuildMenus(canvasGo, lobbyCamera, status, font);
         }
 

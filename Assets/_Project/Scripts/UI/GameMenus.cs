@@ -109,7 +109,8 @@ namespace BarOwner.UI
             var kb = Keyboard.current;
             if (inGame && kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                if (settingsPanel.activeSelf) CloseSettings();
+                if (CustomerPanel.IsOpen) CustomerPanel.Close();
+                else if (settingsPanel.activeSelf) CloseSettings();
                 else if (pausePanel.activeSelf) Resume();
                 else OpenPause();
             }
@@ -120,7 +121,7 @@ namespace BarOwner.UI
             // Joined the game while the main menu was up: hide it.
             if (inGame && mainPanel.activeSelf) HideAll();
 
-            AnyOpen = mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf;
+            AnyOpen = mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf || CustomerPanel.IsOpen;
         }
 
         // ---------------------------------------------------------------- main menu
