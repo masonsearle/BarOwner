@@ -714,15 +714,47 @@ namespace BarOwner.EditorTools
             var mainCard = Card(main, new Vector2(560f, 660f));
             Label(mainCard, "BAROWNER", 270f, 60, bold: true, height: 80f);
             Label(mainCard, "Your own run-down local. Make it legendary.", 215f, 20);
-            var continueButton = MenuButton(mainCard, "Continue", 140f, 420f);
-            var continueLabel = continueButton.GetComponentInChildren<Text>();
-            var newGame = MenuButton(mainCard, "New game", 80f, 420f);
+            var playButton = MenuButton(mainCard, "Play (choose a save)", 120f, 420f);
             var joinField = MenuInput(mainCard, "Join code", 10f, 270f, -75f);
             var joinButton = MenuButton(mainCard, "Join", 10f, 140f, 140f);
             var lanToggle = MenuToggle(mainCard, "LAN / direct IP (no online services)", -50f);
             var mainSettings = MenuButton(mainCard, "Settings", -115f, 420f);
             var quit = MenuButton(mainCard, "Quit", -175f, 420f);
             var mainStatus = Label(mainCard, "", -262f, 20, width: 500f, height: 100f);
+
+            // --- Save slots.
+            var slots = MenuScreen("SlotsMenu");
+            var slotsCard = Card(slots, new Vector2(1060f, 640f));
+            Label(slotsCard, "YOUR PUBS", 265f, 46, bold: true);
+            Label(slotsCard, "Pick a save slot. Click a name to rename it. Each pub is completely separate.", 220f, 20, width: 900f);
+            var slotNames = new InputField[SaveSystem.SlotCount];
+            var slotInfos = new Text[SaveSystem.SlotCount];
+            var slotPlays = new Button[SaveSystem.SlotCount];
+            var slotDeletes = new Button[SaveSystem.SlotCount];
+            for (int i = 0; i < SaveSystem.SlotCount; i++)
+            {
+                float y = 130f - i * 125f;
+                var rowBg = UiElement<Image>($"Slot_{i}", slotsCard, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(1000f, 110f));
+                rowBg.color = new Color(0.18f, 0.13f, 0.09f, 1f);
+                // [number] [name field] [day · money · rep / played · last played] [Play] [Delete]
+                var big = Label(slotsCard, $"{i + 1}", y, 56, bold: true, width: 50f, height: 100f);
+                big.rectTransform.anchoredPosition = new Vector2(-470f, y);
+                big.color = new Color(1f, 0.85f, 0.5f, 0.4f);
+                slotNames[i] = MenuInput(slotsCard, $"Pub {i + 1}", y, 300f, -290f);
+                slotNames[i].name = $"SlotName_{i}";
+                slotNames[i].characterLimit = 28;
+                var info = Label(slotsCard, "", y, 19, width: 360f, height: 96f);
+                info.rectTransform.anchoredPosition = new Vector2(50f, y);
+                info.alignment = TextAnchor.MiddleLeft;
+                slotInfos[i] = info;
+                slotPlays[i] = MenuButton(slotsCard, "Play", y, 150f, 325f);
+                slotDeletes[i] = MenuButton(slotsCard, "Delete", y, 90f, 450f);
+                slotDeletes[i].GetComponent<Image>().color = new Color(0.9f, 0.45f, 0.4f);
+                slotDeletes[i].GetComponentInChildren<Text>().fontSize = 20;
+            }
+            var slotsBack = MenuButton(slotsCard, "Back", -265f, 240f);
+            var slotsStatus = Label(slotsCard, "", -215f, 20, width: 940f, height: 40f);
+            slots.gameObject.SetActive(false);
 
             // --- Pause menu.
             var pause = MenuScreen("PauseMenu");
@@ -755,9 +787,10 @@ namespace BarOwner.EditorTools
             Set("pausePanel", pause.gameObject);
             Set("settingsPanel", settings.gameObject);
             Set("lobbyCamera", lobbyCamera);
-            Set("continueButton", continueButton);
-            Set("continueLabel", continueLabel);
-            Set("newGameButton", newGame);
+            Set("playButton", playButton);
+            Set("slotsPanel", slots.gameObject);
+            Set("slotsBackButton", slotsBack);
+            Set("slotsStatus", slotsStatus);
             Set("joinField", joinField);
             Set("joinButton", joinButton);
             Set("lanToggle", lanToggle);
@@ -777,6 +810,10 @@ namespace BarOwner.EditorTools
             Set("settingsBackButton", back);
             Set("netStatus", netStatus);
             so.ApplyModifiedPropertiesWithoutUndo();
+            SetRefs(menus, "slotNames", slotNames);
+            SetRefs(menus, "slotInfos", slotInfos);
+            SetRefs(menus, "slotPlayButtons", slotPlays);
+            SetRefs(menus, "slotDeleteButtons", slotDeletes);
         }
 
         private static void AddNetworkPhysics(GameObject go, float mass, string displayName)

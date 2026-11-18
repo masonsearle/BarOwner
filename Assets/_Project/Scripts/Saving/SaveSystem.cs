@@ -16,24 +16,37 @@ using UnityEngine;
 namespace BarOwner.Saving
 {
     /// <summary>
-    /// One save slot, owned by the host. Saves automatically at the end of every day (when the pub
-    /// is empty and closed, so there's no half-finished state to capture) and loads when the host
-    /// starts. Clients don't touch the file; they receive the state through the network.
-    /// File: %USERPROFILE%/AppData/LocalLow/&lt;company&gt;/&lt;product&gt;/save_slot1.json
+    /// Save slots, owned by the host. The host picks a slot in the main menu (<see cref="CurrentSlot"/>);
+    /// the game saves automatically at the end of every day (when the pub is empty and closed, so
+    /// there's no half-finished state to capture) and loads when the host starts. Time played and
+    /// "last played" are also updated when the host leaves. Clients don't touch files.
+    /// Files: %USERPROFILE%/AppData/LocalLow/&lt;company&gt;/&lt;product&gt;/save_slot1..3.json
     /// </summary>
     public class SaveSystem : NetworkBehaviour
     {
         public static SaveSystem Instance { get; private set; }
 
-        private const int Version = 1;
-        public static string SavePath => Path.Combine(Application.persistentDataPath, "save_slot1.json");
-        public static bool HasSave => File.Exists(SavePath);
+        public const int SlotCount = 3;
+        private const int Version = 2;
+
+        /// <summary>The slot the host is playing (0-based). Set by the main menu before hosting.</summary>
+        public static int CurrentSlot { get; set; }
+
+        public static string SlotPath(int slot) => Path.Combine(Application.persistentDataPath, $"save_slot{slot + 1}.json");
+        public static string SavePath => SlotPath(CurrentSlot);
+        public static bool SlotExists(int slot) => File.Exists(SlotPath(slot));
+
+        private float _sessionStart;
+        private double _playSecondsBefore;
+        private string _name = "My pub";
+        private string _created;
 
         public override void OnNetworkSpawn()
         {
             Instance = this;
+            _sessionStart = Time.unscaledTime;
             // Wait a frame so every in-scene NetworkObject has spawned and set its defaults first.
-            if (IsServer && HasSave) StartCoroutine(LoadNextFrame());
+            if (IsServer && SlotExists(CurrentSlot)) StartCoroutine(LoadNextFrame());
         }
 
         public override void OnNetworkDespawn()
@@ -41,27 +54,99 @@ namespace BarOwner.Saving
             if (Instance == this) Instance = null;
         }
 
-        // ---------------------------------------------------------------- static helpers (menu)
-
-        /// <summary>One-line description of the save for the main menu, or null if there isn't one.</summary>
-        public static string PeekSummary()
+        private void OnApplicationQuit()
         {
+            if (IsServer && IsSpawned) ServerRecordPlaytime();
+        }
+
+        private double PlaySecondsNow => _playSecondsBefore + (Time.unscaledTime - _sessionStart);
+
+        // ---------------------------------------------------------------- slots (main menu)
+
+        /// <summary>What the main menu shows for a slot.</summary>
+        public struct SlotInfo
+        {
+            public bool Exists, Readable, Fresh;
+            public string Name;
+            public int Day, TillPence;
+            public float Reputation;
+            public double PlaySeconds;
+            public DateTime? LastPlayed;
+        }
+
+        public static SlotInfo PeekSlot(int slot)
+        {
+            var info = new SlotInfo { Name = $"Pub {slot + 1}" };
+            if (!SlotExists(slot)) return info;
+            info.Exists = true;
             try
             {
-                if (!HasSave) return null;
-                var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(SavePath));
-                return $"Day {data.day} · {Money.Format(data.tillPence)} · reputation {data.reputation:0.0}/5";
+                var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(SlotPath(slot)));
+                info.Readable = true;
+                info.Fresh = data.fresh;
+                if (!string.IsNullOrWhiteSpace(data.name)) info.Name = data.name;
+                info.Day = Math.Max(1, data.day);
+                info.TillPence = data.tillPence;
+                info.Reputation = data.reputation;
+                info.PlaySeconds = data.playSeconds;
+                if (DateTime.TryParse(data.lastPlayed, null, System.Globalization.DateTimeStyles.RoundtripKind, out var when)) info.LastPlayed = when;
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[SaveSystem] Couldn't read save: {e.Message}");
-                return "unreadable save";
+                Debug.LogWarning($"[SaveSystem] Couldn't read slot {slot + 1}: {e.Message}");
             }
+            return info;
         }
 
-        public static void DeleteSave()
+        /// <summary>Start a brand-new pub in this slot (overwrites anything there).</summary>
+        public static void CreateSlot(int slot, string name)
         {
-            if (HasSave) File.Delete(SavePath);
+            var data = new SaveData
+            {
+                version = Version, fresh = true, day = 1, name = CleanName(name, slot),
+                created = DateTime.Now.ToString("o"), lastPlayed = DateTime.Now.ToString("o"),
+            };
+            File.WriteAllText(SlotPath(slot), JsonUtility.ToJson(data, true));
+        }
+
+        public static void RenameSlot(int slot, string name)
+        {
+            if (!SlotExists(slot)) return;
+            try
+            {
+                var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(SlotPath(slot)));
+                data.name = CleanName(name, slot);
+                File.WriteAllText(SlotPath(slot), JsonUtility.ToJson(data, true));
+            }
+            catch (Exception e) { Debug.LogWarning($"[SaveSystem] Rename failed: {e.Message}"); }
+        }
+
+        public static void DeleteSlot(int slot)
+        {
+            if (SlotExists(slot)) File.Delete(SlotPath(slot));
+        }
+
+        private static string CleanName(string name, int slot)
+        {
+            name = (name ?? "").Trim();
+            if (name.Length == 0) name = $"Pub {slot + 1}";
+            return name.Length > 28 ? name.Substring(0, 28) : name;
+        }
+
+        /// <summary>SERVER: just update time played / last played in the file (when the host leaves mid-day).</summary>
+        public void ServerRecordPlaytime()
+        {
+            if (!IsServer || !SlotExists(CurrentSlot)) return;
+            try
+            {
+                var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(SavePath));
+                data.playSeconds = PlaySecondsNow;
+                data.lastPlayed = DateTime.Now.ToString("o");
+                File.WriteAllText(SavePath, JsonUtility.ToJson(data, true));
+                _playSecondsBefore = data.playSeconds;
+                _sessionStart = Time.unscaledTime;
+            }
+            catch (Exception e) { Debug.LogWarning($"[SaveSystem] Couldn't record play time: {e.Message}"); }
         }
 
         // ---------------------------------------------------------------- save
@@ -73,6 +158,10 @@ namespace BarOwner.Saving
             var data = new SaveData
             {
                 version = Version,
+                name = _name,
+                created = _created ?? DateTime.Now.ToString("o"),
+                lastPlayed = DateTime.Now.ToString("o"),
+                playSeconds = PlaySecondsNow,
                 day = DayClock.Instance != null ? DayClock.Instance.Day : 1,
                 tillPence = BarTill.Instance != null ? BarTill.Instance.Pence : 0,
                 reputation = ledger != null ? ledger.Reputation : 1f,
@@ -133,6 +222,17 @@ namespace BarOwner.Saving
                 yield break;
             }
 
+            _name = string.IsNullOrWhiteSpace(data.name) ? $"Pub {CurrentSlot + 1}" : data.name;
+            _created = data.created;
+            _playSecondsBefore = data.playSeconds;
+            _sessionStart = Time.unscaledTime;
+            if (data.fresh)
+            {
+                // A brand-new pub: nothing to load yet (the first save happens at the end of day 1).
+                DayClock.Instance?.ServerAnnounce($"Welcome to {_name}! Day 1", 4f);
+                yield break;
+            }
+
             DayClock.Instance?.ServerSetDay(data.day);
             BarTill.Instance?.ServerSetBalance(data.tillPence);
 
@@ -183,7 +283,7 @@ namespace BarOwner.Saving
                     DecorShop.Instance.ServerSpawn((DecorType)d.type, d.position + Vector3.up * 0.05f, d.rotation);
 
             Debug.Log($"[SaveSystem] Loaded day {data.day}");
-            DayClock.Instance?.ServerAnnounce($"Welcome back! Day {data.day} · Till {Money.Format(data.tillPence)}", 4f);
+            DayClock.Instance?.ServerAnnounce($"Welcome back to {_name}! Day {data.day} · Till {Money.Format(data.tillPence)}", 4f);
         }
 
         // ---------------------------------------------------------------- data
@@ -192,6 +292,11 @@ namespace BarOwner.Saving
         private class SaveData
         {
             public int version;
+            public string name;
+            public bool fresh;          // just created: no pub state saved yet
+            public string created;      // ISO 8601
+            public string lastPlayed;   // ISO 8601
+            public double playSeconds;
             public int day;
             public int tillPence;
             public float reputation;

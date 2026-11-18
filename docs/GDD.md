@@ -123,6 +123,8 @@ The aim is total immersion: every feature a real pub has, so the pub feels alive
   you become (with upgrades that suit that type).
 
 ## Decisions
+- **Saves:** 3 named slots (time played, last played, day, money). Going back to the main menu reloads the
+  scene so nothing leaks between pubs. The host's slot is the co-op save; clients don't save.
 - **Setting: a British pub.** Pints, £ (prices stored in pence), lager/bitter/cider on tap, quiz nights, "last orders".
 
 ## Tuning backlog

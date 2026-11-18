@@ -6,7 +6,7 @@ Design doc: [`docs/GDD.md`](docs/GDD.md).
 ## Getting started
 1. Clone/pull, open the folder in Unity Hub with **Unity 6000.3.x**. Netcode for GameObjects installs automatically.
 2. Menu **BarOwner → Build Pub Scene** (re-run any time to regenerate it).
-3. Open `Assets/_Project/Scenes/Pub_Corner.unity`, press **Play** and use the main menu (New game / Continue / Join).
+3. Open `Assets/_Project/Scenes/Pub_Corner.unity`, press **Play** and use the main menu (Play → pick one of 3 save slots, or Join).
 
 ## Controls (dev)
 | | |
@@ -22,7 +22,7 @@ Design doc: [`docs/GDD.md`](docs/GDD.md).
 | Esc | Pause menu (invite code, settings, leave) |
 
 ## Playing with friends
-Online (default): **New game** or **Continue** creates a session; press **Esc** to see the **invite code**,
+Online (default): **Play** a save slot to create a session; press **Esc** to see the **invite code**,
 friends type it into **Join**. Uses Unity Relay, so no port forwarding is needed (the project must stay
 linked to Unity Cloud). For same-network play without online services, tick **LAN / direct IP** and join
 by the host's IP address.
