@@ -36,6 +36,18 @@ namespace BarOwner.Bar
         private readonly NetworkVariable<bool> _spraying = new(false);
 
         private readonly System.Collections.Generic.HashSet<ulong> _washers = new();
+        private readonly System.Collections.Generic.HashSet<Object> _staffWashers = new();
+
+        /// <summary>How many staff are at the sink washing up right now.</summary>
+        public int StaffWashers => _staffWashers.Count;
+
+        /// <summary>SERVER: a member of staff starts/stops washing (turns the spray on for everyone to see).</summary>
+        public void ServerSetStaffWashing(Object who, bool washing)
+        {
+            if (!IsServer || who == null) return;
+            if (washing) _staffWashers.Add(who);
+            else _staffWashers.Remove(who);
+        }
         private float _washProgress;
 
         /// <summary>Clean glasses on the rack.</summary>
@@ -85,12 +97,22 @@ namespace BarOwner.Bar
             if (IsServer) _owned.Value = Mathf.Max(0, _owned.Value - 1);
         }
 
-        /// <summary>SERVER: a member of staff washes and racks one glass.</summary>
+        /// <summary>
+        /// SERVER: a member of staff washes one glass. It comes out on the drainer like anyone else's
+        /// (they rack it next); if the drainer's full it goes straight onto the rack.
+        /// </summary>
         public bool ServerStaffWashOne()
         {
             if (!IsServer || _dirty.Value <= 0) return false;
             _dirty.Value--;
-            _clean.Value++;
+            Transform spot = FreeDrainerSpot();
+            if (spot != null && glassPrefab != null)
+            {
+                NetworkObject glass = Instantiate(glassPrefab, spot.position, spot.rotation);
+                glass.DontDestroyWithOwner = true;
+                glass.Spawn();
+            }
+            else _clean.Value++;
             return true;
         }
 
@@ -180,8 +202,10 @@ namespace BarOwner.Bar
                 label.text = _dirty.Value > 0 ? $"{_dirty.Value} dirty" : "";
 
             if (!IsServer || !IsSpawned) return;
+            _staffWashers.RemoveWhere(w => w == null);
             bool washing = _washers.Count > 0 && _dirty.Value > 0 && HasFreeDrainerSpot();
-            if (_spraying.Value != washing) _spraying.Value = washing;
+            bool spray = washing || _staffWashers.Count > 0;
+            if (_spraying.Value != spray) _spraying.Value = spray;
             if (!washing) { _washProgress = 0f; return; }
 
             _washProgress += Time.deltaTime;
