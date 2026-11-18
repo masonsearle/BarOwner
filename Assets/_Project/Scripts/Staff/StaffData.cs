@@ -9,7 +9,7 @@ namespace BarOwner.Staff
     ///  Speed   → walks and pours faster.
     ///  Charm   → more tips.
     ///  Honesty → how much of the takings actually reach the till.
-    /// Rota is a 7-bit mask (bit 0 = Monday).
+    /// Rota is a 7-bit mask (bit 0 = Monday). Role: bar staff serve and clear; bouncers throw out trouble.
     /// </summary>
     public struct StaffData : INetworkSerializable, IEquatable<StaffData>
     {
@@ -20,6 +20,9 @@ namespace BarOwner.Staff
         public byte Honesty;
         public int WagePence; // per shift
         public byte Rota;
+        public byte Role; // StaffRole
+
+        public StaffRole JobRole => (StaffRole)Role;
 
         public bool WorksOn(int weekday) => (Rota & (1 << weekday)) != 0;
 
@@ -32,18 +35,27 @@ namespace BarOwner.Staff
             serializer.SerializeValue(ref Honesty);
             serializer.SerializeValue(ref WagePence);
             serializer.SerializeValue(ref Rota);
+            serializer.SerializeValue(ref Role);
         }
 
         public bool Equals(StaffData other) =>
             Id == other.Id && Name.Equals(other.Name) && Speed == other.Speed && Charm == other.Charm &&
-            Honesty == other.Honesty && WagePence == other.WagePence && Rota == other.Rota;
+            Honesty == other.Honesty && WagePence == other.WagePence && Rota == other.Rota && Role == other.Role;
 
         public override bool Equals(object obj) => obj is StaffData other && Equals(other);
         public override int GetHashCode() => Id;
     }
 
+    public enum StaffRole : byte
+    {
+        Bartender = 0,
+        Bouncer = 1,
+    }
+
     public static class StaffNames
     {
+        public static string RoleName(StaffRole role) => role == StaffRole.Bouncer ? "Bouncer" : "Bar staff";
+
         public static readonly string[] Weekdays = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
 
         private static readonly string[] First =
@@ -72,10 +84,11 @@ namespace BarOwner.Staff
                 Charm = Stat(),
                 Honesty = Stat(),
                 Rota = 0b1111111,
+                Role = (byte)(rng.Next(3) == 0 ? StaffRole.Bouncer : StaffRole.Bartender),
             };
             // Better staff cost more: £20 base + £4 per stat point above 1, ± a bit of haggling.
             int points = data.Speed + data.Charm + data.Honesty - 3;
-            data.WagePence = 2000 + points * 400 + rng.Next(-2, 3) * 100;
+            data.WagePence = 2000 + points * 400 + rng.Next(-2, 3) * 100 + (data.JobRole == StaffRole.Bouncer ? 400 : 0);
             return data;
         }
     }

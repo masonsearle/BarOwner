@@ -92,7 +92,7 @@ namespace BarOwner.EditorTools
             AddSceneToBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
 
-            Debug.Log("[BarOwner] Pub built. Press Play, then H to host (or J to join).");
+            Debug.Log("[BarOwner] Pub built. Press Play and use the main menu.");
         }
 
         // ------------------------------------------------------------------ player
@@ -396,13 +396,16 @@ namespace BarOwner.EditorTools
             ConfigureNetworkTransform(nt, syncPitchRoll: false);
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
 
-            var body = Primitive(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0f, 0.85f, 0f),
+            // Everything visible hangs off a pivot at the feet so it can sway when they're drunk.
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root.transform, false);
+            var body = Primitive(PrimitiveType.Capsule, "Body", visual, new Vector3(0f, 0.85f, 0f),
                 new Vector3(0.6f, 0.85f, 0.6f), m.Customer, keepCollider: false);
-            Primitive(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 1.78f, 0f),
+            Primitive(PrimitiveType.Sphere, "Head", visual, new Vector3(0f, 1.78f, 0f),
                 new Vector3(0.32f, 0.32f, 0.32f), m.Skin, keepCollider: false);
-            Primitive(PrimitiveType.Cube, "Eyes", root.transform, new Vector3(0f, 1.82f, 0.15f),
+            Primitive(PrimitiveType.Cube, "Eyes", visual, new Vector3(0f, 1.82f, 0.15f),
                 new Vector3(0.18f, 0.04f, 0.04f), m.Dark, keepCollider: false);
-            var pint = Primitive(PrimitiveType.Cylinder, "HeldPint", root.transform, new Vector3(0.33f, 1.1f, 0.18f),
+            var pint = Primitive(PrimitiveType.Cylinder, "HeldPint", visual, new Vector3(0.33f, 1.1f, 0.18f),
                 new Vector3(0.085f, 0.075f, 0.085f), m.Liquid, keepCollider: false);
             pint.SetActive(false);
 
@@ -429,8 +432,22 @@ namespace BarOwner.EditorTools
             fill.color = Color.green;
             patienceCanvas.gameObject.SetActive(false);
 
+            // Gold name tag for regulars.
+            var tagCanvas = WorldCanvas("NameTag", root.transform, new Vector3(0f, 2.62f, 0f), new Vector2(400f, 50f), 0.004f);
+            var tagText = UiElement<Text>("Text", tagCanvas, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(400f, 50f));
+            tagText.font = font;
+            tagText.fontSize = 32;
+            tagText.fontStyle = FontStyle.Bold;
+            tagText.alignment = TextAnchor.MiddleCenter;
+            tagText.color = new Color(1f, 0.82f, 0.3f);
+            tagText.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            tagCanvas.gameObject.SetActive(false);
+
             var customer = root.AddComponent<Customer>();
             SetRef(customer, "bodyRenderer", body.GetComponent<Renderer>());
+            SetRef(customer, "visualRoot", visual);
+            SetRef(customer, "nameTagRoot", tagCanvas.gameObject);
+            SetRef(customer, "nameTag", tagText);
             SetRef(customer, "speechRoot", speechCanvas.gameObject);
             SetRef(customer, "speech", text);
             SetRef(customer, "patienceRoot", patienceCanvas.gameObject);

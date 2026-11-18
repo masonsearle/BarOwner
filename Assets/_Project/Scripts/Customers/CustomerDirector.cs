@@ -157,7 +157,14 @@ namespace BarOwner.Customers
             obj.Spawn();
             var customer = obj.GetComponent<Customer>();
             _active.Add(customer);
-            customer.ServerInit(this, Random.Range(int.MinValue, int.MaxValue));
+
+            // A regular popping in, or a stranger of whatever sort is about at this hour?
+            var clock = DayClock.Instance;
+            float hour = clock != null ? clock.Hour : 18f;
+            var night = EventSchedule.Instance != null ? EventSchedule.Instance.Tonight : ThemeNight.None;
+            var regular = RegularsBook.Instance != null ? RegularsBook.Instance.PickVisitor(hour, night) : null;
+            var type = regular != null ? (CustomerType)regular.type : CustomerTypes.Pick(hour, night);
+            customer.ServerInit(this, Random.Range(int.MinValue, int.MaxValue), type, regular);
         }
 
         // ---------------------------------------------------------------- places (server, called by Customer)
@@ -218,6 +225,20 @@ namespace BarOwner.Customers
                 return true;
             }
             return false;
+        }
+
+        /// <summary>Somewhere random in an open customer area (troublemakers wander about).</summary>
+        public Vector3 RandomPublicPoint()
+        {
+            for (int attempt = 0; attempt < 8; attempt++)
+            {
+                Vector3 basePos = seats.Length > 0 ? seats[Random.Range(0, seats.Length)].position : transform.position;
+                Vector2 jitter = Random.insideUnitCircle * 1.5f;
+                Vector3 p = basePos + new Vector3(jitter.x, 0f, jitter.y);
+                if (PubZones.IsPublic(p + Vector3.up) && NavMesh.SamplePosition(p, out var hit, 1f, NavMesh.AllAreas))
+                    return hit.position;
+            }
+            return StandingPosition();
         }
 
         public Vector3 StandingPosition()

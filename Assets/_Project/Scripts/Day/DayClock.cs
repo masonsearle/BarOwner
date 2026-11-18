@@ -132,6 +132,7 @@ namespace BarOwner.Day
             StaffManager.Instance?.ServerOnDayEnded(); // pay wages first so they're in the report
             PubLedger.Instance?.ServerEndDay(_day.Value);
             EventSchedule.Instance?.ServerOnDayEnded();
+            RegularsBook.Instance?.ServerOnDayEnded();
             _day.Value += 1;
             _minutes.Value = openHour * 60f;
             StaffManager.Instance?.ServerRollApplicants(_day.Value);

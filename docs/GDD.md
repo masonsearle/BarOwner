@@ -95,10 +95,14 @@ Each milestone ends in a playable build, tested in co-op.
 | ✅ M6 | Staff & rota | Hire, rota grid, staff AI serve/clean, wages |
 | **M7** | **Decor & theme nights** | Furniture placement mode, ambience, theme night scheduling |
 | **M8** | **Vertical slice** | Corner pub level + progression ✔, menus + online co-op (join codes) ✔ (in progress); audio + feel, art polish, Steam page |
-| M9 | Living pub: NPC personalities | Named regulars who return and remember you, favourite drinks, moods, groups/friends, troublemakers + security staff (bouncer), toilets/incidents, "too little space behind the bar" as a staffing mechanic |
+| **M9** | **Living pub: NPC personalities** | ✔ Phase 1: 6 customer types (local, student, office worker, pensioner, lad, sports fan) drawn by time of day and theme night; several rounds and drunkenness; troublemakers (chuck out / cut off); bouncer staff role; saved named regulars who order "the usual". Next: moods, groups of friends, toilets/incidents, "too little space behind the bar" as a staffing mechanic |
 
 ## Decisions
 - **Setting: a British pub.** Pints, £ (prices stored in pence), lager/bitter/cider on tap, quiz nights, "last orders".
+
+## Tuning backlog
+- Progression is too fast (expansions/reputation): stretch prices, reputation gain and arrival rates for a
+  longer campaign once the core loop is complete.
 
 ## Open questions
 - Do customers physically drink (glass returns as empties to collect)? Probably yes, since it creates a job.

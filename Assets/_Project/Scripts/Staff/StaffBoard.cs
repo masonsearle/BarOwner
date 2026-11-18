@@ -71,10 +71,11 @@ namespace BarOwner.Staff
 
         private static string Describe(StaffData s, bool applicant)
         {
+            string role = StaffNames.RoleName(s.JobRole).ToUpperInvariant();
             string stats = $"Speed {s.Speed} · Charm {s.Charm} · Honesty {s.Honesty}";
             return applicant
-                ? $"<b>{s.Name}</b>  {Money.Format(s.WagePence)}/shift\n<size=22>{stats}</size>"
-                : $"<b>{s.Name}</b>  {Money.Format(s.WagePence)}\n<size=20>Spd {s.Speed} · Chm {s.Charm} · Hon {s.Honesty}</size>";
+                ? $"<b>{s.Name}</b> ({role})  {Money.Format(s.WagePence)}/shift\n<size=22>{stats}</size>"
+                : $"<b>{s.Name}</b> <size=18>{role}</size>  {Money.Format(s.WagePence)}\n<size=20>Spd {s.Speed} · Chm {s.Charm} · Hon {s.Honesty}</size>";
         }
     }
 }

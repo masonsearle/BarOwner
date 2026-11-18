@@ -22,7 +22,7 @@ namespace BarOwner.Staff
     [RequireComponent(typeof(NavMeshAgent))]
     public class StaffWorker : NetworkBehaviour
     {
-        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, GoingHome }
+        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, GoingHome }
 
         [SerializeField] private Text nameTag;
         [SerializeField] private Text statusText;
@@ -51,6 +51,7 @@ namespace BarOwner.Staff
         private PintGlass _empty;
         private float _nextThinkAt;
         private float _pintReadyAt;
+        private float _nextRepath;
         private MaterialPropertyBlock _props;
 
         public StaffData Data => _data;
@@ -100,8 +101,9 @@ namespace BarOwner.Staff
             _slot = slot;
             _name.Value = data.Name;
             _agent.speed = 1.3f + 0.25f * data.Speed;
-            SetStatus("Arriving for shift");
-            GoIdle();
+            SetStatus(data.JobRole == StaffRole.Bouncer ? "Bouncer on the door" : "Arriving for shift");
+            if (data.JobRole == StaffRole.Bouncer) MoveTo(manager.SecurityPosition);
+            else GoIdle();
         }
 
         public void ServerGoHome(string line)
@@ -208,6 +210,22 @@ namespace BarOwner.Staff
                     }
                     break;
 
+                case Task.Escorting:
+                    if (_customer == null || !_customer.IsSpawned || !_customer.IsTroublemaker) { SetStatus(""); DropTask(); break; }
+                    if (HorizontalDistance(_customer.transform.position) < 1.6f)
+                    {
+                        _customer.ServerEject(byBouncer: true);
+                        SetStatus("Out you go, sunshine.");
+                        DropTask();
+                        break;
+                    }
+                    if (Time.time >= _nextRepath)
+                    {
+                        _nextRepath = Time.time + 0.5f; // they wander, so keep chasing
+                        MoveTo(_customer.transform.position);
+                    }
+                    break;
+
                 case Task.GoingHome:
                     if (Arrived(0.5f)) NetworkObject.Despawn();
                     break;
@@ -217,6 +235,7 @@ namespace BarOwner.Staff
         private void Think()
         {
             _nextThinkAt = Time.time + 0.5f;
+            if (_data.JobRole == StaffRole.Bouncer) { ThinkBouncer(); return; }
 
             // 1) Someone waiting at the bar whose drink we can pour?
             Customer best = null;
@@ -258,6 +277,32 @@ namespace BarOwner.Staff
 
             // 3) Nothing to do.
             GoIdle();
+        }
+
+        /// <summary>Bouncers stand by the door and deal with anyone kicking off.</summary>
+        private void ThinkBouncer()
+        {
+            Customer target = null;
+            float best = float.MaxValue;
+            foreach (var c in Customer.All)
+            {
+                if (c == null || !c.IsSpawned || !c.IsTroublemaker || _manager.IsCustomerClaimed(c)) continue;
+                float d = HorizontalDistance(c.transform.position);
+                if (d < best) { best = d; target = c; }
+            }
+
+            if (target != null && _manager.TryClaimCustomer(target))
+            {
+                _customer = target;
+                _task = Task.Escorting;
+                _nextRepath = 0f;
+                SetStatus("Right, you. Out.");
+                return;
+            }
+
+            _task = Task.None;
+            MoveTo(_manager.SecurityPosition);
+            if (Arrived(0.5f)) FaceTowards(Vector3.forward);
         }
 
         private void HeadToCustomerWithPint()

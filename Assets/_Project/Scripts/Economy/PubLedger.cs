@@ -33,6 +33,7 @@ namespace BarOwner.Economy
         // Today's numbers (server only; summarised in the report).
         private int _sales, _tips, _deposits, _kegCosts, _wages, _skimmed, _decor, _entertainment, _building, _openingBalance;
         private int _served, _walkouts, _pricedOut, _shortPints;
+        private int _troubleStarted, _troubleUnresolved, _ejected, _cutOff, _regularsHappy, _newRegulars, _regularsLost;
 
         public float Reputation => _reputation.Value;
 
@@ -96,6 +97,7 @@ namespace BarOwner.Economy
             if (!IsServer) return;
             _sales = _tips = _deposits = _kegCosts = _wages = _skimmed = _decor = _entertainment = _building = 0;
             _served = _walkouts = _pricedOut = _shortPints = 0;
+            _troubleStarted = _troubleUnresolved = _ejected = _cutOff = _regularsHappy = _newRegulars = _regularsLost = 0;
             _openingBalance = BarTill.Instance != null ? BarTill.Instance.Pence : 0;
         }
 
@@ -116,6 +118,13 @@ namespace BarOwner.Economy
         public void ServerRecordDecorPurchase(int pence) => _decor += pence;
         public void ServerRecordEntertainment(int pence) => _entertainment += pence;
         public void ServerRecordBuildingWork(int pence) => _building += pence;
+        public void ServerRecordTroubleStarted() => _troubleStarted++;
+        public void ServerRecordUnresolvedTrouble() => _troubleUnresolved++;
+        public void ServerRecordEjected() => _ejected++;
+        public void ServerRecordCutOff() => _cutOff++;
+        public void ServerRecordRegularHappy() => _regularsHappy++;
+        public void ServerRecordNewRegular() => _newRegulars++;
+        public void ServerRecordRegularLost() => _regularsLost++;
 
         /// <summary>SERVER: close the books, move reputation, and show everyone the report.</summary>
         public void ServerEndDay(int day)
@@ -124,7 +133,8 @@ namespace BarOwner.Economy
 
             int customers = _served + _walkouts + _pricedOut;
             float satisfaction = customers == 0 ? 0f
-                : (_served - 2f * _walkouts - 0.5f * _pricedOut - 0.5f * _shortPints) / customers;
+                : (_served - 2f * _walkouts - 0.5f * _pricedOut - 0.5f * _shortPints - 1.5f * _troubleUnresolved
+                   + 0.5f * _regularsHappy) / customers;
             float before = _reputation.Value;
             float ambienceBonus = customers > 0 && Atmosphere.Instance != null ? Atmosphere.Instance.Normalised * 0.15f : 0f;
             float change = Mathf.Clamp(satisfaction * 0.5f + ambienceBonus, -0.5f, 0.6f);
@@ -140,6 +150,11 @@ namespace BarOwner.Economy
             sb.AppendLine($"Pints sold   {_served}{(_shortPints > 0 ? $"  ({_shortPints} short)" : "")}");
             sb.AppendLine($"Walked out   {_walkouts}");
             sb.AppendLine($"Too pricey   {_pricedOut}");
+            if (_troubleStarted > 0)
+                sb.AppendLine($"Trouble      {_troubleStarted}  (chucked out {_ejected}{(_troubleUnresolved > 0 ? $", <color=#ff8866>{_troubleUnresolved} never dealt with</color>" : "")})");
+            if (_cutOff > 0) sb.AppendLine($"Cut off      {_cutOff}");
+            if (_regularsHappy > 0 || _newRegulars > 0 || _regularsLost > 0)
+                sb.AppendLine($"Regulars     {_regularsHappy} happy · {_newRegulars} new{(_regularsLost > 0 ? $" · {_regularsLost} lost" : "")}");
             sb.AppendLine();
             sb.AppendLine($"Sales        {Money.Format(_sales)}");
             sb.AppendLine($"Tips         {Money.Format(_tips)}");

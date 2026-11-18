@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using BarOwner.Bar;
+using BarOwner.Customers;
 using BarOwner.Building;
 using BarOwner.Day;
 using BarOwner.Decor;
@@ -86,9 +87,10 @@ namespace BarOwner.Saving
                     ? StaffManager.Instance.ServerGetHired().Select(h => new StaffSave
                     {
                         id = h.Id, name = h.Name.ToString(), speed = h.Speed, charm = h.Charm, honesty = h.Honesty,
-                        wagePence = h.WagePence, rota = h.Rota,
+                        wagePence = h.WagePence, rota = h.Rota, role = h.Role,
                     }).ToArray()
                     : Array.Empty<StaffSave>(),
+                regulars = RegularsBook.Instance != null ? RegularsBook.Instance.Export() : Array.Empty<RegularsBook.Regular>(),
                 expansions = ExpansionManager.Instance != null ? ExpansionManager.Instance.UnlockedMask : 0,
                 eventSchedule = EventSchedule.Instance != null ? EventSchedule.Instance.PackedSchedule : 0,
                 decor = DecorItem.All.Where(d => d != null && d.IsSpawned)
@@ -163,10 +165,11 @@ namespace BarOwner.Saving
                 StaffManager.Instance.ServerSetHired(data.staff.Select(h => new StaffData
                 {
                     Id = h.id, Name = new Unity.Collections.FixedString32Bytes(h.name), Speed = (byte)h.speed,
-                    Charm = (byte)h.charm, Honesty = (byte)h.honesty, WagePence = h.wagePence, Rota = (byte)h.rota,
+                    Charm = (byte)h.charm, Honesty = (byte)h.honesty, WagePence = h.wagePence, Rota = (byte)h.rota, Role = (byte)h.role,
                 }));
 
             ExpansionManager.Instance?.ServerSetUnlockedMask(data.expansions);
+            RegularsBook.Instance?.Import(data.regulars);
             EventSchedule.Instance?.ServerSetPackedSchedule(data.eventSchedule);
             if (DecorShop.Instance != null)
                 foreach (var d in data.decor ?? Array.Empty<DecorSave>())
@@ -192,6 +195,7 @@ namespace BarOwner.Saving
             public StaffSave[] staff;
             public int eventSchedule;
             public int expansions;
+            public RegularsBook.Regular[] regulars;
             public DecorSave[] decor;
         }
 
@@ -208,7 +212,7 @@ namespace BarOwner.Saving
         {
             public int id;
             public string name;
-            public int speed, charm, honesty, wagePence, rota;
+            public int speed, charm, honesty, wagePence, rota, role;
         }
 
         [Serializable]

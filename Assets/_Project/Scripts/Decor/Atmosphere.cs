@@ -74,6 +74,10 @@ namespace BarOwner.Decor
                 if (ExpansionManager.IsUnlocked(id)) score += Expansions.Ambience(id);
             if (!ExpansionManager.IsUnlocked(ExpansionId.Toilets)) score -= 3f;
 
+            // Someone kicking off ruins the mood for everyone.
+            foreach (var c in Customers.Customer.All)
+                if (c != null && c.IsSpawned && c.IsTroublemaker) score -= 2.5f;
+
             return Mathf.Clamp(score, 0f, Max);
         }
     }
