@@ -45,6 +45,17 @@ namespace BarOwner.Economy
 
         private void Awake() => _history = new NetworkList<DaySummary>();
 
+        /// <summary>DEBUG (editor / development builds): bump reputation for testing (wraps back to 0 after 5).</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestDebugReputationRpc(float amount)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            float next = _reputation.Value >= 4.99f ? 0f : Mathf.Min(5f, _reputation.Value + amount);
+            _reputation.Value = next;
+            Day.DayClock.Instance?.ServerAnnounce($"[debug] Reputation {next:0.0}/5", 1.5f);
+#endif
+        }
+
         public DaySummary[] ServerGetHistory()
         {
             var result = new DaySummary[_history.Count];

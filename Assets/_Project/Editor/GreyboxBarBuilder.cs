@@ -593,6 +593,14 @@ namespace BarOwner.EditorTools
             debugText.fontSize = 20;
             SetRef(hud, "debugMoneyButton", debugGo.GetComponent<Button>());
             debugGo.SetActive(false);
+
+            var repGo = Object.Instantiate(debugGo, canvasGo.transform);
+            repGo.name = "DebugReputationButton";
+            var repRt = (RectTransform)repGo.transform;
+            repRt.anchoredPosition = new Vector2(-24f, -170f);
+            repGo.GetComponent<Image>().color = new Color(1f, 0.85f, 0.4f, 0.85f);
+            repGo.GetComponentInChildren<Text>().text = "+0.5 rep (debug, F10)";
+            SetRef(hud, "debugReputationButton", repGo.GetComponent<Button>());
         }
 
         // ------------------------------------------------------------------ helpers

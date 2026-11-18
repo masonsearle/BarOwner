@@ -25,6 +25,7 @@ namespace BarOwner.UI
         [SerializeField] private float reportSeconds = 30f;
         [SerializeField, Tooltip("Debug: +£500 (editor / development builds only). F9 does the same.")] private Button debugMoneyButton;
         [SerializeField] private int debugMoneyPence = 50000;
+        [SerializeField, Tooltip("Debug: +0.5 reputation (editor / development builds only). F10 does the same.")] private Button debugReputationButton;
 
         private float _gainVisibleUntil;
         private float _announcementUntil;
@@ -42,9 +43,16 @@ namespace BarOwner.UI
             if (reportPanel != null) reportPanel.SetActive(false);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (debugMoneyButton != null) debugMoneyButton.onClick.AddListener(AddDebugMoney);
+            if (debugReputationButton != null) debugReputationButton.onClick.AddListener(AddDebugReputation);
 #else
             if (debugMoneyButton != null) debugMoneyButton.gameObject.SetActive(false);
+            if (debugReputationButton != null) debugReputationButton.gameObject.SetActive(false);
 #endif
+        }
+
+        private void AddDebugReputation()
+        {
+            if (PubLedger.Instance != null && PubLedger.Instance.IsSpawned) PubLedger.Instance.RequestDebugReputationRpc(0.5f);
         }
 
         private void AddDebugMoney()
@@ -82,6 +90,12 @@ namespace BarOwner.UI
                 bool inGame = Player.PlayerMotor.LocalPlayer != null;
                 if (debugMoneyButton.gameObject.activeSelf != inGame) debugMoneyButton.gameObject.SetActive(inGame);
                 if (inGame && Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame) AddDebugMoney();
+            }
+            if (debugReputationButton != null)
+            {
+                bool inGame = Player.PlayerMotor.LocalPlayer != null;
+                if (debugReputationButton.gameObject.activeSelf != inGame) debugReputationButton.gameObject.SetActive(inGame);
+                if (inGame && Keyboard.current != null && Keyboard.current.f10Key.wasPressedThisFrame) AddDebugReputation();
             }
 #endif
             UpdateClock();
