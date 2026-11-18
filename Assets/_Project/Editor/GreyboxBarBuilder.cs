@@ -574,6 +574,7 @@ namespace BarOwner.EditorTools
             SetRef(hud, "moneyGainText", moneyGain);
 
             BuildTalkPanel(canvasGo.transform, font);
+            BuildLaptopScreen(canvasGo.transform, font);
             BuildMenus(canvasGo, lobbyCamera, status, font);
         }
 

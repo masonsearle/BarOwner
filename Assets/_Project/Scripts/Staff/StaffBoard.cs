@@ -45,7 +45,13 @@ namespace BarOwner.Staff
             for (int r = 0; r < staffTexts.Length; r++)
             {
                 bool has = live && r < m.Hired.Count;
-                if (staffTexts[r] != null) staffTexts[r].text = has ? Describe(m.Hired[r], false) : (r == 0 && live && m.Hired.Count == 0 ? "No staff yet: hire someone!" : "");
+                if (staffTexts[r] != null)
+                {
+                    string text = has ? Describe(m.Hired[r], false) : (r == 0 && live && m.Hired.Count == 0 ? "No staff yet: hire someone!" : "");
+                    if (has && r == staffTexts.Length - 1 && m.Hired.Count > staffTexts.Length)
+                        text += $"\n<size=18><b>+{m.Hired.Count - staffTexts.Length} more: see the office laptop</b></size>";
+                    staffTexts[r].text = text;
+                }
                 if (r < fireButtons.Length && fireButtons[r] != null && fireButtons[r].activeSelf != has) fireButtons[r].SetActive(has);
 
                 for (int d = 0; d < 7; d++)

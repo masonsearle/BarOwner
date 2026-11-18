@@ -17,7 +17,11 @@ namespace BarOwner.Staff
     {
         public static StaffManager Instance { get; private set; }
 
-        public const int MaxStaff = 3;
+        /// <summary>Rows on the physical noticeboard (more staff are managed from the laptop).</summary>
+        public const int BoardRows = 3;
+
+        /// <summary>How many staff you can employ: 3, or 5 once you've got the office laptop.</summary>
+        public static int MaxStaff => BoardRows + (Building.ExpansionManager.IsUnlocked(Building.ExpansionId.Laptop) ? 2 : 0);
         public const int ApplicantsPerDay = 3;
 
         [SerializeField] private NetworkObject workerPrefab;
@@ -89,7 +93,13 @@ namespace BarOwner.Staff
         [Rpc(SendTo.Server)]
         public void RequestHireRpc(int applicantId)
         {
-            if (_hired.Count >= MaxStaff) return;
+            if (_hired.Count >= MaxStaff)
+            {
+                DayClock.Instance?.ServerAnnounce(MaxStaff == BoardRows
+                    ? $"No room for more staff ({MaxStaff}/{MaxStaff}). An office laptop would let you manage more."
+                    : $"You've got as many staff as you can manage ({MaxStaff}).", 3.5f);
+                return;
+            }
             int index = IndexOf(_applicants, applicantId);
             if (index < 0) return;
 

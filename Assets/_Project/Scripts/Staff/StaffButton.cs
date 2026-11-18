@@ -24,7 +24,7 @@ namespace BarOwner.Staff
                 case Kind.Hire:
                     if (row >= m.Applicants.Count) return null;
                     var a = m.Applicants[row];
-                    if (m.Hired.Count >= StaffManager.MaxStaff) return $"~Can't hire {a.Name}: you already have {StaffManager.MaxStaff} staff";
+                    if (m.Hired.Count >= StaffManager.MaxStaff) return $"~Can't hire {a.Name}: you already have {StaffManager.MaxStaff} staff{(StaffManager.MaxStaff == StaffManager.BoardRows ? " (buy the office laptop for more)" : "")}";
                     return $"Hire {a.Name} ({Money.Format(a.WagePence)} per shift)";
                 case Kind.Fire:
                     if (row >= m.Hired.Count) return null;

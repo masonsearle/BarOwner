@@ -341,6 +341,11 @@ namespace BarOwner.EditorTools
             Prop(back, "desk", new Vector3(3f, 0f, 6.7f), 0f, new Vector3(1.4f, 0.75f, 0.7f), m.WoodDark, collider: true);
             Prop(back, "chairDesk", new Vector3(3f, 0f, 6.1f), 180f, new Vector3(0.55f, 1f, 0.55f), m.Dark, collider: false);
             Prop(back, "computerScreen", new Vector3(3f, 0.75f, 6.9f), 0f, new Vector3(0.5f, 0.4f, 0.15f), m.Dark, collider: false);
+            // The office laptop (an upgrade): run the pub from here.
+            var laptop = Prop(back, "laptop", new Vector3(2.6f, 0.76f, 6.55f), 0f, new Vector3(0.36f, 0.25f, 0.26f), m.Dark, collider: true);
+            laptop.name = "Laptop";
+            laptop.AddComponent<LaptopTerminal>();
+            Unlocked(ExpansionId.Laptop, laptop);
             Block("Safe", back, new Vector3(4.5f, 0.35f, 8.5f), new Vector3(0.6f, 0.7f, 0.6f), m.Metal);
 
             // Store room: boxes and shelving.
@@ -752,9 +757,9 @@ namespace BarOwner.EditorTools
 
             var applicantTexts = new Text[StaffManager.ApplicantsPerDay];
             var hireButtons = new GameObject[StaffManager.ApplicantsPerDay];
-            var staffTexts = new Text[StaffManager.MaxStaff];
-            var fireButtons = new GameObject[StaffManager.MaxStaff];
-            var rota = new Renderer[StaffManager.MaxStaff * 7];
+            var staffTexts = new Text[StaffManager.BoardRows];
+            var fireButtons = new GameObject[StaffManager.BoardRows];
+            var rota = new Renderer[StaffManager.BoardRows * 7];
             var headers = new Text[7];
             for (int i = 0; i < StaffManager.ApplicantsPerDay; i++)
             {
@@ -767,7 +772,7 @@ namespace BarOwner.EditorTools
             }
             for (int d = 0; d < 7; d++)
                 headers[d] = FrameText(north, staffBoard, $"Day_{d}", 0.55f + d * 0.09f, 2.0f, new Vector2(60f, 40f), 24, "", ink);
-            for (int r = 0; r < StaffManager.MaxStaff; r++)
+            for (int r = 0; r < StaffManager.BoardRows; r++)
             {
                 float v = 1.85f - r * 0.38f;
                 staffTexts[r] = FrameText(north, staffBoard, $"Staff_{r}", 0.07f, v, new Vector2(370f, 180f), 21, "", ink, align: TextAnchor.MiddleLeft);
@@ -859,8 +864,8 @@ namespace BarOwner.EditorTools
             for (int i = 0; i < Expansions.All.Length; i++)
             {
                 var id = Expansions.All[i];
-                float v = 1.95f - i * 0.25f;
-                var swatch = FrameButton(east, builders, $"Job_{id}", 0.85f, v, 1.45f, 0.22f, m.Ceiling);
+                float v = 1.98f - i * 0.215f;
+                var swatch = FrameButton(east, builders, $"Job_{id}", 0.85f, v, 1.45f, 0.19f, m.Ceiling);
                 var label = FrameText(east, builders, $"Label_{id}", 0.85f, v, new Vector2(700f, 100f), 26, "", ink, align: TextAnchor.MiddleLeft, offset: 0.05f);
                 var so = new SerializedObject(swatch.AddComponent<ExpansionButton>());
                 so.FindProperty("id").intValue = (int)id;

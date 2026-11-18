@@ -38,6 +38,28 @@ namespace BarOwner.Economy
 
         public float Reputation => _reputation.Value;
 
+        /// <summary>The last few weeks' books (newest last), for the laptop's accounts page.</summary>
+        public NetworkList<DaySummary> History => _history;
+        private NetworkList<DaySummary> _history;
+        public const int HistoryDays = 28;
+
+        private void Awake() => _history = new NetworkList<DaySummary>();
+
+        public DaySummary[] ServerGetHistory()
+        {
+            var result = new DaySummary[_history.Count];
+            for (int i = 0; i < _history.Count; i++) result[i] = _history[i];
+            return result;
+        }
+
+        public void ServerSetHistory(DaySummary[] days)
+        {
+            if (!IsServer) return;
+            _history.Clear();
+            if (days == null) return;
+            foreach (var d in days) _history.Add(d);
+        }
+
         public override void OnNetworkSpawn()
         {
             Instance = this;
@@ -214,9 +236,44 @@ namespace BarOwner.Economy
             sb.Append("<size=20>Game saved. Press Enter to close.</size>");
 
             DayReportRpc(sb.ToString());
+
+            int costs = _kegCosts + _wages + _skimmed + _entertainment + _decor + _building + fine + interest;
+            if (_history.Count >= HistoryDays) _history.RemoveAt(0);
+            _history.Add(new DaySummary
+            {
+                Day = day, Income = income, Costs = costs, Customers = customers,
+                Served = _served, Walkouts = _walkouts, Reputation = _reputation.Value, Balance = closing,
+            });
         }
 
         [Rpc(SendTo.Everyone)]
         private void DayReportRpc(string report) => DayReport?.Invoke(report);
+    }
+
+    /// <summary>One day's books, kept for the accounts page.</summary>
+    [Serializable]
+    public struct DaySummary : INetworkSerializable, IEquatable<DaySummary>
+    {
+        public int Day, Income, Costs, Customers, Served, Walkouts, Balance;
+        public float Reputation;
+
+        public int Profit => Income - Costs;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref Day);
+            serializer.SerializeValue(ref Income);
+            serializer.SerializeValue(ref Costs);
+            serializer.SerializeValue(ref Customers);
+            serializer.SerializeValue(ref Served);
+            serializer.SerializeValue(ref Walkouts);
+            serializer.SerializeValue(ref Balance);
+            serializer.SerializeValue(ref Reputation);
+        }
+
+        public bool Equals(DaySummary o) => Day == o.Day && Income == o.Income && Costs == o.Costs && Customers == o.Customers
+                                           && Served == o.Served && Walkouts == o.Walkouts && Balance == o.Balance && Reputation.Equals(o.Reputation);
+        public override bool Equals(object obj) => obj is DaySummary o && Equals(o);
+        public override int GetHashCode() => Day;
     }
 }
