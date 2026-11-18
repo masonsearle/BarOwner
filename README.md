@@ -6,7 +6,7 @@ Design doc: [`docs/GDD.md`](docs/GDD.md).
 ## Getting started
 1. Clone/pull, open the folder in Unity Hub with **Unity 6000.3.x**. Netcode for GameObjects installs automatically.
 2. Menu **BarOwner → Build Pub Scene** (re-run any time to regenerate it).
-3. Open `Assets/_Project/Scenes/Pub_Corner.unity`, press **Play**, then **H** to host (N = new game).
+3. Open `Assets/_Project/Scenes/Pub_Corner.unity`, press **Play** and use the main menu (New game / Continue / Join).
 
 ## Controls (dev)
 | | |
@@ -18,9 +18,14 @@ Design doc: [`docs/GDD.md`](docs/GDD.md).
 | Scroll | Push/pull held item |
 | Q / R | Turn held item |
 | E | Use (e.g. light switch by the door) |
-| Esc | Free the mouse (click to recapture) |
-| H / J / F8 | Host / join 127.0.0.1 / disconnect |
+| Esc | Pause menu (invite code, settings, leave) |
+
+## Playing with friends
+Online (default): **New game** or **Continue** creates a session; press **Esc** to see the **invite code**,
+friends type it into **Join**. Uses Unity Relay, so no port forwarding is needed (the project must stay
+linked to Unity Cloud). For same-network play without online services, tick **LAN / direct IP** and join
+by the host's IP address.
 
 ## Testing co-op on one PC
-**File → Build And Run**, press **H** in the build, then press Play in the Editor and press **J**
+**File → Build And Run**, start a game in the build, then press Play in the Editor and join with the code
 (or install the Multiplayer Play Mode package to run 2–4 players inside the Editor).

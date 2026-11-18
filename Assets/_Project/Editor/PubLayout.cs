@@ -284,7 +284,8 @@ namespace BarOwner.EditorTools
             Prop(g, high ? "tableRound" : "tableRound", centre, 0f, new Vector3(0.95f, high ? 1.05f : 0.75f, 0.95f), m.Wood, collider: true);
             foreach (var dir in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
             {
-                float yaw = Quaternion.LookRotation(-dir).eulerAngles.y;
+                // Kenney's chair model faces +Z backwards relative to our "facing" convention, hence the extra 180.
+                float yaw = Quaternion.LookRotation(-dir).eulerAngles.y + (high ? 0f : 180f);
                 Prop(g, high ? "stoolBar" : "chairCushion", centre + dir * 0.72f, yaw,
                     high ? new Vector3(0.4f, 0.75f, 0.4f) : new Vector3(0.45f, 0.9f, 0.45f), m.WoodDark, collider: false);
             }

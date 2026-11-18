@@ -286,6 +286,8 @@ namespace BarOwner.EditorTools
             agent.acceleration = 10f;
             agent.stoppingDistance = 0.05f;
             agent.enabled = false;
+            // NPCs walk through each other rather than jamming up (behind the bar especially).
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
 
             root.AddComponent<NetworkObject>();
             var nt = root.AddComponent<NetworkTransform>();
@@ -386,6 +388,8 @@ namespace BarOwner.EditorTools
             agent.acceleration = 8f;
             agent.stoppingDistance = 0.1f;
             agent.enabled = false; // the server enables it
+            // NPCs walk through each other rather than jamming up (behind the bar especially).
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
 
             root.AddComponent<NetworkObject>();
             var nt = root.AddComponent<NetworkTransform>();
@@ -457,6 +461,7 @@ namespace BarOwner.EditorTools
             var go = new GameObject("NetworkManager");
             var nm = go.AddComponent<NetworkManager>();
             var transport = go.AddComponent<UnityTransport>();
+            go.AddComponent<SessionManager>();
 
             nm.NetworkConfig ??= new NetworkConfig();
             nm.NetworkConfig.NetworkTransport = transport;
@@ -468,7 +473,7 @@ namespace BarOwner.EditorTools
 
         private static void BuildHud(GameObject lobbyCamera)
         {
-            var canvasGo = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler));
+            var canvasGo = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = canvasGo.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             var scaler = canvasGo.GetComponent<CanvasScaler>();
@@ -547,9 +552,7 @@ namespace BarOwner.EditorTools
             SetRef(hud, "moneyText", money);
             SetRef(hud, "moneyGainText", moneyGain);
 
-            var dev = canvasGo.AddComponent<DevNetworkHUD>();
-            SetRef(dev, "statusText", status);
-            SetRef(dev, "lobbyCamera", lobbyCamera);
+            BuildMenus(canvasGo, lobbyCamera, status, font);
         }
 
         // ------------------------------------------------------------------ helpers
@@ -562,6 +565,195 @@ namespace BarOwner.EditorTools
             var prop = Prop(root.transform, model, root.transform.position + Vector3.up * baseHeight, 0f, size, null, collider: false);
             prop.transform.SetParent(root.transform, true);
             return true;
+        }
+
+        // ------------------------------------------------------------------ menus
+
+        private static DefaultControls.Resources UiResources() => new()
+        {
+            standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"),
+            background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd"),
+            inputField = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/InputFieldBackground.psd"),
+            knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"),
+            checkmark = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd"),
+            dropdown = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/DropdownArrow.psd"),
+            mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd"),
+        };
+
+        /// <summary>Main menu, pause menu and settings (uGUI), wired up by <see cref="GameMenus"/>.</summary>
+        private static void BuildMenus(GameObject canvasGo, GameObject lobbyCamera, Text netStatus, Font font)
+        {
+            var res = UiResources();
+            var root = canvasGo.transform;
+
+            var es = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem),
+                typeof(UnityEngine.InputSystem.UI.InputSystemUIInputModule));
+
+            RectTransform MenuScreen(string name)
+            {
+                var dim = UiElement<Image>(name, root, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000f, 4000f));
+                dim.color = new Color(0f, 0f, 0f, 0.55f);
+                dim.raycastTarget = true;
+                return dim.rectTransform;
+            }
+
+            RectTransform Card(Transform parent, Vector2 size)
+            {
+                var card = UiElement<Image>("Card", parent, new Vector2(0.5f, 0.5f), Vector2.zero, size);
+                card.color = new Color(0.1f, 0.07f, 0.05f, 0.95f);
+                card.raycastTarget = true;
+                return card.rectTransform;
+            }
+
+            Text Label(Transform parent, string text, float y, int size, bool bold = false, float width = 480f, float height = 60f)
+            {
+                var t = UiElement<Text>("Label", parent, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(width, height));
+                t.font = font;
+                t.fontSize = size;
+                t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+                t.alignment = TextAnchor.MiddleCenter;
+                t.color = new Color(1f, 0.93f, 0.8f);
+                t.text = text;
+                return t;
+            }
+
+            Button MenuButton(Transform parent, string text, float y, float width = 360f, float x = 0f)
+            {
+                var go = DefaultControls.CreateButton(res);
+                go.name = $"Button_{text}";
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(parent, false);
+                rt.anchoredPosition = new Vector2(x, y);
+                rt.sizeDelta = new Vector2(width, 48f);
+                go.GetComponent<Image>().color = new Color(0.95f, 0.78f, 0.45f);
+                var t = go.GetComponentInChildren<Text>();
+                t.text = text;
+                t.font = font;
+                t.fontSize = 24;
+                t.color = new Color(0.15f, 0.08f, 0.03f);
+                return go.GetComponent<Button>();
+            }
+
+            InputField MenuInput(Transform parent, string placeholder, float y, float width, float x)
+            {
+                var go = DefaultControls.CreateInputField(res);
+                go.name = "JoinField";
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(parent, false);
+                rt.anchoredPosition = new Vector2(x, y);
+                rt.sizeDelta = new Vector2(width, 48f);
+                var field = go.GetComponent<InputField>();
+                field.textComponent.font = font;
+                field.textComponent.fontSize = 24;
+                var ph = (Text)field.placeholder;
+                ph.font = font;
+                ph.fontSize = 22;
+                ph.text = placeholder;
+                field.characterLimit = 40;
+                return field;
+            }
+
+            Toggle MenuToggle(Transform parent, string text, float y)
+            {
+                var go = DefaultControls.CreateToggle(res);
+                go.name = $"Toggle_{text}";
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(parent, false);
+                rt.anchoredPosition = new Vector2(40f, y);
+                rt.sizeDelta = new Vector2(360f, 30f);
+                var t = go.GetComponentInChildren<Text>();
+                t.text = text;
+                t.font = font;
+                t.fontSize = 22;
+                t.color = new Color(1f, 0.93f, 0.8f);
+                var toggle = go.GetComponent<Toggle>();
+                toggle.isOn = false;
+                return toggle;
+            }
+
+            Slider MenuSlider(Transform parent, string text, float y, float min, float max)
+            {
+                Label(parent, text, y + 26f, 22, width: 400f, height: 30f);
+                var go = DefaultControls.CreateSlider(res);
+                go.name = $"Slider_{text}";
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(parent, false);
+                rt.anchoredPosition = new Vector2(0f, y - 6f);
+                rt.sizeDelta = new Vector2(380f, 24f);
+                var slider = go.GetComponent<Slider>();
+                slider.minValue = min;
+                slider.maxValue = max;
+                return slider;
+            }
+
+            // --- Main menu.
+            var main = MenuScreen("MainMenu");
+            var mainCard = Card(main, new Vector2(560f, 660f));
+            Label(mainCard, "BAROWNER", 270f, 60, bold: true, height: 80f);
+            Label(mainCard, "Your own run-down local. Make it legendary.", 215f, 20);
+            var continueButton = MenuButton(mainCard, "Continue", 140f, 420f);
+            var continueLabel = continueButton.GetComponentInChildren<Text>();
+            var newGame = MenuButton(mainCard, "New game", 80f, 420f);
+            var joinField = MenuInput(mainCard, "Join code", 10f, 270f, -75f);
+            var joinButton = MenuButton(mainCard, "Join", 10f, 140f, 140f);
+            var lanToggle = MenuToggle(mainCard, "LAN / direct IP (no online services)", -50f);
+            var mainSettings = MenuButton(mainCard, "Settings", -115f, 420f);
+            var quit = MenuButton(mainCard, "Quit", -175f, 420f);
+            var mainStatus = Label(mainCard, "", -262f, 20, width: 500f, height: 100f);
+
+            // --- Pause menu.
+            var pause = MenuScreen("PauseMenu");
+            var pauseCard = Card(pause, new Vector2(480f, 560f));
+            Label(pauseCard, "PAUSED", 225f, 44, bold: true);
+            var invite = Label(pauseCard, "", 165f, 26);
+            var copyCode = MenuButton(pauseCard, "Copy invite code", 110f);
+            var resume = MenuButton(pauseCard, "Resume", 40f);
+            var pauseSettings = MenuButton(pauseCard, "Settings", -20f);
+            var leave = MenuButton(pauseCard, "Leave to main menu", -80f);
+            var pauseQuit = MenuButton(pauseCard, "Quit game", -140f);
+            Label(pauseCard, "The pub saves itself when each day ends.", -215f, 18);
+            pause.gameObject.SetActive(false);
+
+            // --- Settings.
+            var settings = MenuScreen("SettingsMenu");
+            var settingsCard = Card(settings, new Vector2(480f, 520f));
+            Label(settingsCard, "SETTINGS", 210f, 44, bold: true);
+            var sensitivity = MenuSlider(settingsCard, "Mouse sensitivity", 120f, 0.1f, 3f);
+            var fov = MenuSlider(settingsCard, "Field of view", 45f, 55f, 100f);
+            var volume = MenuSlider(settingsCard, "Volume", -30f, 0f, 1f);
+            var fullscreen = MenuToggle(settingsCard, "Fullscreen", -100f);
+            var back = MenuButton(settingsCard, "Back", -180f);
+            settings.gameObject.SetActive(false);
+
+            var menus = canvasGo.AddComponent<GameMenus>();
+            var so = new SerializedObject(menus);
+            void Set(string field, Object value) => so.FindProperty(field).objectReferenceValue = value;
+            Set("mainPanel", main.gameObject);
+            Set("pausePanel", pause.gameObject);
+            Set("settingsPanel", settings.gameObject);
+            Set("lobbyCamera", lobbyCamera);
+            Set("continueButton", continueButton);
+            Set("continueLabel", continueLabel);
+            Set("newGameButton", newGame);
+            Set("joinField", joinField);
+            Set("joinButton", joinButton);
+            Set("lanToggle", lanToggle);
+            Set("mainSettingsButton", mainSettings);
+            Set("quitButton", quit);
+            Set("mainStatus", mainStatus);
+            Set("inviteText", invite);
+            Set("copyCodeButton", copyCode);
+            Set("resumeButton", resume);
+            Set("pauseSettingsButton", pauseSettings);
+            Set("leaveButton", leave);
+            Set("pauseQuitButton", pauseQuit);
+            Set("sensitivitySlider", sensitivity);
+            Set("fovSlider", fov);
+            Set("volumeSlider", volume);
+            Set("fullscreenToggle", fullscreen);
+            Set("settingsBackButton", back);
+            Set("netStatus", netStatus);
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void AddNetworkPhysics(GameObject go, float mass, string displayName)

@@ -94,7 +94,8 @@ Each milestone ends in a playable build, tested in co-op.
 | ✅ M5 | Day cycle & economy | Prep → service → close; prices; stock ordering; end-of-day report; save/load |
 | ✅ M6 | Staff & rota | Hire, rota grid, staff AI serve/clean, wages |
 | **M7** | **Decor & theme nights** | Furniture placement mode, ambience, theme night scheduling |
-| **M8** | **Vertical slice** | Corner pub level + progression ✔ (in progress); art/lighting pass, audio, menus + online co-op, Steam page |
+| **M8** | **Vertical slice** | Corner pub level + progression ✔, menus + online co-op (join codes) ✔ (in progress); audio + feel, art polish, Steam page |
+| M9 | Living pub: NPC personalities | Named regulars who return and remember you, favourite drinks, moods, groups/friends, troublemakers + security staff (bouncer), toilets/incidents, "too little space behind the bar" as a staffing mechanic |
 
 ## Decisions
 - **Setting: a British pub.** Pints, £ (prices stored in pence), lager/bitter/cider on tap, quiz nights, "last orders".

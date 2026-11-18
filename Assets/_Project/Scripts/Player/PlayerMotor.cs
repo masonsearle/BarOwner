@@ -1,6 +1,7 @@
 using System;
 using Unity.Netcode;
 using Unity.Netcode.Components;
+using BarOwner.UI;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -80,6 +81,8 @@ namespace BarOwner.Player
             {
                 LocalPlayer = this;
                 _needsSpawnPlacement = true;
+                ApplySettings();
+                GameSettings.Changed += ApplySettings;
                 if (ownerHiddenRenderers != null)
                     foreach (var r in ownerHiddenRenderers)
                         if (r != null) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
@@ -91,6 +94,7 @@ namespace BarOwner.Player
         {
             if (LocalPlayer == this)
             {
+                GameSettings.Changed -= ApplySettings;
                 LocalPlayer = null;
                 _input.enabled = false;
                 LocalPlayerDespawned?.Invoke();
@@ -143,12 +147,17 @@ namespace BarOwner.Player
 
         private void UpdateLook()
         {
-            Vector2 look = _input.Look * lookSensitivity;
+            Vector2 look = _input.Look * (lookSensitivity * GameSettings.Sensitivity);
             transform.Rotate(0f, look.x, 0f, Space.Self);
             _localPitch = Mathf.Clamp(_localPitch - look.y, -maxPitch, maxPitch);
             if (cameraPivot != null) cameraPivot.localRotation = Quaternion.Euler(_localPitch, 0f, 0f);
 
             if (Mathf.Abs(_pitch.Value - _localPitch) > 0.5f) _pitch.Value = _localPitch;
+        }
+
+        private void ApplySettings()
+        {
+            if (_camera != null) _camera.fieldOfView = GameSettings.FieldOfView;
         }
 
         private void UpdateMovement()

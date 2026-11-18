@@ -1,3 +1,4 @@
+using BarOwner.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -6,14 +7,14 @@ namespace BarOwner.Player
     /// <summary>
     /// Reads the project-wide input actions (Assets/InputSystem_Actions) for the LOCAL player only.
     /// Starts disabled; PlayerMotor enables it on the owning client when the player spawns.
-    /// Also owns cursor locking: Esc frees the cursor, clicking the game window locks it again.
+    /// Also re-captures the cursor when you click back into the game (Esc / the pause menu is GameMenus' job).
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
         private InputAction _move, _look, _jump, _sprint, _grab, _interact;
 
         /// <summary>True when the local player should respond to gameplay input (cursor captured).</summary>
-        public bool GameplayActive => isActiveAndEnabled && Cursor.lockState == CursorLockMode.Locked;
+        public bool GameplayActive => isActiveAndEnabled && !GameMenus.AnyOpen && Cursor.lockState == CursorLockMode.Locked;
 
         public Vector2 Move => GameplayActive && _move != null ? _move.ReadValue<Vector2>() : Vector2.zero;
         public Vector2 Look => GameplayActive && _look != null ? _look.ReadValue<Vector2>() : Vector2.zero;
@@ -89,12 +90,8 @@ namespace BarOwner.Player
 
         private void Update()
         {
-            var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-                SetCursorLocked(false);
-
-            // Re-capture on mouse *release* so the click that focuses the window never counts as a grab.
-            if (Cursor.lockState != CursorLockMode.Locked && Mouse.current != null &&
+            // Re-capture on mouse *release* (after alt-tabbing) so that click never counts as a grab.
+            if (!GameMenus.AnyOpen && Cursor.lockState != CursorLockMode.Locked && Mouse.current != null &&
                 Mouse.current.leftButton.wasReleasedThisFrame)
                 SetCursorLocked(true);
         }
