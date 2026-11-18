@@ -576,6 +576,23 @@ namespace BarOwner.EditorTools
             BuildTalkPanel(canvasGo.transform, font);
             BuildLaptopScreen(canvasGo.transform, font);
             BuildMenus(canvasGo, lobbyCamera, status, font);
+
+            // Debug cash button under the money (editor / development builds). Built last so it sits on top of
+            // the menus and can be clicked whenever the cursor is free (Esc). F9 does the same in-game.
+            var debugGo = DefaultControls.CreateButton(UiResources());
+            debugGo.name = "DebugMoneyButton";
+            var debugRt = (RectTransform)debugGo.transform;
+            debugRt.SetParent(canvasGo.transform, false);
+            debugRt.anchorMin = debugRt.anchorMax = debugRt.pivot = new Vector2(1f, 1f);
+            debugRt.anchoredPosition = new Vector2(-24f, -125f);
+            debugRt.sizeDelta = new Vector2(230f, 40f);
+            debugGo.GetComponent<Image>().color = new Color(0.55f, 1f, 0.55f, 0.85f);
+            var debugText = debugGo.GetComponentInChildren<Text>();
+            debugText.text = "+£500 (debug, F9)";
+            debugText.font = font;
+            debugText.fontSize = 20;
+            SetRef(hud, "debugMoneyButton", debugGo.GetComponent<Button>());
+            debugGo.SetActive(false);
         }
 
         // ------------------------------------------------------------------ helpers

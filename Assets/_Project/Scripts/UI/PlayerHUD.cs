@@ -23,6 +23,8 @@ namespace BarOwner.UI
         [SerializeField] private GameObject reportPanel;
         [SerializeField] private Text reportText;
         [SerializeField] private float reportSeconds = 30f;
+        [SerializeField, Tooltip("Debug: +£500 (editor / development builds only). F9 does the same.")] private Button debugMoneyButton;
+        [SerializeField] private int debugMoneyPence = 50000;
 
         private float _gainVisibleUntil;
         private float _announcementUntil;
@@ -38,6 +40,16 @@ namespace BarOwner.UI
             if (clockText != null) clockText.text = "";
             if (announcementText != null) announcementText.text = "";
             if (reportPanel != null) reportPanel.SetActive(false);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (debugMoneyButton != null) debugMoneyButton.onClick.AddListener(AddDebugMoney);
+#else
+            if (debugMoneyButton != null) debugMoneyButton.gameObject.SetActive(false);
+#endif
+        }
+
+        private void AddDebugMoney()
+        {
+            if (BarTill.Instance != null && BarTill.Instance.IsSpawned) BarTill.Instance.RequestDebugMoneyRpc(debugMoneyPence);
         }
 
         private void OnEnable()
@@ -64,6 +76,14 @@ namespace BarOwner.UI
 
         private void Update()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (debugMoneyButton != null)
+            {
+                bool inGame = Player.PlayerMotor.LocalPlayer != null;
+                if (debugMoneyButton.gameObject.activeSelf != inGame) debugMoneyButton.gameObject.SetActive(inGame);
+                if (inGame && Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame) AddDebugMoney();
+            }
+#endif
             UpdateClock();
             UpdateAnnouncement();
             UpdateReport();

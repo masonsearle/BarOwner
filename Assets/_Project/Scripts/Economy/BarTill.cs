@@ -79,6 +79,15 @@ namespace BarOwner.Economy
             return true;
         }
 
+        /// <summary>DEBUG (editor / development builds): add some cash for testing.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestDebugMoneyRpc(int pence)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ServerDeposit(Mathf.Clamp(pence, 0, 1000000), transform.position + Vector3.up);
+#endif
+        }
+
         [Rpc(SendTo.Everyone)]
         private void MoneyReceivedRpc(int pence, Vector3 where) => MoneyReceived?.Invoke(pence, where);
 
