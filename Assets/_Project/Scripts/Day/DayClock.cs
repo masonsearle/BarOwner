@@ -133,6 +133,7 @@ namespace BarOwner.Day
             PubLedger.Instance?.ServerEndDay(_day.Value);
             EventSchedule.Instance?.ServerOnDayEnded();
             RegularsBook.Instance?.ServerOnDayEnded();
+            GlassSink.Instance?.ServerOvernightTidy(); // the cleaner washes up and racks everything overnight
             _day.Value += 1;
             _minutes.Value = openHour * 60f;
             StaffManager.Instance?.ServerRollApplicants(_day.Value);

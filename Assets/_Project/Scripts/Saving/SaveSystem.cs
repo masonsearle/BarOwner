@@ -92,6 +92,7 @@ namespace BarOwner.Saving
                     }).ToArray()
                     : Array.Empty<StaffSave>(),
                 regulars = RegularsBook.Instance != null ? RegularsBook.Instance.Export() : Array.Empty<RegularsBook.Regular>(),
+                glassesOwned = GlassSink.Instance != null ? GlassSink.Instance.Owned : 0,
                 expansions = ExpansionManager.Instance != null ? ExpansionManager.Instance.UnlockedMask : 0,
                 eventSchedule = EventSchedule.Instance != null ? EventSchedule.Instance.PackedSchedule : 0,
                 decor = DecorItem.All.Where(d => d != null && d.IsSpawned)
@@ -173,6 +174,7 @@ namespace BarOwner.Saving
 
             ExpansionManager.Instance?.ServerSetUnlockedMask(data.expansions);
             RegularsBook.Instance?.Import(data.regulars);
+            GlassSink.Instance?.ServerSetOwned(data.glassesOwned);
             EventSchedule.Instance?.ServerSetPackedSchedule(data.eventSchedule);
             if (DecorShop.Instance != null)
                 foreach (var d in data.decor ?? Array.Empty<DecorSave>())
@@ -199,6 +201,7 @@ namespace BarOwner.Saving
             public int eventSchedule;
             public int expansions;
             public RegularsBook.Regular[] regulars;
+            public int glassesOwned;
             public DecorSave[] decor;
         }
 

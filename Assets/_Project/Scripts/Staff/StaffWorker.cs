@@ -22,7 +22,7 @@ namespace BarOwner.Staff
     [RequireComponent(typeof(NavMeshAgent))]
     public class StaffWorker : NetworkBehaviour, BarOwner.Interaction.ITalkable
     {
-        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, GoingHome }
+        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, GoingHome }
 
         [SerializeField] private Text nameTag;
         [SerializeField] private Text statusText;
@@ -52,6 +52,9 @@ namespace BarOwner.Staff
         private float _nextThinkAt;
         private float _pintReadyAt;
         private float _nextRepath;
+        private bool _hasStockGlass;  // a clean glass from the rack (it goes back to stock if the order falls through)
+        private bool _hasDirtyGlass;  // an empty collected from the pub, on its way to the sink
+        private float _washDoneAt;
         private MaterialPropertyBlock _props;
 
         public StaffData Data => _data;
@@ -89,6 +92,7 @@ namespace BarOwner.Staff
 
         public override void OnNetworkDespawn()
         {
+            if (IsServer) ReturnGlassToStock();
             if (IsServer && _manager != null)
             {
                 DropTask();
@@ -161,6 +165,14 @@ namespace BarOwner.Staff
                     if (!CustomerStillWaiting()) { DropTask(); break; }
                     if (Arrived(0.35f))
                     {
+                        if (GlassSink.Instance == null || !GlassSink.Instance.ServerTakeClean())
+                        {
+                            SetStatus("We're out of clean glasses!");
+                            DropTask();
+                            _nextThinkAt = Time.time + 1.5f;
+                            break;
+                        }
+                        _hasStockGlass = true;
                         _carrying.Value = true;
                         _glassFill.Value = 0f;
                         _glassDrink.Value = DrinkType.None;
@@ -219,10 +231,24 @@ namespace BarOwner.Staff
                 case Task.ReturnEmpty:
                     if (Arrived(0.4f))
                     {
+                        if (_hasDirtyGlass) GlassSink.Instance?.ServerAddDirty();
+                        _hasDirtyGlass = false;
                         EmptyHands();
                         SetStatus("");
                         _task = Task.None;
                     }
+                    break;
+
+                case Task.Washing:
+                    if (GlassSink.Instance == null || GlassSink.Instance.Dirty <= 0) { SetStatus(""); _task = Task.None; break; }
+                    if (!Arrived(0.4f)) break;
+                    FaceTowards(Vector3.forward);
+                    if (_washDoneAt <= 0f) { _washDoneAt = Time.time + 2.2f / MoraleFactor; break; }
+                    if (Time.time < _washDoneAt) break;
+                    GlassSink.Instance.ServerStaffWashOne();
+                    _washDoneAt = 0f;
+                    _task = Task.None; // re-think: serve customers before washing the next one
+                    _nextThinkAt = Time.time;
                     break;
 
                 case Task.Escorting:
@@ -290,7 +316,18 @@ namespace BarOwner.Staff
                 return;
             }
 
-            // 3) Nothing to do.
+            // 3) Wash up.
+            var sink = GlassSink.Instance;
+            if (sink != null && sink.Dirty > 0)
+            {
+                _task = Task.Washing;
+                _washDoneAt = 0f;
+                SetStatus("Washing up");
+                MoveTo(sink.StaffPosition);
+                return;
+            }
+
+            // 4) Nothing to do.
             GoIdle();
         }
 
@@ -385,7 +422,7 @@ namespace BarOwner.Staff
 
         private void HandOver()
         {
-            _customer.ServerServeByStaff(_order, _glassFill.Value, this);
+            if (_customer.ServerServeByStaff(_order, _glassFill.Value, this)) _hasStockGlass = false; // the glass is theirs now
             EmptyHands();
             SetStatus("");
             DropTask();
@@ -394,8 +431,9 @@ namespace BarOwner.Staff
         private void PickUpEmpty()
         {
             _manager.ReleaseGlass(_empty);
-            _empty.NetworkObject.Despawn(); // it's now "in hand"; frees a slot at the rack
+            _empty.NetworkObject.Despawn(); // it's now "in hand"
             _empty = null;
+            _hasDirtyGlass = true;
             _carrying.Value = true;
             _glassFill.Value = 0f;
             _glassDrink.Value = DrinkType.None;
@@ -412,9 +450,23 @@ namespace BarOwner.Staff
             MoveTo(_manager.IdlePosition(_slot));
         }
 
+        /// <summary>Whatever glass we're holding goes back into the stock (poured-in = needs washing).</summary>
+        private void ReturnGlassToStock()
+        {
+            var sink = GlassSink.Instance;
+            if (_hasStockGlass)
+            {
+                if (_glassFill.Value > 0.01f) sink?.ServerAddDirty();
+                else sink?.ServerAddClean();
+            }
+            if (_hasDirtyGlass) sink?.ServerAddDirty();
+            _hasStockGlass = _hasDirtyGlass = false;
+        }
+
         private void DropTask()
         {
             if (_tap != null) _tap.ServerStopStaffPour(this);
+            if (_task != Task.ReturnEmpty) ReturnGlassToStock();
             if (_manager != null)
             {
                 _manager.ReleaseCustomer(_customer);

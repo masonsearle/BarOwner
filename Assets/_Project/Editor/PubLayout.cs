@@ -276,6 +276,14 @@ namespace BarOwner.EditorTools
             Unlocked(ExpansionId.GamesRoom, games.ToArray());
         }
 
+        /// <summary>A cubicle door, swung open into the room (no collider, so nobody gets stuck on it).</summary>
+        private static GameObject CubicleDoor(Transform parent, string name, float hingeX, Palette m)
+        {
+            var door = Block(name, parent, new Vector3(hingeX - 0.02f, 0.95f, 7.3f - 0.38f), new Vector3(0.04f, 1.8f, 0.76f), m.Cubicle);
+            Object.DestroyImmediate(door.GetComponent<Collider>());
+            return door;
+        }
+
         /// <summary>A round pub table with four chairs (or high table + stools). Returns the group.</summary>
         private static GameObject PubTable(Transform parent, Vector3 centre, Palette m, ExpansionId? expansion, bool high = false)
         {
@@ -299,15 +307,23 @@ namespace BarOwner.EditorTools
         {
             var back = Group("BackOfHouse", room);
 
-            // Toilets: two cubicles + sinks.
+            // Toilets: two cubicles (toilets against the back wall, facing out) + sinks and mirror on the west wall.
+            // Kenney models face -Z at yaw 0 (see PubTable), so "facing direction d" = LookRotation(d) + 180.
             var toilets = new List<GameObject>
             {
-                Prop(back, "toilet", new Vector3(-8.5f, 0f, 8.3f), 90f, new Vector3(0.45f, 0.8f, 0.7f), m.Ceiling, collider: true),
-                Prop(back, "toilet", new Vector3(-6.7f, 0f, 8.3f), 270f, new Vector3(0.45f, 0.8f, 0.7f), m.Ceiling, collider: true),
-                Block("Cubicle_Wall", back, new Vector3(-7.6f, 1f, 8.1f), new Vector3(0.05f, 2f, 1.6f), m.Cubicle),
-                Prop(back, "bathroomSink", new Vector3(-8.65f, 0f, 5.6f), 90f, new Vector3(0.55f, 0.9f, 0.45f), m.Ceiling, collider: true),
-                Prop(back, "bathroomSink", new Vector3(-8.65f, 0f, 4.6f), 90f, new Vector3(0.55f, 0.9f, 0.45f), m.Ceiling, collider: true),
-                Prop(back, "bathroomMirror", new Vector3(-8.85f, 1.3f, 5.1f), 90f, new Vector3(1.4f, 0.7f, 0.06f), m.Mirror, collider: false),
+                Prop(back, "toilet", new Vector3(-8.3f, 0f, 8.5f), 0f, new Vector3(0.45f, 0.8f, 0.7f), m.Ceiling, collider: true),
+                Prop(back, "toilet", new Vector3(-6.8f, 0f, 8.5f), 0f, new Vector3(0.45f, 0.8f, 0.7f), m.Ceiling, collider: true),
+                Block("Cubicle_Wall", back, new Vector3(-7.6f, 1f, 8.15f), new Vector3(0.05f, 2f, 1.7f), m.Cubicle),
+                // Cubicle fronts at z 7.3, with a doorway into each.
+                Block("Cubicle_Front_0", back, new Vector3(-8.85f, 1f, 7.3f), new Vector3(0.3f, 2f, 0.05f), m.Cubicle),
+                Block("Cubicle_Front_1", back, new Vector3(-7.75f, 1f, 7.3f), new Vector3(0.3f, 2f, 0.05f), m.Cubicle),
+                Block("Cubicle_Front_2", back, new Vector3(-7.425f, 1f, 7.3f), new Vector3(0.35f, 2f, 0.05f), m.Cubicle),
+                Block("Cubicle_Front_3", back, new Vector3(-6.225f, 1f, 7.3f), new Vector3(0.45f, 2f, 0.05f), m.Cubicle),
+                CubicleDoor(back, "Cubicle_Door_0", -7.9f, m),
+                CubicleDoor(back, "Cubicle_Door_1", -6.45f, m),
+                Prop(back, "bathroomSink", new Vector3(-8.7f, 0f, 5.6f), 270f, new Vector3(0.55f, 0.9f, 0.45f), m.Ceiling, collider: true),
+                Prop(back, "bathroomSink", new Vector3(-8.7f, 0f, 4.6f), 270f, new Vector3(0.55f, 0.9f, 0.45f), m.Ceiling, collider: true),
+                Prop(back, "bathroomMirror", new Vector3(-8.94f, 1.35f, 5.1f), 270f, new Vector3(1.4f, 0.7f, 0.06f), m.Mirror, collider: false),
             };
             Unlocked(ExpansionId.Toilets, toilets.ToArray());
 
@@ -315,16 +331,16 @@ namespace BarOwner.EditorTools
             var kitchen = new List<GameObject>();
             for (int i = 0; i < 4; i++)
                 kitchen.Add(Prop(back, i == 1 ? "kitchenStove" : i == 2 ? "kitchenSink" : "kitchenCabinet",
-                    new Vector3(-5.4f + i * 0.62f, 0f, 8.6f), 180f, new Vector3(0.6f, 0.9f, 0.6f), m.Ceiling, collider: true));
-            kitchen.Add(Prop(back, "kitchenFridgeLarge", new Vector3(-1.6f, 0f, 8.5f), 180f, new Vector3(0.8f, 1.9f, 0.7f), m.Metal, collider: true));
-            kitchen.Add(Prop(back, "hoodLarge", new Vector3(-4.78f, 1.9f, 8.7f), 180f, new Vector3(0.7f, 0.5f, 0.45f), m.Metal, collider: false));
+                    new Vector3(-5.4f + i * 0.62f, 0f, 8.6f), 0f, new Vector3(0.6f, 0.9f, 0.6f), m.Ceiling, collider: true));
+            kitchen.Add(Prop(back, "kitchenFridgeLarge", new Vector3(-1.6f, 0f, 8.5f), 0f, new Vector3(0.8f, 1.9f, 0.7f), m.Metal, collider: true));
+            kitchen.Add(Prop(back, "hoodLarge", new Vector3(-4.78f, 1.9f, 8.7f), 0f, new Vector3(0.7f, 0.5f, 0.45f), m.Metal, collider: false));
             kitchen.Add(Block("PrepTable", back, new Vector3(-3.6f, 0.45f, 6.6f), new Vector3(1.6f, 0.9f, 0.8f), m.Metal));
             Unlocked(ExpansionId.Kitchen, kitchen.ToArray());
 
             // Office (starts tiny and cluttered).
-            Prop(back, "desk", new Vector3(3f, 0f, 6.7f), 180f, new Vector3(1.4f, 0.75f, 0.7f), m.WoodDark, collider: true);
-            Prop(back, "chairDesk", new Vector3(3f, 0f, 6.1f), 0f, new Vector3(0.55f, 1f, 0.55f), m.Dark, collider: false);
-            Prop(back, "computerScreen", new Vector3(3f, 0.75f, 6.9f), 180f, new Vector3(0.5f, 0.4f, 0.15f), m.Dark, collider: false);
+            Prop(back, "desk", new Vector3(3f, 0f, 6.7f), 0f, new Vector3(1.4f, 0.75f, 0.7f), m.WoodDark, collider: true);
+            Prop(back, "chairDesk", new Vector3(3f, 0f, 6.1f), 180f, new Vector3(0.55f, 1f, 0.55f), m.Dark, collider: false);
+            Prop(back, "computerScreen", new Vector3(3f, 0.75f, 6.9f), 0f, new Vector3(0.5f, 0.4f, 0.15f), m.Dark, collider: false);
             Block("Safe", back, new Vector3(4.5f, 0.35f, 8.5f), new Vector3(0.6f, 0.7f, 0.6f), m.Metal);
 
             // Store room: boxes and shelving.
@@ -565,8 +581,24 @@ namespace BarOwner.EditorTools
             rack.transform.position = new Vector3(-6.6f, 0.95f, 2.7f);
             rack.transform.localScale = new Vector3(0.6f, 0.1f, 0.35f);
             rack.GetComponent<Renderer>().sharedMaterial = m.Metal;
-            for (int i = 0; i < 4; i++)
-                Primitive(PrimitiveType.Cylinder, $"Deco_{i}", rack.transform, new Vector3(-0.35f + i * 0.23f, 1.25f, 0f), new Vector3(0.14f, 0.75f, 0.2f), m.Glass, false);
+            // The clean glasses on the rack (shown up to the clean count).
+            var rackGlassGroup = new GameObject("RackGlasses").transform;
+            var rackGlasses = new List<GameObject>();
+            for (int row = 0; row < 2; row++)
+                for (int i = 0; i < 6; i++)
+                {
+                    var g = Primitive(PrimitiveType.Cylinder, $"RackGlass_{rackGlasses.Count}", rackGlassGroup,
+                        new Vector3(-6.85f + i * 0.1f, 1.075f, 2.62f + row * 0.16f), new Vector3(0.085f, 0.075f, 0.085f), m.Glass, false);
+                    rackGlasses.Add(g);
+                }
+            var rackLabel = WorldCanvas("RackLabel", null, new Vector3(-6.6f, 1.3f, 2.5f), new Vector2(300f, 60f), 0.0025f);
+            var rackText = UiElement<Text>("Text", rackLabel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 60f));
+            rackText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            rackText.fontSize = 34;
+            rackText.fontStyle = FontStyle.Bold;
+            rackText.alignment = TextAnchor.MiddleCenter;
+            rackText.color = Color.white;
+            rackText.gameObject.AddComponent<Outline>().effectColor = Color.black;
             var spawn = new GameObject("SpawnPoint").transform;
             spawn.SetParent(rack.transform, false);
             spawn.position = new Vector3(-6.6f, 1.15f, 2.45f);
@@ -574,6 +606,43 @@ namespace BarOwner.EditorTools
             var glassRack = rack.AddComponent<GlassRack>();
             SetRef(glassRack, "glassPrefab", glassPrefab.GetComponent<NetworkObject>());
             SetRef(glassRack, "spawnPoint", spawn);
+            SetRef(glassRack, "countLabel", rackText);
+            SetRefs(glassRack, "rackGlasses", rackGlasses.Cast<Object>().ToArray());
+
+            // Glass-washing sink + drainer on the back cabinet.
+            var sink = Block("GlassSink", null, new Vector3(-5.3f, 0.92f, 2.62f), new Vector3(0.6f, 0.05f, 0.4f), m.Metal);
+            Primitive(PrimitiveType.Cube, "Water", sink.transform, new Vector3(0f, 0.6f, 0f), new Vector3(0.8f, 0.2f, 0.75f), m.Liquid, false);
+            Primitive(PrimitiveType.Cylinder, "Tap", sink.transform, new Vector3(0f, 6f, 0.35f), new Vector3(0.05f, 6f, 0.1f), m.Metal, false);
+            var spray = Primitive(PrimitiveType.Cylinder, "Spray", null, new Vector3(-5.3f, 1.08f, 2.7f), new Vector3(0.04f, 0.12f, 0.04f), m.Glass, false);
+            spray.transform.SetParent(sink.transform, true);
+            Block("Drainer", null, new Vector3(-4.72f, 0.91f, 2.62f), new Vector3(0.5f, 0.02f, 0.4f), m.Metal);
+            var drainerSpots = new List<Transform>();
+            for (int row = 0; row < 2; row++)
+                for (int i = 0; i < 3; i++)
+                {
+                    var spot = new GameObject($"DrainerSpot_{drainerSpots.Count}").transform;
+                    spot.position = new Vector3(-4.88f + i * 0.16f, 1.0f, 2.54f + row * 0.17f);
+                    spot.SetParent(sink.transform, true);
+                    drainerSpots.Add(spot);
+                }
+            var staffSpot = new GameObject("StaffWashSpot").transform;
+            staffSpot.position = new Vector3(-5.3f, 0f, 2.05f);
+            staffSpot.SetParent(sink.transform, true);
+            var sinkLabel = WorldCanvas("SinkLabel", null, new Vector3(-5.3f, 1.25f, 2.5f), new Vector2(300f, 60f), 0.0025f);
+            var sinkText = UiElement<Text>("Text", sinkLabel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 60f));
+            sinkText.font = rackText.font;
+            sinkText.fontSize = 30;
+            sinkText.alignment = TextAnchor.MiddleCenter;
+            sinkText.color = new Color(1f, 0.85f, 0.6f);
+            sinkText.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            sink.AddComponent<NetworkObject>();
+            var glassSink = sink.AddComponent<GlassSink>();
+            SetRef(glassSink, "glassPrefab", glassPrefab.GetComponent<NetworkObject>());
+            SetRefs(glassSink, "drainerSpots", drainerSpots.Cast<Object>().ToArray());
+            SetRef(glassSink, "staffSpot", staffSpot);
+            SetRef(glassSink, "sprayVisual", spray);
+            SetRef(glassSink, "label", sinkText);
+            spray.SetActive(false);
 
             // Till at the east end of the counter.
             var till = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -588,11 +657,6 @@ namespace BarOwner.EditorTools
 
         private static void BuildLooseProps(Palette m, GameObject glassPrefab, GameObject kegPrefab)
         {
-            for (int i = 0; i < 2; i++)
-            {
-                var glass = (GameObject)PrefabUtility.InstantiatePrefab(glassPrefab);
-                glass.transform.position = new Vector3(-3.3f + i * 0.25f, 1.19f, 1.05f);
-            }
 
             DrinkType[] spares = { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider };
             for (int i = 0; i < spares.Length; i++)
@@ -729,7 +793,7 @@ namespace BarOwner.EditorTools
             // ---- West wall: brewery orders + theme nights.
             var west = new WallFrame(new Vector3(1.11f, 0f, 7f), Vector3.right);
             var orders = new GameObject("OrderBoard").transform;
-            FramePanel(west, orders, "Backing", -1.1f, 1.45f, 1.0f, 1.0f, m.WoodDark, 0.01f);
+            FramePanel(west, orders, "Backing", -1.1f, 1.33f, 1.0f, 1.25f, m.WoodDark, 0.01f);
             FrameText(west, orders, "Title", -1.1f, 1.85f, new Vector2(400f, 60f), 38, "BREWERY ORDERS", Color.white, bold: true);
             DrinkType[] drinks = { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider };
             for (int i = 0; i < drinks.Length; i++)
@@ -741,6 +805,12 @@ namespace BarOwner.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
                 FrameText(west, orders, "Label", -1.1f, v, new Vector2(380f, 80f), 34,
                     $"{Drinks.Name(drinks[i])} keg  {Money.Format(KegSupplier.KegPricePence(drinks[i]))}", ink, offset: 0.05f);
+            }
+
+            {
+                var button = FrameButton(west, orders, "Order_Glasses", -1.1f, 0.85f, 0.85f, 0.2f, m.Ceiling);
+                button.AddComponent<GlassOrderButton>();
+                FrameText(west, orders, "Label", -1.1f, 0.85f, new Vector2(380f, 80f), 30, "Box of 6 glasses  £9.00", ink, offset: 0.05f);
             }
 
             var events = new GameObject("EventsBoard").transform;
@@ -877,6 +947,13 @@ namespace BarOwner.EditorTools
             SetRefs(director, "barSpots", barSpots.Cast<Object>().ToArray());
             SetRefs(director, "queueSpots", queueSpots.Cast<Object>().ToArray());
             SetRefs(director, "seats", seats.Cast<Object>().ToArray());
+            SetRefs(director, "toilets",
+                Marker("Toilet_0", new Vector3(-8.3f, 0f, 7.75f), Quaternion.Euler(0f, 180f, 0f)),
+                Marker("Toilet_1", new Vector3(-6.8f, 0f, 7.75f), Quaternion.Euler(0f, 180f, 0f)));
+            SetRef(director, "toiletQueue", Marker("ToiletQueue", new Vector3(-7.0f, 0f, 4.2f), Quaternion.identity));
+            SetRefs(director, "handSinks",
+                Marker("HandSink_0", new Vector3(-8.1f, 0f, 5.6f), Quaternion.Euler(0f, 270f, 0f)),
+                Marker("HandSink_1", new Vector3(-8.1f, 0f, 4.6f), Quaternion.Euler(0f, 270f, 0f)));
         }
 
         private static void BuildStaffManager(GameObject staffPrefab)

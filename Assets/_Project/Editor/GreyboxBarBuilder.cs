@@ -178,6 +178,7 @@ namespace BarOwner.EditorTools
             var glass = root.AddComponent<PintGlass>();
             SetRef(glass, "liquid", liquid.transform);
             SetRef(glass, "head", head.transform);
+            SetRef(glass, "glassRenderer", root.GetComponent<Renderer>());
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, GlassPrefabPath);
             Object.DestroyImmediate(root);

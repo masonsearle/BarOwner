@@ -27,6 +27,7 @@ namespace BarOwner.Customers
         Leaving = 6,
         CausingTrouble = 7,
         IdCheck = 8,
+        UsingToilet = 9,
     }
 
     /// <summary>Who someone came in with.</summary>
@@ -130,6 +131,13 @@ namespace BarOwner.Customers
         private Customer _mingleTarget;
         private float _mingleUntil;
         private readonly HashSet<ulong> _met = new();
+        private float _bladder;
+        private float _nextBladderCheck;
+        private int _toiletPhase;
+        private float _toiletUntil;
+        private float _tripStarted;
+        private Transform _toilet;
+        private bool _complainedNoLoo;
 
         // Client-side visuals.
         private float _reactionUntil;
@@ -340,6 +348,18 @@ namespace BarOwner.Customers
                     if (_mingleTarget != null) UpdateMingle();
                     else if (Arrived()) FaceTowards(_faceDirection);
 
+                    if (_bladder >= 0.8f && _mingleTarget == null && Time.time >= _nextBladderCheck && clock != null && clock.Phase != PubPhase.ClosingUp)
+                    {
+                        _nextBladderCheck = Time.time + 8f;
+                        if (_director.HasToilets) { StartToiletTrip(); break; }
+                        if (_bladder >= 1.3f && !_complainedNoLoo)
+                        {
+                            _complainedNoLoo = true;
+                            ReactRpc("You've got no TOILETS?! I'm going in the alley...");
+                            _drinkUntil = Mathf.Min(_drinkUntil, Time.time + 4f); // and they won't stay long
+                        }
+                    }
+
                     // At closing time they neck it.
                     if (Time.time >= _drinkUntil || (clock != null && clock.Phase == PubPhase.ClosingUp))
                     {
@@ -348,6 +368,10 @@ namespace BarOwner.Customers
                         break;
                     }
                     ServerChatTick();
+                    break;
+
+                case CustomerState.UsingToilet:
+                    UpdateToiletTrip(clock);
                     break;
 
                 case CustomerState.CausingTrouble:
@@ -469,6 +493,7 @@ namespace BarOwner.Customers
             _director.ServerSpawnEmptyGlass(_glassDropPoint);
             _holding.Value = DrinkType.None;
             _drinksHad++;
+            _bladder += Random.Range(0.3f, 0.5f);
             var traits = Traits;
             _drunk.Value = Mathf.Min(1f, _drunk.Value + traits.DrunkPerPint * Random.Range(0.8f, 1.2f));
 
@@ -491,6 +516,71 @@ namespace BarOwner.Customers
             }
 
             Leave(_worstMoodAtServe > 0.4f ? RegularsBook.VisitOutcome.Happy : RegularsBook.VisitOutcome.Meh);
+        }
+
+        // ---------------------------------------------------------------- toilets
+
+        private void StartToiletTrip()
+        {
+            _state.Value = CustomerState.UsingToilet;
+            _tripStarted = Time.time;
+            _toiletPhase = 0;
+            _toilet = null;
+            if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? "Back in a sec, need the loo." : "Breaking the seal...");
+            MoveTo(_director.ToiletQueuePosition);
+        }
+
+        private void UpdateToiletTrip(DayClock clock)
+        {
+            if (clock != null && clock.Phase == PubPhase.ClosingUp)
+            {
+                _director.ServerReleaseToilet(this);
+                Leave(RegularsBook.VisitOutcome.Meh);
+                return;
+            }
+
+            switch (_toiletPhase)
+            {
+                case 0: // waiting for a free cubicle
+                    if (Time.time < _toiletUntil) break;
+                    _toiletUntil = Time.time + 1f;
+                    if (_director.ServerTryTakeToilet(this, out _toilet))
+                    {
+                        _toiletPhase = 1;
+                        MoveTo(_toilet.position);
+                    }
+                    else if (Time.time - _tripStarted > 40f) FinishToiletTrip(); // gave up (and they'll moan about it)
+                    break;
+                case 1: // walking into the cubicle
+                    if (!Arrived()) break;
+                    _toiletPhase = 2;
+                    _toiletUntil = Time.time + Random.Range(6f, 12f);
+                    break;
+                case 2: // ...
+                    if (_toilet != null) FaceTowards(_toilet.forward);
+                    if (Time.time < _toiletUntil) break;
+                    _director.ServerReleaseToilet(this);
+                    _toiletPhase = 3;
+                    MoveTo(_director.HandSinkPosition());
+                    break;
+                case 3: // washing hands (mostly)
+                    if (!Arrived()) break;
+                    _toiletPhase = 4;
+                    _toiletUntil = Time.time + Random.Range(1.5f, 3f);
+                    break;
+                case 4:
+                    if (Time.time >= _toiletUntil) FinishToiletTrip();
+                    break;
+            }
+        }
+
+        private void FinishToiletTrip()
+        {
+            _director.ServerReleaseToilet(this);
+            _bladder = 0f;
+            _drinkUntil += Time.time - _tripStarted; // the pint waited for them
+            _state.Value = CustomerState.Drinking;
+            MoveTo(_seatPosition);
         }
 
         private bool GroupHeadingHome()
@@ -527,6 +617,12 @@ namespace BarOwner.Customers
         private void Leave(RegularsBook.VisitOutcome outcome)
         {
             RecordVisit(outcome);
+            if (_holding.Value != DrinkType.None)
+            {
+                // Leaving mid-pint: they put the glass down where they are.
+                _director.ServerSpawnEmptyGlass(transform.position + transform.forward * 0.35f + Vector3.up * 0.1f);
+                _holding.Value = DrinkType.None;
+            }
             _mingleTarget = null;
             _director.ServerReleaseEverything(this);
             _wants.Value = DrinkType.None;
@@ -815,6 +911,7 @@ namespace BarOwner.Customers
             DrinkType wanted = _wants.Value;
             string refusal = null;
             if (glass.IsEmpty) refusal = "It's empty, mate.";
+            else if (glass.IsDirty) refusal = "This glass is FILTHY! Someone's drunk out of it!";
             else if (glass.Drink == DrinkType.Slops) refusal = "What on earth is THAT?";
             else if (glass.Drink != wanted) refusal = $"I asked for {Drinks.Name(wanted)}!";
             else if (glass.Fill < 0.6f) refusal = "Half a pint? Top it up!";
@@ -832,11 +929,12 @@ namespace BarOwner.Customers
         }
 
         /// <summary>SERVER: a member of staff hands over a pint they poured.</summary>
-        public void ServerServeByStaff(DrinkType drink, float fill, StaffWorker staff)
+        public bool ServerServeByStaff(DrinkType drink, float fill, StaffWorker staff)
         {
-            if (!IsServer || _state.Value != CustomerState.Ordering || drink != _wants.Value) return;
-            if (fill < 0.6f) { ReactRpc("That's barely half a pint!"); return; }
+            if (!IsServer || _state.Value != CustomerState.Ordering || drink != _wants.Value) return false;
+            if (fill < 0.6f) { ReactRpc("That's barely half a pint!"); return false; }
             ServerCompleteServe(drink, fill, staff);
+            return true;
         }
 
         /// <summary>SERVER: take payment, then go and sit down with the drink (near their mates if they can).</summary>

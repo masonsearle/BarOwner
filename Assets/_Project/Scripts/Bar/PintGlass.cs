@@ -20,9 +20,13 @@ namespace BarOwner.Bar
         [SerializeField] private Transform head;
         [SerializeField] private float emptyMass = 0.35f;
         [SerializeField] private float fullDrinkMass = 0.57f;
+        [SerializeField, Tooltip("The glass itself (tinted when dirty).")] private Renderer glassRenderer;
+        [SerializeField, Tooltip("Hits harder than this (m/s) smash the glass.")] private float smashSpeed = 6.5f;
 
         private readonly NetworkVariable<float> _fill = new(0f);
         private readonly NetworkVariable<DrinkType> _drink = new(DrinkType.None);
+        private readonly NetworkVariable<bool> _dirty = new(false);
+        private bool _smashed;
 
         private Grabbable _grabbable;
         private Renderer _liquidRenderer;
@@ -32,6 +36,8 @@ namespace BarOwner.Bar
         public float Fill => _fill.Value;
         public DrinkType Drink => _drink.Value;
         public bool IsEmpty => _fill.Value < 0.01f;
+        /// <summary>Been drunk out of: needs washing before anyone will drink from it.</summary>
+        public bool IsDirty => _dirty.Value;
         public Grabbable Grabbable => _grabbable;
 
         private void Awake()
@@ -46,7 +52,9 @@ namespace BarOwner.Bar
             All.Add(this);
             _fill.OnValueChanged += OnFillChanged;
             _drink.OnValueChanged += OnDrinkChanged;
+            _dirty.OnValueChanged += OnDirtyChanged;
             Refresh();
+            RefreshDirt();
         }
 
         public override void OnNetworkDespawn()
@@ -54,6 +62,31 @@ namespace BarOwner.Bar
             All.Remove(this);
             _fill.OnValueChanged -= OnFillChanged;
             _drink.OnValueChanged -= OnDrinkChanged;
+            _dirty.OnValueChanged -= OnDirtyChanged;
+        }
+
+        /// <summary>SERVER: mark as used (a customer's empty) or clean.</summary>
+        public void ServerSetDirty(bool dirty)
+        {
+            if (IsServer) _dirty.Value = dirty;
+        }
+
+        // Smash! Whoever simulates the glass (its owner) notices the hit and tells the server.
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (!IsSpawned || !IsOwner || _smashed || _grabbable.IsHeld) return;
+            if (collision.relativeVelocity.magnitude < smashSpeed) return;
+            _smashed = true;
+            SmashRpc();
+        }
+
+        [Rpc(SendTo.Server)]
+        private void SmashRpc()
+        {
+            if (!IsSpawned) return;
+            GlassSink.Instance?.ServerLoseGlass();
+            Day.DayClock.Instance?.ServerAnnounce("*SMASH*  That's a glass gone.", 1.5f);
+            NetworkObject.Despawn();
         }
 
         /// <summary>SERVER: pour some drink in. Returns how much spilled over the top.</summary>
@@ -80,7 +113,7 @@ namespace BarOwner.Bar
 
         public string Describe()
         {
-            if (IsEmpty) return "Empty pint glass";
+            if (IsEmpty) return _dirty.Value ? "Dirty glass (wash it)" : "Clean pint glass";
             if (_drink.Value == DrinkType.Slops) return "A glass of slops";
             int percent = Mathf.RoundToInt(_fill.Value * 100f);
             return percent >= 97 ? $"Pint of {Drinks.Name(_drink.Value)}" : $"Pint of {Drinks.Name(_drink.Value)} ({percent}% full)";
@@ -88,6 +121,16 @@ namespace BarOwner.Bar
 
         private void OnFillChanged(float previous, float current) => Refresh();
         private void OnDrinkChanged(DrinkType previous, DrinkType current) => Refresh();
+        private void OnDirtyChanged(bool previous, bool current) => RefreshDirt();
+
+        private void RefreshDirt()
+        {
+            if (glassRenderer == null) return;
+            glassRenderer.GetPropertyBlock(_props);
+            if (_dirty.Value) _props.SetColor("_BaseColor", new Color(0.75f, 0.68f, 0.5f, 0.55f));
+            else _props.Clear();
+            glassRenderer.SetPropertyBlock(_props);
+        }
 
         private void Refresh()
         {

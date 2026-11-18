@@ -40,16 +40,21 @@ namespace BarOwner.Customers
         [SerializeField, Tooltip("NavMesh build area (covers the whole site incl. cellar and garden).")]
         private Bounds navBounds = new(new Vector3(3f, 0f, 2.5f), new Vector3(34f, 14f, 32f));
 
+        [Header("Toilets")]
+        [SerializeField, Tooltip("Where to stand in each cubicle; forward = facing out.")] private Transform[] toilets;
+        [SerializeField, Tooltip("Where to wait when the cubicles are busy.")] private Transform toiletQueue;
+        [SerializeField, Tooltip("Hand-washing spots at the sinks.")] private Transform[] handSinks;
+
         [Header("Crowd")]
         [SerializeField] private int maxCustomers = 12;
         [SerializeField, Tooltip("Seconds between arrivals when it's quiet.")] private float quietInterval = 24f;
         [SerializeField, Tooltip("Seconds between arrivals at the evening peak.")] private float busyInterval = 8f;
-        [SerializeField] private int maxGlassesInPub = 24;
 
         private readonly List<Customer> _active = new();
         private readonly List<Customer> _queue = new();
         private Customer[] _barOccupants;
         private Customer[] _seatOccupants;
+        private Customer[] _toiletOccupants;
         private float _nextSpawnAt;
         private bool _wasAccepting;
         private int _nextGroupId = 1;
@@ -67,6 +72,7 @@ namespace BarOwner.Customers
 
             _barOccupants = new Customer[barSpots.Length];
             _seatOccupants = new Customer[seats.Length];
+            _toiletOccupants = new Customer[toilets != null ? toilets.Length : 0];
             BuildNavMesh();
         }
 
@@ -320,9 +326,40 @@ namespace BarOwner.Customers
             return centre + new Vector3(offset.x, 0f, offset.y);
         }
 
-        /// <summary>Free every place this customer held (bar spot, queue slot, seat).</summary>
+        // ---------------------------------------------------------------- toilets
+
+        public bool HasToilets => toilets != null && toilets.Length > 0 && ExpansionManager.IsUnlocked(ExpansionId.Toilets);
+        public Vector3 ToiletQueuePosition => toiletQueue != null ? toiletQueue.position : ExitPosition;
+
+        public Vector3 HandSinkPosition() =>
+            handSinks != null && handSinks.Length > 0 ? handSinks[Random.Range(0, handSinks.Length)].position : ToiletQueuePosition;
+
+        /// <summary>SERVER: grab a free cubicle. False = all engaged, wait in the queue.</summary>
+        public bool ServerTryTakeToilet(Customer c, out Transform spot)
+        {
+            spot = null;
+            if (!HasToilets) return false;
+            for (int i = 0; i < _toiletOccupants.Length; i++)
+            {
+                if (_toiletOccupants[i] != null && _toiletOccupants[i].IsSpawned) continue;
+                _toiletOccupants[i] = c;
+                spot = toilets[i];
+                return true;
+            }
+            return false;
+        }
+
+        public void ServerReleaseToilet(Customer c)
+        {
+            if (_toiletOccupants == null) return;
+            for (int i = 0; i < _toiletOccupants.Length; i++)
+                if (_toiletOccupants[i] == c) _toiletOccupants[i] = null;
+        }
+
+        /// <summary>Free every place this customer held (bar spot, queue slot, seat, cubicle).</summary>
         public void ServerReleaseEverything(Customer c)
         {
+            ServerReleaseToilet(c);
             ServerReleaseBarSpot(c);
             if (_queue.Remove(c)) ShuffleQueueForward();
             for (int i = 0; i < _seatOccupants.Length; i++)
@@ -337,10 +374,11 @@ namespace BarOwner.Customers
 
         public void ServerSpawnEmptyGlass(Vector3 position)
         {
-            if (glassPrefab == null || PintGlass.All.Count >= maxGlassesInPub) return; // they "took it home"
+            if (glassPrefab == null) return;
             NetworkObject glass = Instantiate(glassPrefab, position, Quaternion.identity);
             glass.DontDestroyWithOwner = true;
             glass.Spawn();
+            glass.GetComponent<PintGlass>().ServerSetDirty(true); // every glass the pub owns comes back to be washed
         }
 
         private bool SeatAvailable(int i)
