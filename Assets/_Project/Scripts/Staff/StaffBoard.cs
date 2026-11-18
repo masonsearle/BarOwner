@@ -20,6 +20,8 @@ namespace BarOwner.Staff
 
         private static readonly Color On = new(0.25f, 0.75f, 0.3f);
         private static readonly Color Off = new(0.25f, 0.22f, 0.2f);
+        private static readonly Color OnButWantsOff = new(0.9f, 0.55f, 0.15f); // working a day they asked to have off
+        private static readonly Color OffAsWanted = new(0.2f, 0.25f, 0.45f);
         private MaterialPropertyBlock _props;
         private float _nextRefresh;
 
@@ -54,7 +56,8 @@ namespace BarOwner.Staff
                     if (go.activeSelf != has) go.SetActive(has);
                     if (!has) continue;
                     rotaButtons[index].GetPropertyBlock(_props);
-                    _props.SetColor("_BaseColor", m.Hired[r].WorksOn(d) ? On : Off);
+                    var s = m.Hired[r];
+                    _props.SetColor("_BaseColor", s.WorksOn(d) ? (s.PrefersOff(d) ? OnButWantsOff : On) : (s.PrefersOff(d) ? OffAsWanted : Off));
                     rotaButtons[index].SetPropertyBlock(_props);
                 }
             }
@@ -72,10 +75,17 @@ namespace BarOwner.Staff
         private static string Describe(StaffData s, bool applicant)
         {
             string role = StaffNames.RoleName(s.JobRole).ToUpperInvariant();
+            var traits = StaffPersonalities.Of(s.Kind);
             string stats = $"Speed {s.Speed} · Charm {s.Charm} · Honesty {s.Honesty}";
-            return applicant
-                ? $"<b>{s.Name}</b> ({role})  {Money.Format(s.WagePence)}/shift\n<size=22>{stats}</size>"
-                : $"<b>{s.Name}</b> <size=18>{role}</size>  {Money.Format(s.WagePence)}\n<size=20>Spd {s.Speed} · Chm {s.Charm} · Hon {s.Honesty}</size>";
+            string offDays = "";
+            for (int d = 0; d < 7; d++) if (s.PrefersOff(d)) offDays += (offDays.Length > 0 ? "/" : "") + StaffNames.Weekdays[d];
+            string prefs = $"{traits.Name} · wants {traits.MaxShifts} shifts{(offDays.Length > 0 ? $" · {offDays} off" : "")}";
+            if (applicant)
+                return $"<b>{s.Name}</b> ({role})  {Money.Format(s.WagePence)}/shift\n<size=20>{stats}</size>\n<size=18><i>{prefs}. {traits.Blurb}</i></size>";
+
+            string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : "<color=#ff6b5a>fed up</color>";
+            return $"<b>{s.Name}</b> <size=18>{role}</size>  {Money.Format(s.WagePence)}  <size=18>Mood: {mood}</size>\n" +
+                   $"<size=18>Spd {s.Speed} · Chm {s.Charm} · Hon {s.Honesty} · {prefs} · {s.RotaCount} on rota</size>";
         }
     }
 }

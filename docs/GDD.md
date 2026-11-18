@@ -97,7 +97,7 @@ Each milestone ends in a playable build, tested in co-op.
 | **M8** | **Vertical slice** | Corner pub level + progression ✔, menus + online co-op (join codes) ✔ (in progress); audio + feel, art polish, Steam page |
 | ✅ M9 | Living pub: NPC personalities | 6 customer types drawn by time of day and theme night; several rounds and drunkenness; troublemakers (chuck out / cut off); bouncer staff role; saved named regulars who order "the usual" |
 | **M10** | **Social pub** | ✔ Phase 1: every customer has an identity (name, age, job, town, favourite drink) and a UK driving licence you can inspect (F); fake IDs with tells (expired, misspelt, no hologram, wrong photo); bouncers ID-check at the door; licensing fines for serving under-18s; talk to customers (how's your night, opinion of the pub, about them, ask to leave); couples and groups of mates arrive and sit together; customers chat, argue (can boil over into trouble) and wander over to talk to strangers; regulars remember friends and come in together. Next: moods that change over the night, gossip/reviews, regulars' life events, seating on stools/chairs with sit animations |
-| M11 | Staff personalities | Reliability (no-shows, late), preferred days off and how often they'll work, morale/fatigue, student staff around exams, personalities that clash, raises, sick days, references |
+| **M11** | **Staff personalities** | ✔ Phase 1: six personalities (reliable, student, grafter, party animal, old hand, moody) with no-show/lateness odds, shifts per week they want and preferred days off; morale goes down with overwork and lost days off and up with rest; unhappy staff skip shifts, work slower and quit; excuses and late arrivals announced; rota board shows preferences (orange = working a day they asked off); ask staff how they're doing (F). Next: raises, personalities that clash, sick days, references, staff chatting to customers |
 | M12 | Pub games & gambling | Darts, pool, fruit machine, quiz machine; customers play each other; you can play them too; tournaments and leagues as theme nights |
 | M13 | Food & kitchen | Kitchen expansion: menu, cooking, chef staff, food hygiene inspections, Sunday roasts |
 | M14 | Beer garden & outdoor | Garden seating, weather, summer trade, BBQs, smokers' corner |
@@ -121,6 +121,7 @@ The aim is total immersion: every feature a real pub has, so the pub feels alive
 - **Setting: a British pub.** Pints, £ (prices stored in pence), lager/bitter/cider on tap, quiz nights, "last orders".
 
 ## Tuning backlog
+- Overdraft: kegs can be ordered down to -£500; 10% interest on a negative balance each night (tune limit/rate).
 - Progression is too fast (expansions/reputation): stretch prices, reputation gain and arrival rates for a
   longer campaign once the core loop is complete.
 

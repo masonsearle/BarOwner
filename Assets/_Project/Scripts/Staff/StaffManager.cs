@@ -35,7 +35,22 @@ namespace BarOwner.Staff
         private readonly HashSet<Customer> _claimedCustomers = new();
         private readonly HashSet<PintGlass> _claimedGlasses = new();
         private readonly List<StaffData> _workedToday = new();
+        private readonly List<(StaffData data, int slot, float at)> _lateArrivals = new();
+        private int _todayWeekday;
         private int _nextId = 1;
+
+        private static readonly string[] NoShowExcuses =
+        {
+            "\"Got a migraine, sorry x\"", "\"Car won't start!!\"", "\"Food poisoning. Don't ask.\"",
+            "\"Can't find anyone to watch the kids\"", "\"Nan's not well\"", "(no reply...)",
+        };
+        private static readonly string[] StudentExcuses =
+        {
+            "\"Exam tomorrow, can't do it sorry!!\"", "\"Deadline at midnight :(\"", "\"Still hanging from last night tbh\"",
+        };
+
+        /// <summary>How many staff were meant to work but didn't show up today (for the day report).</summary>
+        public int NoShowsToday { get; private set; }
 
         public NetworkList<StaffData> Applicants => _applicants;
         public NetworkList<StaffData> Hired => _hired;
@@ -80,7 +95,7 @@ namespace BarOwner.Staff
 
             StaffData data = _applicants[index];
             _applicants.RemoveAt(index);
-            data.Rota = 0b1111111;
+            data.Rota = DefaultRota(data);
             _hired.Add(data);
             DayClock.Instance?.ServerAnnounce($"Hired {data.Name}! They start next shift.", 3f);
         }
@@ -109,24 +124,142 @@ namespace BarOwner.Staff
 
         // ---------------------------------------------------------------- day hooks (server, called by DayClock)
 
+        /// <summary>A new starter's rota: every day they don't mind working, up to the shifts they want.</summary>
+        private static byte DefaultRota(StaffData data)
+        {
+            int max = StaffPersonalities.Of(data.Kind).MaxShifts;
+            byte rota = 0;
+            int n = 0;
+            // Busiest days first (Fri, Sat, Thu, Sun...), skipping the days they'd rather have off.
+            foreach (int d in new[] { 4, 5, 3, 6, 2, 1, 0 })
+            {
+                if (n >= max || data.PrefersOff(d)) continue;
+                rota |= (byte)(1 << d);
+                n++;
+            }
+            return rota;
+        }
+
         public void ServerOnDayStarted(int day)
         {
             if (!IsServer) return;
             _workedToday.Clear();
+            _lateArrivals.Clear();
+            NoShowsToday = 0;
             int weekday = StaffNames.WeekdayOf(day);
+            _todayWeekday = weekday;
+            int onShift = 0;
+
             for (int i = 0; i < _hired.Count; i++)
             {
-                if (!_hired[i].WorksOn(weekday)) continue;
-                _workedToday.Add(_hired[i]);
-                SpawnWorker(_hired[i], i);
+                StaffData data = _hired[i];
+                if (weekday == 0) data.WeekShifts = 0; // new week
+                if (!data.WorksOn(weekday)) { _hired[i] = data; continue; }
+
+                var traits = StaffPersonalities.Of(data.Kind);
+                // Unhappy staff are far more likely to "be ill".
+                float noShow = traits.NoShow * Mathf.Lerp(3f, 0.5f, data.Morale / 100f);
+                if (data.Kind == StaffPersonality.PartyAnimal && (weekday == 0 || weekday == 6)) noShow *= 2f;
+                if (data.PrefersOff(weekday)) noShow *= 1.5f;
+                if (Random.value < noShow)
+                {
+                    NoShowsToday++;
+                    var excuses = data.Kind == StaffPersonality.Student && Random.value < 0.6f ? StudentExcuses : NoShowExcuses;
+                    DayClock.Instance?.ServerAnnounce($"{data.Name} isn't coming in: {excuses[Random.Range(0, excuses.Length)]}", 4f);
+                    _hired[i] = data;
+                    continue;
+                }
+
+                data.WeekShifts++;
+                _hired[i] = data;
+                _workedToday.Add(data);
+                onShift++;
+                if (Random.value < traits.Late * Mathf.Lerp(2f, 0.6f, data.Morale / 100f))
+                {
+                    float late = Random.Range(30f, 120f);
+                    _lateArrivals.Add((data, i, Time.time + late));
+                    DayClock.Instance?.ServerAnnounce($"{data.Name} is running late...", 3f);
+                }
+                else SpawnWorker(data, i);
             }
-            if (_workedToday.Count > 0) DayClock.Instance?.ServerAnnounce($"{_workedToday.Count} staff on shift today", 2.5f);
+            if (onShift > 0) DayClock.Instance?.ServerAnnounce($"{onShift} staff on shift today", 2.5f);
+        }
+
+        private void Update()
+        {
+            if (!IsServer || _lateArrivals.Count == 0) return;
+            for (int i = _lateArrivals.Count - 1; i >= 0; i--)
+            {
+                if (Time.time < _lateArrivals[i].at) continue;
+                var (data, slot, _) = _lateArrivals[i];
+                _lateArrivals.RemoveAt(i);
+                if (IndexOf(_hired, data.Id) < 0) continue; // fired in the meantime
+                SpawnWorker(data, slot);
+                DayClock.Instance?.ServerAnnounce($"{data.Name} finally turns up. \"Traffic was MENTAL.\"", 3f);
+            }
+        }
+
+        /// <summary>SERVER: how everyone feels after today. Overwork and lost days off hurt; rest helps. Very unhappy staff quit.</summary>
+        private void ServerUpdateMorale()
+        {
+            for (int i = _hired.Count - 1; i >= 0; i--)
+            {
+                StaffData data = _hired[i];
+                var traits = StaffPersonalities.Of(data.Kind);
+                bool worked = _workedToday.Exists(w => w.Id == data.Id);
+                int change;
+                if (worked)
+                {
+                    change = 1;
+                    if (data.PrefersOff(_todayWeekday)) change -= 12;
+                    if (data.WeekShifts > traits.MaxShifts) change -= 8 * (data.WeekShifts - traits.MaxShifts);
+                }
+                else change = data.WorksOn(_todayWeekday) ? 0 : 6; // a no-show doesn't get the rest bonus
+                if (data.Kind == StaffPersonality.Moody) change += Random.Range(-6, 7);
+
+                int before = data.Morale;
+                data.Morale = (byte)Mathf.Clamp(data.Morale + change, 0, 100);
+
+                if (data.Morale <= 10)
+                {
+                    _hired.RemoveAt(i);
+                    DayClock.Instance?.ServerAnnounce($"{data.Name} has QUIT. \"You're working me into the ground!\"", 4.5f);
+                    continue;
+                }
+                if (before >= 30 && data.Morale < 30)
+                    DayClock.Instance?.ServerAnnounce($"{data.Name} is fed up. Check their rota.", 3.5f);
+                _hired[i] = data;
+            }
+        }
+
+        /// <summary>SERVER: what a member of staff says if you ask how they're doing.</summary>
+        public string ServerMoodLine(int staffId)
+        {
+            int index = IndexOf(_hired, staffId);
+            if (index < 0) return "Is this my last shift or what?";
+            StaffData data = _hired[index];
+            var traits = StaffPersonalities.Of(data.Kind);
+
+            if (data.Morale < 30)
+            {
+                if (data.WeekShifts > traits.MaxShifts) return $"I've done {data.WeekShifts} shifts this week. I'm dead.";
+                for (int d = 0; d < 7; d++)
+                    if (data.PrefersOff(d) && data.WorksOn(d)) return $"I asked for {StaffNames.Weekdays[d]}s off. Again.";
+                return "Honestly? I'm not enjoying it here.";
+            }
+            if (data.RotaCount > traits.MaxShifts) return $"Bit much, {data.RotaCount} shifts a week. {traits.MaxShifts} suits me.";
+            for (int d = 0; d < 7; d++)
+                if (data.PrefersOff(d) && data.WorksOn(d)) return $"Any chance of {StaffNames.Weekdays[d]}s off?";
+            if (data.Morale > 75) return data.Kind == StaffPersonality.Grafter ? "Loving it. Give me more shifts!" : "Yeah, really good, ta!";
+            return "Not bad. Keeps me busy.";
         }
 
         /// <summary>Pay everyone who worked, send them home. Call before the ledger closes the day.</summary>
         public void ServerOnDayEnded()
         {
             if (!IsServer) return;
+            ServerUpdateMorale();
+            _lateArrivals.Clear();
             int wages = 0;
             foreach (var data in _workedToday) wages += data.WagePence;
             if (wages > 0)

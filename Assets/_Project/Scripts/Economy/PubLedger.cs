@@ -132,6 +132,7 @@ namespace BarOwner.Economy
         public void ServerRecordRefusedUnderage() => _refusedUnderage++;
         public void ServerRecordWronglyRefused() => _wronglyRefused++;
 
+        [SerializeField, Tooltip("Nightly interest on a negative till balance (0.1 = 10%).")] private float overdraftInterest = 0.1f;
         [SerializeField, Tooltip("Fine if licensing catch you serving under-18s.")] private int underageFinePence = 15000;
         [SerializeField, Tooltip("Chance per under-18 served that licensing find out.")] private float licensingCatchChance = 0.3f;
 
@@ -154,6 +155,14 @@ namespace BarOwner.Economy
                 BarTill.Instance?.ServerSpend(Mathf.Min(fine, Mathf.Max(0, BarTill.Instance.Pence)), transform.position);
                 satisfaction -= 0.3f * caught;
             }
+            // Overdraft: the bank takes 10% of whatever you're in the red, every night.
+            int interest = 0;
+            if (BarTill.Instance != null && BarTill.Instance.Pence < 0)
+            {
+                interest = Mathf.CeilToInt(-BarTill.Instance.Pence * overdraftInterest / 10f) * 10;
+                BarTill.Instance.ServerSpend(interest, transform.position);
+            }
+
             float before = _reputation.Value;
             float ambienceBonus = customers > 0 && Atmosphere.Instance != null ? Atmosphere.Instance.Normalised * 0.15f : 0f;
             float change = Mathf.Clamp(satisfaction * 0.5f + ambienceBonus, -0.5f, 0.6f);
@@ -187,13 +196,16 @@ namespace BarOwner.Economy
             if (_deposits > 0) sb.AppendLine($"Keg deposits {Money.Format(_deposits)}");
             sb.AppendLine($"Kegs bought  -{Money.Format(_kegCosts)}");
             if (_wages > 0) sb.AppendLine($"Wages        -{Money.Format(_wages)}");
+            int noShows = Staff.StaffManager.Instance != null ? Staff.StaffManager.Instance.NoShowsToday : 0;
+            if (noShows > 0) sb.AppendLine($"<color=#ffcc66>No-shows     {noShows} (unpaid)</color>");
             if (_entertainment > 0) sb.AppendLine($"Entertainment -{Money.Format(_entertainment)}");
             if (_decor > 0) sb.AppendLine($"Furniture    -{Money.Format(_decor)}");
             if (_building > 0) sb.AppendLine($"Building work -{Money.Format(_building)}");
             if (fine > 0) sb.AppendLine($"Fines        -{Money.Format(fine)}");
+            if (interest > 0) sb.AppendLine($"<color=#ff8866>Overdraft interest -{Money.Format(interest)}</color>");
             // Staff don't confess; the till just comes up short.
             if (_skimmed > 0) sb.AppendLine($"<color=#ff8866>Till short   -{Money.Format(_skimmed)}  (someone's light-fingered...)</color>");
-            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _wages - _skimmed - _entertainment - _decor - _building - fine)}</b>");
+            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _wages - _skimmed - _entertainment - _decor - _building - fine - interest)}</b>");
             sb.AppendLine();
             sb.AppendLine($"Till         {Money.Format(_openingBalance)} -> {Money.Format(closing)}");
             if (Atmosphere.Instance != null) sb.AppendLine($"Ambience     {Atmosphere.Instance.Ambience:0}/{Atmosphere.Max:0}");

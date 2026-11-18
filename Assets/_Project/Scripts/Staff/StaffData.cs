@@ -10,6 +10,9 @@ namespace BarOwner.Staff
     ///  Charm   → more tips.
     ///  Honesty → how much of the takings actually reach the till.
     /// Rota is a 7-bit mask (bit 0 = Monday). Role: bar staff serve and clear; bouncers throw out trouble.
+    /// Personality decides how reliable they are, how many shifts a week they want and which days they'd
+    /// rather have off (PrefOff mask). Morale (0-100) drops when they're overworked or rota'd on their days
+    /// off; unhappy staff skip shifts more and eventually quit.
     /// </summary>
     public struct StaffData : INetworkSerializable, IEquatable<StaffData>
     {
@@ -21,8 +24,18 @@ namespace BarOwner.Staff
         public int WagePence; // per shift
         public byte Rota;
         public byte Role; // StaffRole
+        public byte Personality; // StaffPersonality
+        public byte PrefOff;     // days they'd rather not work (bit 0 = Monday)
+        public byte Morale;      // 0..100
+        public byte WeekShifts;  // shifts worked since Monday
 
         public StaffRole JobRole => (StaffRole)Role;
+        public StaffPersonality Kind => (StaffPersonality)Personality;
+        public bool PrefersOff(int weekday) => (PrefOff & (1 << weekday)) != 0;
+        public int RotaCount
+        {
+            get { int n = 0; for (int d = 0; d < 7; d++) if (WorksOn(d)) n++; return n; }
+        }
 
         public bool WorksOn(int weekday) => (Rota & (1 << weekday)) != 0;
 
@@ -36,11 +49,16 @@ namespace BarOwner.Staff
             serializer.SerializeValue(ref WagePence);
             serializer.SerializeValue(ref Rota);
             serializer.SerializeValue(ref Role);
+            serializer.SerializeValue(ref Personality);
+            serializer.SerializeValue(ref PrefOff);
+            serializer.SerializeValue(ref Morale);
+            serializer.SerializeValue(ref WeekShifts);
         }
 
         public bool Equals(StaffData other) =>
             Id == other.Id && Name.Equals(other.Name) && Speed == other.Speed && Charm == other.Charm &&
-            Honesty == other.Honesty && WagePence == other.WagePence && Rota == other.Rota && Role == other.Role;
+            Honesty == other.Honesty && WagePence == other.WagePence && Rota == other.Rota && Role == other.Role &&
+            Personality == other.Personality && PrefOff == other.PrefOff && Morale == other.Morale && WeekShifts == other.WeekShifts;
 
         public override bool Equals(object obj) => obj is StaffData other && Equals(other);
         public override int GetHashCode() => Id;
@@ -50,6 +68,47 @@ namespace BarOwner.Staff
     {
         Bartender = 0,
         Bouncer = 1,
+    }
+
+    public enum StaffPersonality : byte
+    {
+        Reliable = 0,
+        Student = 1,
+        Grafter = 2,
+        PartyAnimal = 3,
+        OldHand = 4,
+        Moody = 5,
+    }
+
+    /// <summary>How each personality behaves at work.</summary>
+    public readonly struct PersonalityTraits
+    {
+        public readonly string Name;
+        public readonly string Blurb;
+        public readonly float NoShow;     // base chance of not turning up
+        public readonly float Late;       // chance of turning up late
+        public readonly int MaxShifts;    // shifts a week before they get grumpy
+        public readonly int WageDelta;    // pence per shift vs. the going rate
+
+        public PersonalityTraits(string name, string blurb, float noShow, float late, int maxShifts, int wageDelta)
+        {
+            Name = name; Blurb = blurb; NoShow = noShow; Late = late; MaxShifts = maxShifts; WageDelta = wageDelta;
+        }
+    }
+
+    public static class StaffPersonalities
+    {
+        private static readonly PersonalityTraits[] Table =
+        {
+            new("Reliable", "Turns up, does the job.", 0.02f, 0.05f, 5, 0),
+            new("Student", "Cheap, but exams, hangovers and lectures...", 0.15f, 0.25f, 3, -300),
+            new("Grafter", "Will work every hour you give them.", 0.01f, 0.02f, 6, 200),
+            new("Party animal", "Great fun. Mondays are a gamble.", 0.10f, 0.30f, 4, 0),
+            new("Old hand", "Seen it all. Likes Sundays off.", 0.03f, 0.03f, 4, 100),
+            new("Moody", "Brilliant on a good day.", 0.08f, 0.10f, 4, 0),
+        };
+
+        public static PersonalityTraits Of(StaffPersonality p) => Table[(int)p];
     }
 
     public static class StaffNames
@@ -85,10 +144,24 @@ namespace BarOwner.Staff
                 Honesty = Stat(),
                 Rota = 0b1111111,
                 Role = (byte)(rng.Next(3) == 0 ? StaffRole.Bouncer : StaffRole.Bartender),
+                Personality = (byte)rng.Next(6),
+                Morale = (byte)rng.Next(60, 86),
+            };
+
+            // Days they'd rather have off.
+            data.PrefOff = data.Kind switch
+            {
+                StaffPersonality.PartyAnimal => (byte)((1 << 4) | (1 << 5)),        // Fri + Sat: they're out themselves
+                StaffPersonality.OldHand => (byte)(1 << 6),                         // Sunday
+                StaffPersonality.Grafter => 0,
+                StaffPersonality.Student => (byte)((1 << rng.Next(0, 4)) | (1 << rng.Next(0, 4))), // a weekday or two (lectures)
+                _ => (byte)((1 << rng.Next(7)) | (1 << rng.Next(7))),
             };
             // Better staff cost more: £20 base + £4 per stat point above 1, ± a bit of haggling.
             int points = data.Speed + data.Charm + data.Honesty - 3;
-            data.WagePence = 2000 + points * 400 + rng.Next(-2, 3) * 100 + (data.JobRole == StaffRole.Bouncer ? 400 : 0);
+            data.WagePence = 2000 + points * 400 + rng.Next(-2, 3) * 100 + (data.JobRole == StaffRole.Bouncer ? 400 : 0)
+                             + StaffPersonalities.Of(data.Kind).WageDelta;
+            data.WagePence = Math.Max(1200, data.WagePence);
             return data;
         }
     }

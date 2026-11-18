@@ -61,10 +61,19 @@ namespace BarOwner.Economy
             MoneyReceivedRpc(-pence, where);
         }
 
-        /// <summary>SERVER: pay for something. False (and nothing spent) if the till can't cover it.</summary>
-        public bool ServerTrySpend(int pence, Vector3 where)
+        [SerializeField, Tooltip("How far into the red you can go for essentials (stock). Interest is charged on it nightly.")]
+        private int overdraftLimitPence = 50000;
+
+        public int OverdraftLimitPence => overdraftLimitPence;
+
+        /// <summary>
+        /// SERVER: pay for something. False (and nothing spent) if the till can't cover it.
+        /// allowOverdraft = essentials (kegs) can push the balance down to -overdraftLimit.
+        /// </summary>
+        public bool ServerTrySpend(int pence, Vector3 where, bool allowOverdraft = false)
         {
-            if (!IsServer || pence < 0 || _pence.Value < pence) return false;
+            int floor = allowOverdraft ? -overdraftLimitPence : 0;
+            if (!IsServer || pence < 0 || _pence.Value - pence < floor) return false;
             _pence.Value -= pence;
             if (pence > 0) MoneyReceivedRpc(-pence, where);
             return true;

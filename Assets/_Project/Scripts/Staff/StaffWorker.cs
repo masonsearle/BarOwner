@@ -20,7 +20,7 @@ namespace BarOwner.Staff
     /// SERVER runs the brain; clients see movement, name tag, status and the glass in hand.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public class StaffWorker : NetworkBehaviour
+    public class StaffWorker : NetworkBehaviour, BarOwner.Interaction.ITalkable
     {
         private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, GoingHome }
 
@@ -57,8 +57,10 @@ namespace BarOwner.Staff
         public StaffData Data => _data;
         public bool GlassIsFull => _glassFill.Value >= 0.99f;
         public float GlassFill => _glassFill.Value;
-        public float PourRateMultiplier => Mathf.Lerp(0.75f, 1.4f, (_data.Speed - 1) / 4f);
-        public float CharmTipBonus => 0.08f * (_data.Charm - 3);
+        /// <summary>Fed-up staff drag their feet (0.85x at rock bottom, 1.05x when they love it).</summary>
+        private float MoraleFactor => Mathf.Lerp(0.85f, 1.05f, _data.Morale / 100f);
+        public float PourRateMultiplier => Mathf.Lerp(0.75f, 1.4f, (_data.Speed - 1) / 4f) * MoraleFactor;
+        public float CharmTipBonus => 0.08f * (_data.Charm - 3) - (_data.Morale < 35 ? 0.08f : 0f);
 
         private void Awake()
         {
@@ -100,10 +102,23 @@ namespace BarOwner.Staff
             _data = data;
             _slot = slot;
             _name.Value = data.Name;
-            _agent.speed = 1.3f + 0.25f * data.Speed;
+            _agent.speed = (1.3f + 0.25f * data.Speed) * MoraleFactor;
             SetStatus(data.JobRole == StaffRole.Bouncer ? "Bouncer on the door" : "Arriving for shift");
             if (data.JobRole == StaffRole.Bouncer) MoveTo(manager.SecurityPosition);
             else GoIdle();
+        }
+
+        // ---------------------------------------------------------------- talking (F)
+
+        public string GetTalkPrompt(BarOwner.Player.PlayerInteractor interactor) =>
+            IsSpawned ? $"Ask {_name.Value} how they're doing" : null;
+
+        public void Talk(BarOwner.Player.PlayerInteractor interactor) => AskMoodRpc();
+
+        [Rpc(SendTo.Server)]
+        private void AskMoodRpc()
+        {
+            if (_manager != null) SetStatus(_manager.ServerMoodLine(_data.Id));
         }
 
         public void ServerGoHome(string line)

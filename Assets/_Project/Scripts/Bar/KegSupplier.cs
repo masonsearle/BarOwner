@@ -49,9 +49,9 @@ namespace BarOwner.Bar
             int price = KegPricePence(drink);
             if (price <= 0 || BarTill.Instance == null) return;
 
-            if (!BarTill.Instance.ServerTrySpend(price, deliveryPoint != null ? deliveryPoint.position : transform.position))
+            if (!BarTill.Instance.ServerTrySpend(price, deliveryPoint != null ? deliveryPoint.position : transform.position, allowOverdraft: true))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford a {Drinks.Name(drink)} keg ({Money.Format(price)})", 3f);
+                DayClock.Instance?.ServerAnnounce($"Can't afford a {Drinks.Name(drink)} keg ({Money.Format(price)}): overdraft limit is {Money.Format(BarTill.Instance.OverdraftLimitPence)}", 3.5f);
                 return;
             }
 

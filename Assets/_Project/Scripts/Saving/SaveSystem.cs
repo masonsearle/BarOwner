@@ -88,6 +88,7 @@ namespace BarOwner.Saving
                     {
                         id = h.Id, name = h.Name.ToString(), speed = h.Speed, charm = h.Charm, honesty = h.Honesty,
                         wagePence = h.WagePence, rota = h.Rota, role = h.Role,
+                        personality = h.Personality, prefOff = h.PrefOff, morale = h.Morale, weekShifts = h.WeekShifts,
                     }).ToArray()
                     : Array.Empty<StaffSave>(),
                 regulars = RegularsBook.Instance != null ? RegularsBook.Instance.Export() : Array.Empty<RegularsBook.Regular>(),
@@ -166,6 +167,8 @@ namespace BarOwner.Saving
                 {
                     Id = h.id, Name = new Unity.Collections.FixedString32Bytes(h.name), Speed = (byte)h.speed,
                     Charm = (byte)h.charm, Honesty = (byte)h.honesty, WagePence = h.wagePence, Rota = (byte)h.rota, Role = (byte)h.role,
+                    Personality = (byte)h.personality, PrefOff = (byte)h.prefOff, WeekShifts = (byte)h.weekShifts,
+                    Morale = (byte)(h.morale > 0 ? h.morale : 70), // saves from before morale existed
                 }));
 
             ExpansionManager.Instance?.ServerSetUnlockedMask(data.expansions);
@@ -213,6 +216,7 @@ namespace BarOwner.Saving
             public int id;
             public string name;
             public int speed, charm, honesty, wagePence, rota, role;
+            public int personality, prefOff, morale, weekShifts;
         }
 
         [Serializable]

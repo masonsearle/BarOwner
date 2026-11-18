@@ -633,8 +633,8 @@ namespace BarOwner.EditorTools
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-            // Price chalkboard behind the bar (west end of the back wall).
-            var priceWall = new WallFrame(new Vector3(-8.2f, 0f, 2.89f), Vector3.back);
+            // Price chalkboard on the west wall behind the bar, above the low bookcase (clear of the toilets door).
+            var priceWall = new WallFrame(new Vector3(-8.89f, 0f, 1.9f), Vector3.right);
             var board = new GameObject("PriceBoard").transform;
             FramePanel(priceWall, board, "Chalkboard", 0f, 1.62f, 1.0f, 0.8f, m.Dark, 0.01f);
             FrameText(priceWall, board, "Title", 0f, 1.93f, new Vector2(400f, 60f), 40, "PRICES", new Color(0.95f, 0.95f, 0.9f), bold: true);
@@ -695,7 +695,8 @@ namespace BarOwner.EditorTools
             for (int i = 0; i < StaffManager.ApplicantsPerDay; i++)
             {
                 float v = 1.88f - i * 0.38f;
-                applicantTexts[i] = FrameText(north, staffBoard, $"Applicant_{i}", -1.1f, v, new Vector2(330f, 120f), 26, "", ink, align: TextAnchor.MiddleLeft);
+                applicantTexts[i] = FrameText(north, staffBoard, $"Applicant_{i}", -1.12f, v, new Vector2(320f, 180f), 22, "", ink, align: TextAnchor.MiddleLeft);
+                applicantTexts[i].horizontalOverflow = HorizontalWrapMode.Wrap;
                 hireButtons[i] = FrameButton(north, staffBoard, $"Hire_{i}", -0.5f, v, 0.24f, 0.12f, m.HandleCider);
                 StaffButtonSetup(hireButtons[i], StaffButton.Kind.Hire, i, 0);
                 FrameText(north, hireButtons[i].transform, "Label", -0.5f, v, new Vector2(120f, 50f), 30, "HIRE", Color.black, bold: true, offset: 0.05f);
@@ -705,7 +706,8 @@ namespace BarOwner.EditorTools
             for (int r = 0; r < StaffManager.MaxStaff; r++)
             {
                 float v = 1.85f - r * 0.38f;
-                staffTexts[r] = FrameText(north, staffBoard, $"Staff_{r}", 0.11f, v, new Vector2(260f, 110f), 24, "", ink, align: TextAnchor.MiddleLeft);
+                staffTexts[r] = FrameText(north, staffBoard, $"Staff_{r}", 0.07f, v, new Vector2(370f, 180f), 21, "", ink, align: TextAnchor.MiddleLeft);
+                staffTexts[r].horizontalOverflow = HorizontalWrapMode.Wrap;
                 for (int d = 0; d < 7; d++)
                 {
                     var b = FrameButton(north, staffBoard, $"Rota_{r}_{d}", 0.55f + d * 0.09f, v, 0.075f, 0.08f, m.Liquid);
