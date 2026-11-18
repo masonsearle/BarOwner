@@ -1,4 +1,5 @@
 using BarOwner.Bar;
+using BarOwner.Building;
 using BarOwner.Customers;
 using Unity.Collections;
 using Unity.Netcode;
@@ -28,8 +29,6 @@ namespace BarOwner.Staff
         [SerializeField] private GameObject carriedGlass;
         [SerializeField] private Transform carriedLiquid;
         [SerializeField] private Renderer carriedLiquidRenderer;
-        [SerializeField, Tooltip("Customer-side glasses are those with z below this (the bar front).")]
-        private float publicSideMaxZ = 2.4f;
         [SerializeField] private float handOverReach = 2.4f;
         [SerializeField, Tooltip("Seconds a finished pint waits for someone to want it before going down the sink.")]
         private float pintShelfLife = 12f;
@@ -248,7 +247,7 @@ namespace BarOwner.Staff
             foreach (var g in PintGlass.All)
             {
                 if (g == null || !g.IsSpawned || !g.IsEmpty || g.Grabbable.IsHeld) continue;
-                if (g.transform.position.z > publicSideMaxZ || g.transform.position.y < -1f) continue;
+                if (!PubZones.IsPublic(g.transform.position)) continue; // only the customer side
                 if (_manager.IsGlassClaimed(g) || !_manager.TryClaimGlass(g)) continue;
                 _empty = g;
                 _task = Task.WalkToEmpty;

@@ -77,7 +77,7 @@ namespace BarOwner.Events
             if (needs.HasValue && !HasInBarRoom(needs.Value))
             {
                 _tonight.Value = ThemeNight.None;
-                DayClock.Instance?.ServerAnnounce($"{ThemeNights.Name(planned)} cancelled: no {DecorCatalog.Name(needs.Value)} in the bar!", 4f);
+                DayClock.Instance?.ServerAnnounce($"{ThemeNights.Name(planned)} cancelled: no {DecorCatalog.Name(needs.Value)} out in the pub!", 4f);
                 return;
             }
 
@@ -102,7 +102,7 @@ namespace BarOwner.Events
         private static bool HasInBarRoom(DecorType type)
         {
             foreach (var item in DecorItem.All)
-                if (item != null && item.IsSpawned && item.Type == type && item.IsInBarRoom &&
+                if (item != null && item.IsSpawned && item.Type == type && item.IsInPublicArea &&
                     !item.GetComponent<Grabbable>().IsHeld)
                     return true;
             return false;

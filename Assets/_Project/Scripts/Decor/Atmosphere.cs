@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using BarOwner.Bar;
+using BarOwner.Building;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -9,7 +10,8 @@ namespace BarOwner.Decor
     /// How nice the bar room feels (0–20), recalculated by the server every couple of seconds:
     /// + decor standing in the bar room (repeats of the same item count half)
     /// − empty glasses left lying around in the bar room
-    /// − the lights being off
+    /// − the lights being off, and having no toilets
+    /// + the rooms you've opened up (lounge, games room, beer garden)
     /// Higher ambience = more patient customers, more of them, and better tips.
     /// </summary>
     public class Atmosphere : NetworkBehaviour
@@ -49,7 +51,7 @@ namespace BarOwner.Decor
             var seen = new HashSet<DecorType>();
             foreach (var item in DecorItem.All)
             {
-                if (item == null || !item.IsSpawned || !item.IsInBarRoom || item.GetComponent<Interaction.Grabbable>().IsHeld) continue;
+                if (item == null || !item.IsSpawned || !item.IsInPublicArea || item.GetComponent<Interaction.Grabbable>().IsHeld) continue;
                 float value = DecorCatalog.Ambience(item.Type);
                 score += seen.Add(item.Type) ? value : value * 0.5f;
             }
@@ -58,8 +60,7 @@ namespace BarOwner.Decor
             foreach (var glass in PintGlass.All)
             {
                 if (glass == null || !glass.IsSpawned || !glass.IsEmpty || glass.Grabbable.IsHeld) continue;
-                Vector3 p = glass.transform.position;
-                if (p.z < 2.4f && p.z > -5f && p.y > -0.5f) mess++; // customer side of the bar
+                if (PubZones.IsPublic(glass.transform.position)) mess++;
             }
             score -= Mathf.Max(0, mess - messTolerance) * 0.75f;
 
@@ -67,6 +68,11 @@ namespace BarOwner.Decor
             foreach (var l in barLights)
                 if (l != null && l.enabled) { lightsOn = true; break; }
             if (barLights != null && barLights.Length > 0 && !lightsOn) score -= 6f;
+
+            // The building itself: nicer rooms add a bit; no toilets is a big minus.
+            foreach (var id in Expansions.All)
+                if (ExpansionManager.IsUnlocked(id)) score += Expansions.Ambience(id);
+            if (!ExpansionManager.IsUnlocked(ExpansionId.Toilets)) score -= 3f;
 
             return Mathf.Clamp(score, 0f, Max);
         }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using BarOwner.Bar;
+using BarOwner.Building;
 using BarOwner.Day;
 using BarOwner.Decor;
 using BarOwner.Economy;
@@ -34,6 +35,10 @@ namespace BarOwner.Customers
         [SerializeField, Tooltip("Where customers stand to order; forward = facing the bar.")] private Transform[] barSpots;
         [SerializeField, Tooltip("Queue line, first = next to be served.")] private Transform[] queueSpots;
         [SerializeField, Tooltip("Seats; forward = facing the table.")] private Transform[] seats;
+        [SerializeField, Tooltip("Per seat: the expansion it belongs to (-1 = always open). Same length as seats.")]
+        private int[] seatExpansion;
+        [SerializeField, Tooltip("NavMesh build area (covers the whole site incl. cellar and garden).")]
+        private Bounds navBounds = new(new Vector3(3f, 0f, 2.5f), new Vector3(34f, 14f, 32f));
 
         [Header("Crowd")]
         [SerializeField] private int maxCustomers = 12;
@@ -48,6 +53,7 @@ namespace BarOwner.Customers
         private float _nextSpawnAt;
         private bool _wasAccepting;
         private NavMeshDataInstance _navMesh;
+        private NavMeshData _navData;
 
         public int ActiveCustomers => _active.Count;
         public Vector3 ExitPosition => exit != null ? exit.position : transform.position;
@@ -66,6 +72,7 @@ namespace BarOwner.Customers
         {
             if (Instance == this) Instance = null;
             if (_navMesh.valid) NavMesh.RemoveNavMeshData(_navMesh);
+            _navData = null;
         }
 
         /// <summary>
@@ -80,19 +87,34 @@ namespace BarOwner.Customers
                 return;
             }
 
-            NavMeshBuildSettings settings = NavMesh.GetSettingsByID(0);
+            var sources = CollectNavSources(out NavMeshBuildSettings settings);
+            _navData = NavMeshBuilder.BuildNavMeshData(settings, sources, navBounds, Vector3.zero, Quaternion.identity);
+            if (_navData != null) _navMesh = NavMesh.AddNavMeshData(_navData);
+            else Debug.LogError("[CustomerDirector] NavMesh build failed.");
+        }
+
+        /// <summary>SERVER: walls came down (expansion unlocked) — update the walkable area in place.</summary>
+        public void ServerRebuildNavMesh()
+        {
+            if (!IsServer) return;
+            if (_navData == null) { BuildNavMesh(); return; }
+            var sources = CollectNavSources(out NavMeshBuildSettings settings);
+            NavMeshBuilder.UpdateNavMeshData(_navData, settings, sources, navBounds);
+        }
+
+        private List<NavMeshBuildSource> CollectNavSources(out NavMeshBuildSettings settings)
+        {
+            settings = NavMesh.GetSettingsByID(0);
             settings.agentRadius = navAgentRadius;
             settings.agentHeight = 1.8f;
             settings.agentClimb = 0.3f;
             settings.agentSlope = 40f;
 
+            // Only active objects count, so boarded-up doorways block until their expansion is bought.
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(navMeshRoot, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
                 new List<NavMeshBuildMarkup>(), sources);
-            var bounds = new Bounds(navMeshRoot.position + new Vector3(0f, 0f, 4f), new Vector3(40f, 14f, 44f));
-            NavMeshData data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
-            if (data != null) _navMesh = NavMesh.AddNavMeshData(data);
-            else Debug.LogError("[CustomerDirector] NavMesh build failed.");
+            return sources;
         }
 
         private void Update()
@@ -180,13 +202,13 @@ namespace BarOwner.Customers
         {
             position = facing = glassDrop = Vector3.zero;
             int free = 0;
-            for (int i = 0; i < _seatOccupants.Length; i++) if (_seatOccupants[i] == null) free++;
+            for (int i = 0; i < _seatOccupants.Length; i++) if (SeatAvailable(i)) free++;
             if (free == 0) return false;
 
             int pick = Random.Range(0, free);
             for (int i = 0; i < _seatOccupants.Length; i++)
             {
-                if (_seatOccupants[i] != null) continue;
+                if (!SeatAvailable(i)) continue;
                 if (pick-- > 0) continue;
                 _seatOccupants[i] = c;
                 Transform seat = seats[i];
@@ -226,6 +248,13 @@ namespace BarOwner.Customers
             NetworkObject glass = Instantiate(glassPrefab, position, Quaternion.identity);
             glass.DontDestroyWithOwner = true;
             glass.Spawn();
+        }
+
+        private bool SeatAvailable(int i)
+        {
+            if (_seatOccupants[i] != null) return false;
+            int expansion = seatExpansion != null && i < seatExpansion.Length ? seatExpansion[i] : -1;
+            return expansion < 0 || ExpansionManager.IsUnlocked((ExpansionId)expansion);
         }
 
         private int FreeBarSpot()

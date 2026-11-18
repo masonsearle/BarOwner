@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BarOwner.Building;
 using BarOwner.Interaction;
 using Unity.Netcode;
 using UnityEngine;
@@ -73,8 +74,8 @@ namespace BarOwner.Decor
 
     /// <summary>
     /// A piece of furniture/decor. It's an ordinary <see cref="Grabbable"/> physics object, so you place
-    /// it by carrying it where you want it (Q/R to turn it while holding). Anything standing in the bar
-    /// room counts towards the pub's ambience.
+    /// it by carrying it where you want it (Q/R to turn it while holding). Anything standing in a customer
+    /// area counts towards the pub's ambience.
     /// </summary>
     [RequireComponent(typeof(Grabbable))]
     public class DecorItem : NetworkBehaviour
@@ -88,14 +89,7 @@ namespace BarOwner.Decor
         public override void OnNetworkSpawn() => All.Add(this);
         public override void OnNetworkDespawn() => All.Remove(this);
 
-        /// <summary>In the public bar room (not the back rooms or the street).</summary>
-        public bool IsInBarRoom
-        {
-            get
-            {
-                Vector3 p = transform.position;
-                return p.x > -6f && p.x < 6f && p.z > -5f && p.z < 5f && p.y > -0.5f && p.y < 3f;
-            }
-        }
+        /// <summary>In an open customer area (not behind the bar, the back rooms or the street).</summary>
+        public bool IsInPublicArea => PubZones.IsPublic(transform.position);
     }
 }

@@ -3,6 +3,7 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using BarOwner.Bar;
+using BarOwner.Building;
 using BarOwner.Day;
 using BarOwner.Decor;
 using BarOwner.Economy;
@@ -88,6 +89,7 @@ namespace BarOwner.Saving
                         wagePence = h.WagePence, rota = h.Rota,
                     }).ToArray()
                     : Array.Empty<StaffSave>(),
+                expansions = ExpansionManager.Instance != null ? ExpansionManager.Instance.UnlockedMask : 0,
                 eventSchedule = EventSchedule.Instance != null ? EventSchedule.Instance.PackedSchedule : 0,
                 decor = DecorItem.All.Where(d => d != null && d.IsSpawned)
                     .Select(d => new DecorSave { type = (int)d.Type, position = d.transform.position, rotation = d.transform.rotation })
@@ -164,6 +166,7 @@ namespace BarOwner.Saving
                     Charm = (byte)h.charm, Honesty = (byte)h.honesty, WagePence = h.wagePence, Rota = (byte)h.rota,
                 }));
 
+            ExpansionManager.Instance?.ServerSetUnlockedMask(data.expansions);
             EventSchedule.Instance?.ServerSetPackedSchedule(data.eventSchedule);
             if (DecorShop.Instance != null)
                 foreach (var d in data.decor ?? Array.Empty<DecorSave>())
@@ -188,6 +191,7 @@ namespace BarOwner.Saving
             public int[] pendingDeliveries;
             public StaffSave[] staff;
             public int eventSchedule;
+            public int expansions;
             public DecorSave[] decor;
         }
 

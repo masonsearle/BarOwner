@@ -22,6 +22,15 @@ Assets/_Project/
 ```
 Namespace = `BarOwner.<Domain>`. No assembly definitions yet; add them when compile times hurt.
 
+## Level
+- The scene is generated: `Editor/GreyboxBarBuilder.cs` (prefabs, HUD, helpers) + `Editor/PubLayout.cs`
+  (the corner pub). Never hand-edit the generated scene; change the builder and re-run it.
+- Place furniture with `Prop("kenneyModelName", pos, yaw, size, fallbackMat, collider)`: it loads the
+  Kenney FBX, fits it to `size` and falls back to a block if the model is missing.
+- Customer areas / behind-the-bar are described by `PubZones` (use `PubZones.IsPublic(pos)`, never
+  hard-coded coordinates). Locked areas use `ExpansionArea` (boards while locked, contents once bought);
+  unlocking rebuilds the NavMesh on the server.
+
 ## Netcode rules (important)
 - **Server authority** for simulation: customers, money, stock, time of day, spawning/despawning.
   Clients ask with `[Rpc(SendTo.Server)]`; the server validates and changes `NetworkVariable`s.

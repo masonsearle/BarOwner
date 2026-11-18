@@ -42,13 +42,23 @@ A day of service lasts about 12–15 real minutes and is tunable.
 | **Incidents** | Spills to mop, broken glass | Fights, drunk customers, bouncers, licence inspections |
 | **Progression** | Reputation stars unlock items | Expanding the building, licences (late hours, live music), second bar |
 
-## Level layout (greybox)
-- **Bar room** (public): front door from the street, tables, bar counter with taps, till, glass rack,
-  price chalkboard. A STAFF ONLY door behind the bar leads to the back.
-- **Back corridor**: brewery deliveries arrive inside the back door.
-- **Manager's office** (off the corridor): staff noticeboard + rota, brewery order board, desk, safe.
-- **Cellar** (down a ramp from the corridor; kegs can be rolled down): keg couplers feeding the taps,
-  spare kegs, empties cage.
+## Level & progression: the corner pub
+You start in a run-down corner local and grow it. The whole building exists from day one, but most of it
+is boarded up until you pay the builders (office board), gated by reputation:
+
+| Stage | Area | Price | Reputation | Notes |
+|---|---|---|---|---|
+| Start | **Snug** (bar room), cellar, back corridor, cupboard office | - | - | Short bar, 4 tables, boarded-up fireplace, flickering light |
+| 1 | **Toilets** | £150 | 0.5 | Removes the no-toilets ambience penalty |
+| 2 | **Lounge** (knock through) | £400 | 1.5 | Partition wall comes down; 3 more tables, sofa |
+| 3 | **Games room** | £600 | 2.0 | Needs lounge; pool table, darts, high table; +ambience |
+| 4 | **Beer garden** | £900 | 2.5 | Needs games room; 4 picnic benches, festoon lights |
+| 5 | **Kitchen** | £1,200 | 3.0 | Ready for food (future) |
+
+Layout (x east, z north, street to the south): snug x -9..-1 with the bar counter along its north side;
+lounge x -1..4; games x 4..9; toilets, kitchen, cellar ramp, office and store along the back (z 3..9)
+off a staff corridor; beer garden and delivery yard outside to the east; cellar under the yard.
+Props are Kenney Furniture Kit (CC0) models in `Assets/_Project/Art/Kenney/FurnitureKit`.
 
 ## Co-op model
 - Host + up to 3 clients (Unity Netcode for GameObjects, client-hosted).
@@ -84,7 +94,7 @@ Each milestone ends in a playable build, tested in co-op.
 | ✅ M5 | Day cycle & economy | Prep → service → close; prices; stock ordering; end-of-day report; save/load |
 | ✅ M6 | Staff & rota | Hire, rota grid, staff AI serve/clean, wages |
 | **M7** | **Decor & theme nights** | Furniture placement mode, ambience, theme night scheduling |
-| M8 | Vertical slice | Art + audio pass on one bar, menus, settings, Steam page ready |
+| **M8** | **Vertical slice** | Corner pub level + progression ✔ (in progress); art/lighting pass, audio, menus + online co-op, Steam page |
 
 ## Decisions
 - **Setting: a British pub.** Pints, £ (prices stored in pence), lager/bitter/cider on tap, quiz nights, "last orders".

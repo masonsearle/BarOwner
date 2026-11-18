@@ -5,8 +5,8 @@ Design doc: [`docs/GDD.md`](docs/GDD.md).
 
 ## Getting started
 1. Clone/pull, open the folder in Unity Hub with **Unity 6000.3.x**. Netcode for GameObjects installs automatically.
-2. Menu **BarOwner → Build Greybox Bar Scene** (re-run any time to regenerate it).
-3. Open `Assets/_Project/Scenes/Bar_Greybox.unity`, press **Play**, then **H** to host.
+2. Menu **BarOwner → Build Pub Scene** (re-run any time to regenerate it).
+3. Open `Assets/_Project/Scenes/Pub_Corner.unity`, press **Play**, then **H** to host (N = new game).
 
 ## Controls (dev)
 | | |

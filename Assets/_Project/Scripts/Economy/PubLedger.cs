@@ -31,7 +31,7 @@ namespace BarOwner.Economy
         private readonly NetworkVariable<float> _reputation = new(1f);
 
         // Today's numbers (server only; summarised in the report).
-        private int _sales, _tips, _deposits, _kegCosts, _wages, _skimmed, _decor, _entertainment, _openingBalance;
+        private int _sales, _tips, _deposits, _kegCosts, _wages, _skimmed, _decor, _entertainment, _building, _openingBalance;
         private int _served, _walkouts, _pricedOut, _shortPints;
 
         public float Reputation => _reputation.Value;
@@ -94,7 +94,7 @@ namespace BarOwner.Economy
         public void ServerBeginDay()
         {
             if (!IsServer) return;
-            _sales = _tips = _deposits = _kegCosts = _wages = _skimmed = _decor = _entertainment = 0;
+            _sales = _tips = _deposits = _kegCosts = _wages = _skimmed = _decor = _entertainment = _building = 0;
             _served = _walkouts = _pricedOut = _shortPints = 0;
             _openingBalance = BarTill.Instance != null ? BarTill.Instance.Pence : 0;
         }
@@ -115,6 +115,7 @@ namespace BarOwner.Economy
         public void ServerRecordSkimmed(int pence) => _skimmed += pence;
         public void ServerRecordDecorPurchase(int pence) => _decor += pence;
         public void ServerRecordEntertainment(int pence) => _entertainment += pence;
+        public void ServerRecordBuildingWork(int pence) => _building += pence;
 
         /// <summary>SERVER: close the books, move reputation, and show everyone the report.</summary>
         public void ServerEndDay(int day)
@@ -147,9 +148,10 @@ namespace BarOwner.Economy
             if (_wages > 0) sb.AppendLine($"Wages        -{Money.Format(_wages)}");
             if (_entertainment > 0) sb.AppendLine($"Entertainment -{Money.Format(_entertainment)}");
             if (_decor > 0) sb.AppendLine($"Furniture    -{Money.Format(_decor)}");
+            if (_building > 0) sb.AppendLine($"Building work -{Money.Format(_building)}");
             // Staff don't confess; the till just comes up short.
             if (_skimmed > 0) sb.AppendLine($"<color=#ff8866>Till short   -{Money.Format(_skimmed)}  (someone's light-fingered...)</color>");
-            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _wages - _skimmed - _entertainment - _decor)}</b>");
+            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _wages - _skimmed - _entertainment - _decor - _building)}</b>");
             sb.AppendLine();
             sb.AppendLine($"Till         {Money.Format(_openingBalance)} -> {Money.Format(closing)}");
             if (Atmosphere.Instance != null) sb.AppendLine($"Ambience     {Atmosphere.Instance.Ambience:0}/{Atmosphere.Max:0}");
