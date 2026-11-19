@@ -181,6 +181,12 @@ namespace BarOwner.UI
             _announcementUntil = Time.time + seconds;
         }
 
+        /// <summary>A centre-screen message just for this player.</summary>
+        public static void ShowLocalMessage(string text, float seconds)
+        {
+            if (_instance != null) _instance.OnAnnouncement(text, seconds);
+        }
+
         public static void SetPrompt(string text)
         {
             if (_instance == null || _instance.promptText == null) return;

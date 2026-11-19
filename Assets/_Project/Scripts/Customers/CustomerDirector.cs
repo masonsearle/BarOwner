@@ -53,7 +53,15 @@ namespace BarOwner.Customers
         private readonly List<Customer> _active = new();
         private readonly List<Customer> _queue = new();
         private Customer[] _barOccupants;
-        private Customer[] _seatOccupants;
+        /// <summary>A seat: fixed ones from the scene, plus any on furniture players have placed.</summary>
+        private class SeatSlot
+        {
+            public Transform Seat;
+            public int Expansion = -1;
+            public Customer Occupant;
+        }
+        private readonly List<SeatSlot> _seats = new();
+        private bool _seatsDirty = true;
         private Customer[] _toiletOccupants;
         private float _nextSpawnAt;
         private bool _wasAccepting;
@@ -71,7 +79,7 @@ namespace BarOwner.Customers
             if (!IsServer) return;
 
             _barOccupants = new Customer[barSpots.Length];
-            _seatOccupants = new Customer[seats.Length];
+            Building.Placeable.SeatsChanged += MarkSeatsDirty;
             _toiletOccupants = new Customer[toilets != null ? toilets.Length : 0];
             BuildNavMesh();
         }
@@ -122,6 +130,22 @@ namespace BarOwner.Customers
             var sources = new List<NavMeshBuildSource>();
             NavMeshBuilder.CollectSources(navMeshRoot, ~0, NavMeshCollectGeometry.PhysicsColliders, 0,
                 new List<NavMeshBuildMarkup>(), sources);
+
+            // Placed tables (and other seatless furniture/decor) are obstacles people walk round.
+            // Chairs, stools, sofas and benches aren't: customers walk up to their seats.
+            foreach (var p in Placeable.All)
+            {
+                if (p == null || !p.IsSpawned || p.HasSeats || p.Footprint == null) continue;
+                Vector3 size = Vector3.Scale(p.Footprint.size, p.transform.lossyScale);
+                if (size.y < 0.1f) continue; // rugs
+                sources.Add(new NavMeshBuildSource
+                {
+                    shape = NavMeshBuildSourceShape.Box,
+                    size = size,
+                    transform = Matrix4x4.TRS(p.transform.TransformPoint(p.Footprint.center), p.transform.rotation, Vector3.one),
+                    area = 1, // not walkable
+                });
+            }
             return sources;
         }
 
@@ -264,45 +288,90 @@ namespace BarOwner.Customers
             }
         }
 
+        private void MarkSeatsDirty() => _seatsDirty = true;
+
+        public override void OnDestroy()
+        {
+            Building.Placeable.SeatsChanged -= MarkSeatsDirty;
+            base.OnDestroy();
+        }
+
+        /// <summary>Re-gather every seat (fixed + on placed furniture), keeping whoever's sat where.</summary>
+        private void RefreshSeats()
+        {
+            if (!_seatsDirty) return;
+            _seatsDirty = false;
+            var occupants = new Dictionary<Transform, Customer>();
+            foreach (var s in _seats) if (s.Seat != null && s.Occupant != null) occupants[s.Seat] = s.Occupant;
+            _seats.Clear();
+            if (seats != null)
+                for (int i = 0; i < seats.Length; i++)
+                    if (seats[i] != null)
+                        _seats.Add(new SeatSlot { Seat = seats[i], Expansion = seatExpansion != null && i < seatExpansion.Length ? seatExpansion[i] : -1 });
+            foreach (var t in Building.Placeable.AllSeats())
+                _seats.Add(new SeatSlot { Seat = t });
+            foreach (var s in _seats) if (occupants.TryGetValue(s.Seat, out var c)) s.Occupant = c;
+        }
+
         public bool ServerTakeSeat(Customer c, out Vector3 position, out Vector3 facing, out Vector3 glassDrop)
         {
             position = facing = glassDrop = Vector3.zero;
+            RefreshSeats();
             int free = 0;
-            for (int i = 0; i < _seatOccupants.Length; i++) if (SeatAvailable(i)) free++;
+            foreach (var s in _seats) if (SeatAvailable(s)) free++;
             if (free == 0) return false;
 
             // With mates already sat down? Take the free seat nearest to them.
-            int chosen = -1;
+            SeatSlot chosen = null;
             if (c.GroupId != 0)
             {
                 float best = 3.5f;
-                for (int m = 0; m < _seatOccupants.Length; m++)
+                foreach (var mate in _seats)
                 {
-                    var occupant = _seatOccupants[m];
-                    if (occupant == null || occupant.GroupId != c.GroupId) continue;
-                    for (int i = 0; i < _seatOccupants.Length; i++)
+                    if (mate.Occupant == null || mate.Occupant.GroupId != c.GroupId) continue;
+                    foreach (var s in _seats)
                     {
-                        if (!SeatAvailable(i)) continue;
-                        float d = Vector3.Distance(seats[i].position, seats[m].position);
-                        if (d < best) { best = d; chosen = i; }
+                        if (!SeatAvailable(s)) continue;
+                        float d = Vector3.Distance(s.Seat.position, mate.Seat.position);
+                        if (d < best) { best = d; chosen = s; }
                     }
                 }
             }
 
-            if (chosen < 0)
+            if (chosen == null)
             {
                 int pick = Random.Range(0, free);
-                for (int i = 0; i < _seatOccupants.Length && chosen < 0; i++)
-                    if (SeatAvailable(i) && pick-- == 0) chosen = i;
+                foreach (var s in _seats)
+                    if (SeatAvailable(s) && pick-- == 0) { chosen = s; break; }
             }
-            if (chosen < 0) return false;
+            if (chosen == null) return false;
 
-            _seatOccupants[chosen] = c;
-            Transform seat = seats[chosen];
+            chosen.Occupant = c;
+            Transform seat = chosen.Seat;
             position = seat.position;
             facing = seat.forward;
-            glassDrop = seat.position + seat.forward * 0.8f + Vector3.up * 0.86f; // on the table top
+            glassDrop = FindGlassSpot(seat);
             return true;
+        }
+
+        /// <summary>
+        /// Where a seated customer puts their glass: the nearest surface at table/bar height in front of
+        /// them (table, high table, the bar...), or the floor beside them if there isn't one.
+        /// </summary>
+        public static Vector3 FindGlassSpot(Transform seat)
+        {
+            for (float ahead = 0.35f; ahead <= 0.95f; ahead += 0.15f)
+            {
+                Vector3 probe = seat.position + seat.forward * ahead + Vector3.up * 1.6f;
+                if (Physics.Raycast(probe, Vector3.down, out var hit, 1.55f, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    float height = hit.point.y - seat.position.y;
+                    int layer = hit.collider.gameObject.layer;
+                    if (height > 0.45f && height < 1.3f && layer != Player.GameLayers.Npc && layer != Player.GameLayers.Player)
+                        return hit.point + Vector3.up * 0.09f;
+                }
+            }
+            return seat.position + seat.right * 0.4f + Vector3.up * 0.1f;
         }
 
         /// <summary>Somewhere random in an open customer area (troublemakers wander about).</summary>
@@ -310,7 +379,8 @@ namespace BarOwner.Customers
         {
             for (int attempt = 0; attempt < 8; attempt++)
             {
-                Vector3 basePos = seats.Length > 0 ? seats[Random.Range(0, seats.Length)].position : transform.position;
+                RefreshSeats();
+                Vector3 basePos = _seats.Count > 0 ? _seats[Random.Range(0, _seats.Count)].Seat.position : transform.position;
                 Vector2 jitter = Random.insideUnitCircle * 1.5f;
                 Vector3 p = basePos + new Vector3(jitter.x, 0f, jitter.y);
                 if (PubZones.IsPublic(p + Vector3.up) && NavMesh.SamplePosition(p, out var hit, 1f, NavMesh.AllAreas))
@@ -362,8 +432,8 @@ namespace BarOwner.Customers
             ServerReleaseToilet(c);
             ServerReleaseBarSpot(c);
             if (_queue.Remove(c)) ShuffleQueueForward();
-            for (int i = 0; i < _seatOccupants.Length; i++)
-                if (_seatOccupants[i] == c) _seatOccupants[i] = null;
+            foreach (var s in _seats)
+                if (s.Occupant == c) s.Occupant = null;
         }
 
         public void ServerOnCustomerGone(Customer c)
@@ -381,11 +451,11 @@ namespace BarOwner.Customers
             glass.GetComponent<PintGlass>().ServerSetDirty(true); // every glass the pub owns comes back to be washed
         }
 
-        private bool SeatAvailable(int i)
+        private static bool SeatAvailable(SeatSlot s)
         {
-            if (_seatOccupants[i] != null) return false;
-            int expansion = seatExpansion != null && i < seatExpansion.Length ? seatExpansion[i] : -1;
-            return expansion < 0 || ExpansionManager.IsUnlocked((ExpansionId)expansion);
+            if (s.Seat == null || (s.Occupant != null && s.Occupant.IsSpawned)) return false;
+            if (s.Expansion >= 0 && !ExpansionManager.IsUnlocked((ExpansionId)s.Expansion)) return false;
+            return s.Seat.gameObject.activeInHierarchy;
         }
 
         private int FreeBarSpot()

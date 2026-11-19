@@ -247,7 +247,18 @@ namespace BarOwner.EditorTools
         {
             var furniture = Group("Furniture", room);
 
-            foreach (var t in SnugTables) PubTable(furniture, t, m, null);
+            // The snug's tables and chairs are placeable furniture (build mode): this is just where they start.
+            var defaults = new List<BuildManager.FurnitureSave>();
+            foreach (var t in SnugTables)
+            {
+                defaults.Add(new BuildManager.FurnitureSave { type = (int)FurnitureType.Table, position = t, yaw = 0f });
+                foreach (var dir in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                    defaults.Add(new BuildManager.FurnitureSave
+                    {
+                        type = (int)FurnitureType.Chair, position = t + dir * 0.72f, yaw = Quaternion.LookRotation(-dir).eulerAngles.y,
+                    });
+            }
+            BuildBuildSystem(m, defaults);
             foreach (var t in LoungeTables) PubTable(furniture, t, m, ExpansionId.Lounge);
 
             Prop(furniture, "coatRackStanding", new Vector3(-3.9f, 0f, -5.6f), 0f, new Vector3(0.45f, 1.8f, 0.45f), m.WoodDark, collider: true);
@@ -1008,7 +1019,7 @@ namespace BarOwner.EditorTools
                     seatExpansion.Add(expansion);
                 }
             }
-            foreach (var t in SnugTables) TableSeats(t, -1);
+
             foreach (var t in LoungeTables) TableSeats(t, (int)ExpansionId.Lounge);
             TableSeats(GamesTable, (int)ExpansionId.GamesRoom);
             foreach (var p in new[] { new Vector3(6.5f, 0f, -2.2f), new Vector3(6.5f, 0f, -4.8f), new Vector3(4.6f, 0f, -3.5f), new Vector3(8.3f, 0f, -3.5f) })
@@ -1210,7 +1221,8 @@ namespace BarOwner.EditorTools
             Block(name, parent, new Vector3((x0 + x1) / 2f, top - 0.05f, (z0 + z1) / 2f), new Vector3(x1 - x0, 0.1f, z1 - z0), mat);
 
         private static void Ceiling(Transform parent, float x0, float x1, float z0, float z1, Material mat) =>
-            Block("Ceiling", parent, new Vector3((x0 + x1) / 2f, WallHeight + 0.05f, (z0 + z1) / 2f), new Vector3(x1 - x0 + 0.4f, 0.1f, z1 - z0 + 0.4f), mat);
+            Block("Ceiling", parent, new Vector3((x0 + x1) / 2f, WallHeight + 0.05f, (z0 + z1) / 2f), new Vector3(x1 - x0 + 0.4f, 0.1f, z1 - z0 + 0.4f), mat)
+                .layer = BuildHiddenLayerIndex; // the build-mode camera looks straight through it
 
         /// <summary>
         /// Wall running along X at <paramref name="z"/>, from x0 to x1, with openings (from, to, bottom, top).

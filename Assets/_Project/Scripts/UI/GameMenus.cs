@@ -134,6 +134,7 @@ namespace BarOwner.UI
             {
                 if (CustomerPanel.IsOpen) CustomerPanel.Close();
                 else if (LaptopScreen.IsOpen) LaptopScreen.Close();
+                else if (BuildMode.IsActive) BuildMode.ExitIfActive();
                 else if (settingsPanel.activeSelf) CloseSettings();
                 else if (pausePanel.activeSelf) Resume();
                 else OpenPause();
@@ -146,7 +147,7 @@ namespace BarOwner.UI
             if (inGame && (mainPanel.activeSelf || slotsPanel.activeSelf)) HideAll();
 
             AnyOpen = mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf || slotsPanel.activeSelf
-                      || CustomerPanel.IsOpen || LaptopScreen.IsOpen;
+                      || CustomerPanel.IsOpen || LaptopScreen.IsOpen || BuildMode.IsActive;
         }
 
         // ---------------------------------------------------------------- main menu

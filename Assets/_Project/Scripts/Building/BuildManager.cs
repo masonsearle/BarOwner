@@ -1,0 +1,186 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using BarOwner.Bar;
+using BarOwner.Day;
+using BarOwner.Decor;
+using BarOwner.Economy;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace BarOwner.Building
+{
+    /// <summary>
+    /// SERVER side of build mode: buying, moving and selling furniture and decor while the pub is closed.
+    /// Every request is re-checked here (pub closed, room to put it, enough money). Owns the pub's
+    /// furniture layout: spawns the default layout for a new pub, and saves/loads it.
+    /// </summary>
+    public class BuildManager : NetworkBehaviour
+    {
+        public static BuildManager Instance { get; private set; }
+
+        [SerializeField, Tooltip("Furniture prefabs, indexed by FurnitureType.")] private NetworkObject[] furniturePrefabs;
+        [SerializeField, Tooltip("What a brand-new pub starts with.")] private FurnitureSave[] defaultLayout;
+        [SerializeField, Tooltip("Share of the price you get back when selling.")] private float sellBack = 0.5f;
+
+        [Serializable]
+        public struct FurnitureSave
+        {
+            public int type;
+            public Vector3 position;
+            public float yaw;
+        }
+
+        private bool _layoutLoaded;
+        private float _rebuildNavAt = -1f;
+
+        public override void OnNetworkSpawn()
+        {
+            Instance = this;
+            if (IsServer) StartCoroutine(DefaultLayoutUnlessLoaded());
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        private IEnumerator DefaultLayoutUnlessLoaded()
+        {
+            // Give the save system a couple of frames to hand us a saved layout first.
+            yield return null;
+            yield return null;
+            yield return null;
+            if (_layoutLoaded) yield break;
+            _layoutLoaded = true;
+            foreach (var f in defaultLayout ?? Array.Empty<FurnitureSave>()) SpawnFurniture((FurnitureType)f.type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
+            QueueNavRebuild();
+        }
+
+        private void Update()
+        {
+            if (!IsServer || _rebuildNavAt < 0f || Time.time < _rebuildNavAt) return;
+            _rebuildNavAt = -1f;
+            FindAnyObjectByType<Customers.CustomerDirector>()?.ServerRebuildNavMesh();
+        }
+
+        private void QueueNavRebuild() => _rebuildNavAt = Time.time + 0.4f;
+
+        public static bool BuildingAllowed => DayClock.Instance == null || DayClock.Instance.Phase == PubPhase.Closed;
+
+        // ---------------------------------------------------------------- requests (any player)
+
+        [Rpc(SendTo.Server)]
+        public void RequestBuyFurnitureRpc(FurnitureType type, Vector3 position, float yaw)
+        {
+            if (!BuildingAllowed || (int)type >= furniturePrefabs.Length || furniturePrefabs[(int)type] == null) return;
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (!BuildRules.CanPlace(furniturePrefabs[(int)type].GetComponent<BoxCollider>(), position, rotation, null, out string reason))
+            {
+                DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
+                return;
+            }
+            int price = FurnitureCatalog.PricePence(type);
+            if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, position))
+            {
+                DayClock.Instance?.ServerAnnounce($"Can't afford a {FurnitureCatalog.Name(type).ToLowerInvariant()} ({Money.Format(price)})", 2.5f);
+                return;
+            }
+            PubLedger.Instance?.ServerRecordDecorPurchase(price);
+            SpawnFurniture(type, position, rotation);
+            QueueNavRebuild();
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestBuyDecorRpc(DecorType type, Vector3 position, float yaw)
+        {
+            var shop = DecorShop.Instance;
+            if (!BuildingAllowed || shop == null) return;
+            var prefab = shop.PrefabFor(type);
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (prefab == null || !BuildRules.CanPlace(prefab.GetComponent<BoxCollider>(), position, rotation, null, out string reason))
+            {
+                if (prefab != null) DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
+                return;
+            }
+            int price = DecorCatalog.PricePence(type);
+            if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, position))
+            {
+                DayClock.Instance?.ServerAnnounce($"Can't afford the {DecorCatalog.Name(type).ToLowerInvariant()} ({Money.Format(price)})", 2.5f);
+                return;
+            }
+            PubLedger.Instance?.ServerRecordDecorPurchase(price);
+            shop.ServerSpawn(type, position, rotation);
+            QueueNavRebuild();
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestMoveRpc(NetworkObjectReference target, Vector3 position, float yaw)
+        {
+            if (!BuildingAllowed || !target.TryGet(out NetworkObject obj)) return;
+            var placeable = obj.GetComponent<Placeable>();
+            if (placeable == null) return;
+            var grab = obj.GetComponent<Interaction.Grabbable>();
+            if (grab != null && grab.IsHeld) return;
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            if (!BuildRules.CanPlace(placeable.Footprint, position, rotation, obj.gameObject, out string reason))
+            {
+                DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
+                return;
+            }
+            placeable.ServerMoveTo(position, rotation);
+            QueueNavRebuild();
+        }
+
+        [Rpc(SendTo.Server)]
+        public void RequestSellRpc(NetworkObjectReference target)
+        {
+            if (!BuildingAllowed || !target.TryGet(out NetworkObject obj)) return;
+            var placeable = obj.GetComponent<Placeable>();
+            if (placeable == null) return;
+            var grab = obj.GetComponent<Interaction.Grabbable>();
+            if (grab != null && grab.IsHeld) return;
+            int refund = Mathf.RoundToInt(placeable.PricePence * sellBack / 10f) * 10;
+            string name = placeable.DisplayName;
+            Vector3 where = obj.transform.position + Vector3.up;
+            obj.Despawn();
+            if (refund > 0) BarTill.Instance?.ServerDeposit(refund, where);
+            DayClock.Instance?.ServerAnnounce($"Sold the {name.ToLowerInvariant()} for {Money.Format(refund)}", 2f);
+            QueueNavRebuild();
+        }
+
+        // ---------------------------------------------------------------- spawning / saving
+
+        private void SpawnFurniture(FurnitureType type, Vector3 position, Quaternion rotation)
+        {
+            var prefab = (int)type < furniturePrefabs.Length ? furniturePrefabs[(int)type] : null;
+            if (prefab == null) return;
+            var obj = Instantiate(prefab, position, rotation);
+            obj.Spawn();
+        }
+
+        public NetworkObject FurniturePrefab(FurnitureType type) =>
+            (int)type < furniturePrefabs.Length ? furniturePrefabs[(int)type] : null;
+
+        public FurnitureSave[] ServerExport()
+        {
+            var list = new List<FurnitureSave>();
+            foreach (var p in Placeable.All)
+                if (p != null && p.IsSpawned && !p.IsDecor)
+                    list.Add(new FurnitureSave { type = (int)p.Furniture, position = p.transform.position, yaw = p.transform.eulerAngles.y });
+            return list.ToArray();
+        }
+
+        /// <summary>SERVER (loading a save): replace the default layout with the saved one.</summary>
+        public void ServerImport(FurnitureSave[] saved)
+        {
+            if (!IsServer) return;
+            _layoutLoaded = true;
+            foreach (var p in Placeable.All.ToArray())
+                if (p != null && p.IsSpawned && !p.IsDecor) p.NetworkObject.Despawn();
+            foreach (var f in saved ?? Array.Empty<FurnitureSave>())
+                SpawnFurniture((FurnitureType)f.type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
+            QueueNavRebuild();
+        }
+    }
+}

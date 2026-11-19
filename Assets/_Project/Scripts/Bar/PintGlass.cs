@@ -27,6 +27,7 @@ namespace BarOwner.Bar
         private readonly NetworkVariable<DrinkType> _drink = new(DrinkType.None);
         private readonly NetworkVariable<bool> _dirty = new(false);
         private bool _smashed;
+        private bool _onTray;
 
         private Grabbable _grabbable;
         private Renderer _liquidRenderer;
@@ -69,6 +70,32 @@ namespace BarOwner.Bar
         public void ServerSetDirty(bool dirty)
         {
             if (IsServer) _dirty.Value = dirty;
+        }
+
+        // Put a glass down near a tap's drip tray and it clicks into place under the spout, upright,
+        // just like the staff do it. (Whoever simulates the glass does the snapping.)
+        private void FixedUpdate()
+        {
+            if (!IsSpawned || !IsOwner || _grabbable == null) return;
+            if (_grabbable.IsHeld) { _onTray = false; return; }
+            var body = _grabbable.Body;
+            if (_onTray || body == null || body.isKinematic || body.linearVelocity.sqrMagnitude > 2.5f) return;
+
+            foreach (var tap in BeerTap.All)
+            {
+                if (tap == null) continue;
+                Vector3 p = tap.TrayPoint;
+                Vector3 d = body.position - p;
+                if (new Vector2(d.x, d.z).magnitude > 0.22f || Mathf.Abs(d.y) > 0.35f) continue;
+                var upright = Quaternion.Euler(0f, body.rotation.eulerAngles.y, 0f);
+                body.position = p;
+                body.rotation = upright;
+                transform.SetPositionAndRotation(p, upright);
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+                _onTray = true;
+                return;
+            }
         }
 
         // Smash! Whoever simulates the glass (its owner) notices the hit and tells the server.

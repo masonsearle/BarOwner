@@ -42,6 +42,9 @@ namespace BarOwner.Decor
             DayClock.Instance?.ServerAnnounce($"{DecorCatalog.Name(type)} delivered to the back door", 2.5f);
         }
 
+        public NetworkObject PrefabFor(DecorType type) =>
+            prefabs != null && (int)type < prefabs.Length ? prefabs[(int)type] : null;
+
         /// <summary>SERVER: spawn a decor item (purchases and loading saves).</summary>
         public DecorItem ServerSpawn(DecorType type, Vector3 position, Quaternion rotation)
         {

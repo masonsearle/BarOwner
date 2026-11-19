@@ -67,8 +67,9 @@ namespace BarOwner.EditorTools
             GameObject kegPrefab = BuildKegPrefab(mats);
             GameObject staffPrefab = BuildStaffPrefab(mats);
             GameObject[] decorPrefabs = BuildDecorPrefabs(mats);
+            GameObject[] furniturePrefabs = BuildFurniturePrefabs(mats);
             NetworkPrefabsList prefabList = GetOrCreatePrefabList();
-            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab }.Concat(decorPrefabs))
+            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
             {
                 if (prefabList.Contains(prefab)) continue;
                 prefabList.Add(new NetworkPrefab { Prefab = prefab });
@@ -268,6 +269,7 @@ namespace BarOwner.EditorTools
 
                 AddNetworkPhysics(root, mass, DecorCatalog.Name(type));
                 if (type == DecorType.FruitMachine) BuildFruitMachineFace(root);
+                MakeDecorPlaceable(root);
                 var item = root.AddComponent<DecorItem>();
                 var so = new SerializedObject(item);
                 so.FindProperty("type").intValue = (int)type;
@@ -544,6 +546,7 @@ namespace BarOwner.EditorTools
             }
             Ensure(GameLayers.PlayerIndex, GameLayers.PlayerName);
             Ensure(GameLayers.NpcIndex, GameLayers.NpcName);
+            Ensure(BuildHiddenLayerIndex, BuildHiddenLayerName);
             tagManager.ApplyModifiedPropertiesWithoutUndo();
             GameLayers.Apply();
         }
@@ -664,6 +667,7 @@ namespace BarOwner.EditorTools
 
             BuildTalkPanel(canvasGo.transform, font);
             BuildLaptopScreen(canvasGo.transform, font);
+            BuildBuildModeUI(canvasGo.transform, font);
             BuildMenus(canvasGo, lobbyCamera, status, font);
 
             // Debug cash button under the money (editor / development builds). Built last so it sits on top of
@@ -1094,6 +1098,9 @@ namespace BarOwner.EditorTools
             public readonly Material Asphalt = Make("Asphalt", new Color(0.16f, 0.16f, 0.18f));
             public readonly Material Grass = Make("Grass", new Color(0.24f, 0.42f, 0.18f));
             public readonly Material WindowGlass = MakeTransparent("WindowGlass", new Color(0.55f, 0.65f, 0.75f, 0.25f));
+            public readonly Material GhostOk = MakeTransparent("GhostOk", new Color(0.35f, 1f, 0.45f, 0.45f));
+            public readonly Material GhostBad = MakeTransparent("GhostBad", new Color(1f, 0.3f, 0.25f, 0.45f));
+            public readonly Material Grid = MakeTransparent("BuildGrid", new Color(1f, 1f, 1f, 1f));
             public readonly Material Player = Make("Player", new Color(0.25f, 0.5f, 0.85f));
 
             private static Material Make(string name, Color color, float smoothness = 0.2f, float metallic = 0f)

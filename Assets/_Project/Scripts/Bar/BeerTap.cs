@@ -19,6 +19,10 @@ namespace BarOwner.Bar
         /// <summary>Every spawned tap (staff look up the one for a drink).</summary>
         public static readonly System.Collections.Generic.List<BeerTap> All = new();
 
+        /// <summary>Where a glass stands on the drip tray under the spout (same spot staff use).</summary>
+        public Vector3 TrayPoint => trayGlass != null ? trayGlass.transform.position
+            : (spout != null ? spout.position : transform.position) + Vector3.down * 0.3f;
+
         [SerializeField] private DrinkType drink = DrinkType.Lager;
         [SerializeField] private Transform spout;
         [SerializeField] private Transform handle;

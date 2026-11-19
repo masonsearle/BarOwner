@@ -50,7 +50,7 @@ namespace BarOwner.Player
 
         private Grabbable _held;
         private Collider[] _heldColliders;
-        private Quaternion _holdRotationOffset;
+        private float _holdYawOffset; // item's yaw relative to where you're facing (Q/R turns it)
         private float _holdDistance;
 
         private Grabbable _lookGrabbable;
@@ -137,7 +137,8 @@ namespace BarOwner.Player
             Vector3 toTarget = holdPoint.position - body.position;
             body.linearVelocity = Vector3.ClampMagnitude(toTarget * strength, maxFollowSpeed);
 
-            Quaternion targetRotation = holdPoint.rotation * _holdRotationOffset;
+            // Held things stay upright (a pint you could tip over is no fun); only their heading follows you.
+            Quaternion targetRotation = Quaternion.Euler(0f, cameraTransform.eulerAngles.y + _holdYawOffset, 0f);
             Quaternion delta = targetRotation * Quaternion.Inverse(body.rotation);
             delta.ToAngleAxis(out float angle, out Vector3 axis);
             if (angle > 180f) angle -= 360f;
@@ -166,10 +167,8 @@ namespace BarOwner.Player
             float turn = _input.Rotate;
             if (turn != 0f)
             {
-                // Spin the item's target rotation around the world up axis.
-                Quaternion world = holdPoint.rotation * _holdRotationOffset;
-                world = Quaternion.AngleAxis(turn * turnSpeed * Time.deltaTime, Vector3.up) * world;
-                _holdRotationOffset = Quaternion.Inverse(holdPoint.rotation) * world;
+                // Spin the item around the world up axis.
+                _holdYawOffset = Mathf.Repeat(_holdYawOffset + turn * turnSpeed * Time.deltaTime, 360f);
             }
 
             float scroll = _input.Scroll;
@@ -289,7 +288,9 @@ namespace BarOwner.Player
             _holdDistance = Mathf.Clamp(Vector3.Distance(cameraTransform.position, body.position),
                 minHoldDistance, maxHoldDistance);
             holdPoint.localPosition = new Vector3(0f, 0f, _holdDistance);
-            _holdRotationOffset = Quaternion.Inverse(holdPoint.rotation) * body.rotation;
+            // Keep the heading it had (snapped to 15°), but stand it up straight.
+            float yaw = body.rotation.eulerAngles.y - cameraTransform.eulerAngles.y;
+            _holdYawOffset = Mathf.Repeat(Mathf.Round(yaw / 15f) * 15f, 360f);
 
             _motor.SpeedMultiplier = 1f / (1f + body.mass / carryMassReference);
             return true;
@@ -315,7 +316,8 @@ namespace BarOwner.Player
                 if (!item.Body.isKinematic)
                 {
                     item.Body.linearVelocity = velocity;
-                    item.Body.angularVelocity *= 0.5f;
+                    // Put down gently = lands upright; thrown things are allowed to tumble.
+                    item.Body.angularVelocity = velocity.sqrMagnitude > 9f ? item.Body.angularVelocity * 0.5f : Vector3.zero;
                 }
             }
 
