@@ -6,6 +6,7 @@ using BarOwner.Day;
 using BarOwner.Decor;
 using BarOwner.Events;
 using BarOwner.Economy;
+using BarOwner.Games;
 using BarOwner.Interaction;
 using BarOwner.Networking;
 using BarOwner.Player;
@@ -53,6 +54,7 @@ namespace BarOwner.EditorTools
                     "Rebuild", "Cancel"))
                 return;
 
+            EnsureLayers();
             EnsureFolder(PrefabDir);
             EnsureFolder(SceneDir);
             EnsureFolder(MaterialDir);
@@ -145,6 +147,7 @@ namespace BarOwner.EditorTools
             SetRef(interactor, "cameraTransform", camGo.transform);
             SetRef(interactor, "holdPoint", holdPoint);
 
+            SetLayerRecursive(root, GameLayers.PlayerIndex);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             Object.DestroyImmediate(root);
             return prefab;
@@ -246,6 +249,13 @@ namespace BarOwner.EditorTools
                         Primitive(PrimitiveType.Cylinder, "Pole", root.transform, new Vector3(0f, 0.78f, 0f), new Vector3(0.03f, 0.75f, 0.03f), m.Metal, false);
                         Primitive(PrimitiveType.Sphere, "Mic", root.transform, new Vector3(0f, 1.55f, -0.05f), new Vector3(0.09f, 0.09f, 0.09f), m.Dark, false);
                         break;
+                    case DecorType.FruitMachine:
+                        box.center = new Vector3(0f, 0.9f, 0f); box.size = new Vector3(0.75f, 1.8f, 0.6f); mass = 90f;
+                        Primitive(PrimitiveType.Cube, "Cabinet", root.transform, new Vector3(0f, 0.9f, 0f), new Vector3(0.75f, 1.8f, 0.6f), m.Customer, false);
+                        Primitive(PrimitiveType.Cube, "Glass", root.transform, new Vector3(0f, 1.2f, -0.305f), new Vector3(0.6f, 0.36f, 0.01f), m.Dark, false);
+                        Primitive(PrimitiveType.Cube, "Topper", root.transform, new Vector3(0f, 1.72f, -0.305f), new Vector3(0.65f, 0.12f, 0.01f), m.Hazard, false);
+                        Primitive(PrimitiveType.Cube, "Tray", root.transform, new Vector3(0f, 0.35f, -0.32f), new Vector3(0.45f, 0.08f, 0.06f), m.Metal, false);
+                        break;
                     default: // Amplifier
                         box.center = new Vector3(0f, 0.3f, 0f); box.size = new Vector3(0.7f, 0.6f, 0.4f); mass = 25f;
                         if (!KenneyVisual(root, "speaker", new Vector3(0.7f, 0.6f, 0.4f)))
@@ -257,6 +267,7 @@ namespace BarOwner.EditorTools
                 }
 
                 AddNetworkPhysics(root, mass, DecorCatalog.Name(type));
+                if (type == DecorType.FruitMachine) BuildFruitMachineFace(root);
                 var item = root.AddComponent<DecorItem>();
                 var so = new SerializedObject(item);
                 so.FindProperty("type").intValue = (int)type;
@@ -266,6 +277,39 @@ namespace BarOwner.EditorTools
                 Object.DestroyImmediate(root);
             }
             return result;
+        }
+
+        /// <summary>The reels and display on the fruit machine's front (front = -Z, like the Kenney models).</summary>
+        private static void BuildFruitMachineFace(GameObject root)
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var canvas = WorldCanvas("Screen", root.transform, new Vector3(0f, 1.22f, -0.315f), new Vector2(600f, 360f), 0.001f);
+            Object.DestroyImmediate(canvas.GetComponent<Billboard>());
+            var reels = new Text[3];
+            for (int i = 0; i < 3; i++)
+            {
+                var t = UiElement<Text>($"Reel_{i}", canvas, new Vector2(0.5f, 0.5f), new Vector2(-190f + i * 190f, 30f), new Vector2(180f, 160f));
+                t.font = font;
+                t.fontSize = 46;
+                t.fontStyle = FontStyle.Bold;
+                t.alignment = TextAnchor.MiddleCenter;
+                t.resizeTextForBestFit = true;
+                t.resizeTextMinSize = 20;
+                t.resizeTextMaxSize = 52;
+                t.gameObject.AddComponent<Outline>().effectColor = Color.black;
+                reels[i] = t;
+            }
+            var display = UiElement<Text>("Display", canvas, new Vector2(0.5f, 0.5f), new Vector2(0f, -130f), new Vector2(580f, 70f));
+            display.font = font;
+            display.fontSize = 44;
+            display.fontStyle = FontStyle.Bold;
+            display.alignment = TextAnchor.MiddleCenter;
+            display.color = new Color(1f, 0.85f, 0.3f);
+            display.text = "£1 A GO";
+
+            var machine = root.AddComponent<FruitMachine>();
+            SetRefs(machine, "reels", reels);
+            SetRef(machine, "display", display);
         }
 
         // ------------------------------------------------------------------ M6: staff + rota
@@ -351,6 +395,7 @@ namespace BarOwner.EditorTools
             SetRef(worker, "carriedTray", tray);
             SetRefs(worker, "trayGlasses", trayGlasses);
 
+            SetLayerRecursive(root, GameLayers.NpcIndex);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, StaffPrefabPath);
             Object.DestroyImmediate(root);
             return prefab;
@@ -478,9 +523,35 @@ namespace BarOwner.EditorTools
             SetRef(customer, "heldPint", pint);
             SetRef(customer, "heldPintRenderer", pint.GetComponent<Renderer>());
 
+            SetLayerRecursive(root, GameLayers.NpcIndex);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, CustomerPrefabPath);
             Object.DestroyImmediate(root);
             return prefab;
+        }
+
+        /// <summary>Make sure the Player and NPC layers exist (Project Settings → Tags and Layers).</summary>
+        private static void EnsureLayers()
+        {
+            var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var layers = tagManager.FindProperty("layers");
+            void Ensure(int index, string name)
+            {
+                var layer = layers.GetArrayElementAtIndex(index);
+                if (layer.stringValue == name) return;
+                if (!string.IsNullOrEmpty(layer.stringValue))
+                    Debug.LogWarning($"[BarOwner] Layer {index} was '{layer.stringValue}', now '{name}'.");
+                layer.stringValue = name;
+            }
+            Ensure(GameLayers.PlayerIndex, GameLayers.PlayerName);
+            Ensure(GameLayers.NpcIndex, GameLayers.NpcName);
+            tagManager.ApplyModifiedPropertiesWithoutUndo();
+            GameLayers.Apply();
+        }
+
+        private static void SetLayerRecursive(GameObject go, int layer)
+        {
+            if (layer < 0) return;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
         }
 
         private static RectTransform WorldCanvas(string name, Transform parent, Vector3 localPos, Vector2 size, float scale)

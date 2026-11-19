@@ -4,6 +4,7 @@ using BarOwner.Day;
 using BarOwner.Decor;
 using BarOwner.Economy;
 using BarOwner.Events;
+using BarOwner.Games;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using BarOwner.Staff;
@@ -138,6 +139,12 @@ namespace BarOwner.Customers
         private float _tripStarted;
         private Transform _toilet;
         private bool _complainedNoLoo;
+        private enum Activity { None, Darts, FruitMachine }
+        private Activity _activity;
+        private float _nextActivityAction;
+        private int _activityCount;
+        private int _activityLimit;
+        private FruitMachine _machine;
 
         // Client-side visuals.
         private float _reactionUntil;
@@ -345,10 +352,11 @@ namespace BarOwner.Customers
                     break;
 
                 case CustomerState.Drinking:
-                    if (_mingleTarget != null) UpdateMingle();
+                    if (_activity != Activity.None) UpdateActivity();
+                    else if (_mingleTarget != null) UpdateMingle();
                     else if (Arrived()) FaceTowards(_faceDirection);
 
-                    if (_bladder >= 0.8f && _mingleTarget == null && Time.time >= _nextBladderCheck && clock != null && clock.Phase != PubPhase.ClosingUp)
+                    if (_bladder >= 0.8f && _mingleTarget == null && _activity == Activity.None && Time.time >= _nextBladderCheck && clock != null && clock.Phase != PubPhase.ClosingUp)
                     {
                         _nextBladderCheck = Time.time + 8f;
                         if (_director.HasToilets) { StartToiletTrip(); break; }
@@ -364,6 +372,7 @@ namespace BarOwner.Customers
                     if (Time.time >= _drinkUntil || (clock != null && clock.Phase == PubPhase.ClosingUp))
                     {
                         _mingleTarget = null;
+                        EndActivity(goBackToSeat: false);
                         FinishDrink(closing);
                         break;
                     }
@@ -518,6 +527,99 @@ namespace BarOwner.Customers
             Leave(_worstMoodAtServe > 0.4f ? RegularsBook.VisitOutcome.Happy : RegularsBook.VisitOutcome.Meh);
         }
 
+        // ---------------------------------------------------------------- games (darts, fruit machine)
+
+        private bool MaybeStartActivity()
+        {
+            float darts = _type.Value switch
+            {
+                CustomerType.Lad => 0.4f, CustomerType.SportsFan => 0.35f, CustomerType.Student => 0.3f,
+                CustomerType.Local => 0.2f, CustomerType.OfficeWorker => 0.15f, _ => 0.05f,
+            };
+            if (DartBoard.Available && Random.value < darts && DartBoard.Instance.ServerTryReserve(this, 50f))
+            {
+                _activity = Activity.Darts;
+                _activityCount = 0;
+                _activityLimit = Random.Range(1, 4) * 3; // one to three turns
+                _nextActivityAction = Time.time + 2f;
+                MoveTo(DartBoard.Instance.OchePosition + new Vector3(0f, 0f, Random.Range(-0.2f, 0.2f)));
+                if (Random.value < 0.4f) ReactRpc(Random.value < 0.5f ? "Fancy a game of darts?" : "Watch and learn.");
+                return true;
+            }
+
+            float fruit = _type.Value switch
+            {
+                CustomerType.Lad => 0.3f, CustomerType.Local => 0.25f, CustomerType.Pensioner => 0.2f,
+                CustomerType.SportsFan => 0.2f, CustomerType.Student => 0.15f, _ => 0.1f,
+            };
+            if (Random.value < fruit)
+            {
+                var machine = FruitMachine.ServerFindFree(transform.position, 25f, this);
+                if (machine != null && machine.ServerTryReserve(this, 45f))
+                {
+                    _activity = Activity.FruitMachine;
+                    _machine = machine;
+                    _activityCount = 0;
+                    _activityLimit = Random.Range(3, 9);
+                    _nextActivityAction = Time.time + 1.5f;
+                    MoveTo(machine.PlayPosition);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void UpdateActivity()
+        {
+            if (!Arrived() || Time.time < _nextActivityAction) return;
+
+            if (_activity == Activity.Darts)
+            {
+                var board = DartBoard.Instance;
+                if (board == null || !board.ServerIsReservedBy(this)) { EndActivity(goBackToSeat: true); return; }
+                FaceTowards(board.FacePosition - transform.position);
+                _nextActivityAction = Time.time + Random.Range(1.8f, 2.6f);
+
+                // Lads and sports fans fancy themselves; everyone's worse after a few.
+                float skill = 0.25f + 0.5f * (Mathf.Abs(_seed.Value % 1000) / 1000f)
+                              + (_type.Value is CustomerType.Lad or CustomerType.SportsFan ? 0.15f : 0f);
+                var (score, label, total, turnOver) = board.ServerNpcThrow(DisplayName.Split(' ')[0], skill, _drunk.Value);
+                _activityCount++;
+                if (turnOver)
+                    ReactRpc(Chatter.Slur(total == 180 ? "ONE HUNDRED AND EIGHTYYYY!"
+                        : total >= 100 ? $"Ton-{(total > 100 ? (total - 100).ToString() : "up")}! Get in!"
+                        : total < 20 ? "Rubbish darts, these."
+                        : $"{total}. Not bad.", _drunk.Value));
+                else if (score == 60 && Random.value < 0.6f) ReactRpc("Treble twenty!");
+                else if (score == 0 && Random.value < 0.5f) ReactRpc("Ah, the wall...");
+                if (_activityCount >= _activityLimit) EndActivity(goBackToSeat: true);
+                return;
+            }
+
+            if (_activity == Activity.FruitMachine)
+            {
+                if (_machine == null || !_machine.IsSpawned || !_machine.IsInPub) { EndActivity(goBackToSeat: true); return; }
+                FaceTowards(_machine.transform.position - transform.position);
+                _nextActivityAction = Time.time + Random.Range(2.4f, 3.2f);
+                int payout = _machine.ServerCustomerSpin();
+                _activityCount++;
+                if (payout >= 5000) { ReactRpc("JACKPOT!!! I'm RICH!"); EndActivity(goBackToSeat: true); return; }
+                if (payout > 0) ReactRpc($"Get in! {Money.Format(payout)}!");
+                else if (Random.value < 0.25f) ReactRpc(Random.value < 0.5f ? "Come ON..." : "One more go...");
+                if (_activityCount >= _activityLimit) EndActivity(goBackToSeat: true);
+            }
+        }
+
+        private void EndActivity(bool goBackToSeat)
+        {
+            if (_activity == Activity.None) return;
+            if (_activity == Activity.Darts) DartBoard.Instance?.ServerRelease(this);
+            if (_machine != null) _machine.ServerRelease(this);
+            _machine = null;
+            _activity = Activity.None;
+            if (goBackToSeat) MoveTo(_seatPosition);
+        }
+
         // ---------------------------------------------------------------- toilets
 
         private void StartToiletTrip()
@@ -592,6 +694,7 @@ namespace BarOwner.Customers
         private void StartTrouble()
         {
             _mingleTarget = null;
+            EndActivity(goBackToSeat: false);
             _director.ServerReleaseEverything(this);
             _state.Value = CustomerState.CausingTrouble;
             _nextTroubleMove = 0f;
@@ -617,6 +720,7 @@ namespace BarOwner.Customers
         private void Leave(RegularsBook.VisitOutcome outcome)
         {
             RecordVisit(outcome);
+            EndActivity(goBackToSeat: false);
             if (_holding.Value != DrinkType.None)
             {
                 // Leaving mid-pint: they put the glass down where they are.
@@ -674,6 +778,7 @@ namespace BarOwner.Customers
 
         private void ServerChatTick()
         {
+            if (_activity != Activity.None) return; // busy playing
             if (Time.time < _nextChatAt || Time.time < _talkedUntil || _pendingAt > 0f) return;
             _nextChatAt = Time.time + Random.Range(7f, 14f);
             if (Random.value < 0.3f) return; // a comfortable silence
@@ -684,7 +789,7 @@ namespace BarOwner.Customers
             if (partner == null && Random.value < 0.35f) { partner = NearestDrinker(2.4f, mates: false); stranger = partner != null; }
             if (partner == null)
             {
-                MaybeStartMingle();
+                if (!MaybeStartActivity()) MaybeStartMingle();
                 return;
             }
             if (partner._pendingAt > 0f || Time.time < partner._talkedUntil) return; // they're busy

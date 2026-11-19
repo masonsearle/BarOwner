@@ -14,3 +14,15 @@ namespace BarOwner.Interaction
         void Talk(PlayerInteractor interactor);
     }
 }
+
+namespace BarOwner.Interaction
+{
+    /// <summary>An interactable you can use from further away than arm's length (e.g. the dartboard from the oche).</summary>
+    public interface ILongReach
+    {
+        /// <summary>The longest reach anything uses (the interaction raycast goes this far).</summary>
+        public const float MaxReach = 4f;
+
+        float Reach { get; }
+    }
+}

@@ -130,6 +130,7 @@ namespace BarOwner.Day
         {
             _phase.Value = PubPhase.Closed;
             StaffManager.Instance?.ServerOnDayEnded(); // pay wages first so they're in the report
+            Games.FruitMachine.ServerBankAll();        // fruit machine takings go in the till (and the report)
             PubLedger.Instance?.ServerEndDay(_day.Value);
             EventSchedule.Instance?.ServerOnDayEnded();
             RegularsBook.Instance?.ServerOnDayEnded();

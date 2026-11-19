@@ -129,7 +129,7 @@ namespace BarOwner.Economy
         public void ServerBeginDay()
         {
             if (!IsServer) return;
-            _sales = _tips = _deposits = _kegCosts = _wages = _skimmed = _decor = _entertainment = _building = 0;
+            _sales = _tips = _deposits = _kegCosts = _wages = _skimmed = _decor = _entertainment = _building = _gaming = 0;
             _served = _walkouts = _pricedOut = _shortPints = 0;
             _refusedAtDoor = _underageAtDoor = _underageServed = _refusedUnderage = _wronglyRefused = 0;
             _troubleStarted = _troubleUnresolved = _ejected = _cutOff = _regularsHappy = _newRegulars = _regularsLost = 0;
@@ -153,6 +153,10 @@ namespace BarOwner.Economy
         public void ServerRecordDecorPurchase(int pence) => _decor += pence;
         public void ServerRecordEntertainment(int pence) => _entertainment += pence;
         public void ServerRecordBuildingWork(int pence) => _building += pence;
+
+        /// <summary>Net money from the fruit machine (customers' losses banked, minus anything you lost playing).</summary>
+        public void ServerRecordGaming(int pence) => _gaming += pence;
+        private int _gaming;
         public void ServerRecordTroubleStarted() => _troubleStarted++;
         public void ServerRecordUnresolvedTrouble() => _troubleUnresolved++;
         public void ServerRecordEjected() => _ejected++;
@@ -201,7 +205,7 @@ namespace BarOwner.Economy
             float change = Mathf.Clamp(satisfaction * 0.5f + ambienceBonus, -0.5f, 0.6f);
             _reputation.Value = Mathf.Clamp(before + change, 0f, 5f);
 
-            int income = _sales + _tips + _deposits;
+            int income = _sales + _tips + _deposits + _gaming;
             int closing = BarTill.Instance != null ? BarTill.Instance.Pence : 0;
 
             var sb = new StringBuilder();
@@ -228,6 +232,7 @@ namespace BarOwner.Economy
             sb.AppendLine($"Tips         {Money.Format(_tips)}");
             if (_deposits > 0) sb.AppendLine($"Keg deposits {Money.Format(_deposits)}");
             sb.AppendLine($"Kegs bought  -{Money.Format(_kegCosts)}");
+            if (_gaming != 0) sb.AppendLine($"Fruit machine {(_gaming > 0 ? "+" : "-")}{Money.Format(Mathf.Abs(_gaming))}");
             if (_wages > 0) sb.AppendLine($"Wages        -{Money.Format(_wages)}");
             int noShows = Staff.StaffManager.Instance != null ? Staff.StaffManager.Instance.NoShowsToday : 0;
             if (noShows > 0) sb.AppendLine($"<color=#ffcc66>No-shows     {noShows} (unpaid)</color>");

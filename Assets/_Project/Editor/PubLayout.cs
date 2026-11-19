@@ -7,6 +7,7 @@ using BarOwner.Day;
 using BarOwner.Decor;
 using BarOwner.Economy;
 using BarOwner.Events;
+using BarOwner.Games;
 using BarOwner.Interaction;
 using BarOwner.Networking;
 using BarOwner.Player;
@@ -266,14 +267,100 @@ namespace BarOwner.EditorTools
             Primitive(PrimitiveType.Cube, "Felt", pool, PoolTable + new Vector3(0f, 0.805f, 0f), new Vector3(2.25f, 0.02f, 1.15f), m.Felt, false);
             foreach (var (dx, dz) in new[] { (-1.1f, -0.55f), (1.1f, -0.55f), (-1.1f, 0.55f), (1.1f, 0.55f) })
                 Block("Leg", pool, PoolTable + new Vector3(dx, 0.32f, dz), new Vector3(0.14f, 0.64f, 0.14f), m.WoodDark);
-            var dartboard = Primitive(PrimitiveType.Cylinder, "Dartboard", furniture, new Vector3(8.86f, 1.73f, -0.6f), new Vector3(0.45f, 0.02f, 0.45f), m.Dark, false);
-            dartboard.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            Primitive(PrimitiveType.Cylinder, "Bullseye", furniture, new Vector3(8.84f, 1.73f, -0.6f), new Vector3(0.06f, 0.025f, 0.06f), m.Customer, false)
-                .transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            var dartboard = BuildDarts(m);
             Primitive(PrimitiveType.Cube, "Oche", furniture, new Vector3(6.6f, 0.01f, -0.6f), new Vector3(0.05f, 0.01f, 0.6f), m.Hazard, false);
-            var games = new List<GameObject> { pool.gameObject, dartboard };
+            var games = new List<GameObject> { pool.gameObject };
+            games.AddRange(dartboard);
             games.Add(PubTable(furniture, GamesTable, m, ExpansionId.GamesRoom, high: true));
             Unlocked(ExpansionId.GamesRoom, games.ToArray());
+        }
+
+        /// <summary>
+        /// The dartboard (a networked <see cref="DartBoard"/> that's always spawned) on the games room's east
+        /// wall. Returns the visible parts, which only appear once the games room is open.
+        /// </summary>
+        private static GameObject[] BuildDarts(Palette m)
+        {
+            var visible = new List<GameObject>();
+            var root = new GameObject("DartBoard");
+            root.transform.SetPositionAndRotation(new Vector3(8.84f, 1.73f, -0.6f), Quaternion.LookRotation(Vector3.left));
+            var box = root.AddComponent<BoxCollider>();
+            box.size = new Vector3(0.48f, 0.48f, 0.06f);
+
+            // Concentric discs, biggest first, each a hair further out from the wall.
+            var rings = new GameObject("Rings");
+            rings.transform.SetParent(root.transform, false);
+            visible.Add(rings);
+            var discs = new (float radius, Material mat)[]
+            {
+                (0.225f, m.Dark), (0.170f, m.Customer), (0.162f, m.Ceiling), (0.107f, m.Felt), (0.099f, m.Ceiling), (0.016f, m.Felt), (0.00635f, m.Customer),
+            };
+            for (int i = 0; i < discs.Length; i++)
+            {
+                var d = Primitive(PrimitiveType.Cylinder, $"Disc_{i}", rings.transform, new Vector3(0f, 0f, 0.004f * i),
+                    new Vector3(discs[i].radius * 2f, 0.004f, discs[i].radius * 2f), discs[i].mat, false);
+                d.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+            // The 20 wire lines (thin dark spokes) so you can see the segments.
+            for (int s = 0; s < 10; s++)
+            {
+                var spoke = Primitive(PrimitiveType.Cube, $"Wire_{s}", rings.transform, new Vector3(0f, 0f, 0.03f),
+                    new Vector3(0.003f, 0.34f, 0.002f), m.Metal, false);
+                spoke.transform.localRotation = Quaternion.Euler(0f, 0f, 9f + s * 18f);
+            }
+
+            // Three darts (moved into place by the board when thrown).
+            var darts = new GameObject[3];
+            for (int i = 0; i < darts.Length; i++)
+            {
+                var dart = new GameObject($"Dart_{i}");
+                dart.transform.SetParent(root.transform, false);
+                Primitive(PrimitiveType.Cylinder, "Barrel", dart.transform, new Vector3(0f, 0f, 0.04f), new Vector3(0.012f, 0.04f, 0.012f), m.Metal, false)
+                    .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                Primitive(PrimitiveType.Cube, "Flight", dart.transform, new Vector3(0f, 0f, 0.1f), new Vector3(0.04f, 0.002f, 0.04f), i == 0 ? m.Customer : i == 1 ? m.Hazard : m.Felt, false);
+                dart.SetActive(false);
+                darts[i] = dart;
+            }
+
+            // Chalkboard with the score, to the right of the board as you face it (the garden door is to the left).
+            var chalk = FramePanelWorld("DartsChalkboard", new Vector3(8.92f, 1.75f, -1.55f), Quaternion.LookRotation(Vector3.left), new Vector2(0.9f, 0.6f), m.Dark);
+            visible.Add(chalk);
+            var canvas = WorldCanvas("DartsScores", null, new Vector3(8.89f, 1.75f, -1.55f), new Vector2(820f, 520f), 0.001f);
+            Object.DestroyImmediate(canvas.GetComponent<Billboard>());
+            canvas.rotation = Quaternion.LookRotation(Vector3.right); // readable from the room (looking east)
+            visible.Add(canvas.gameObject);
+            var text = UiElement<Text>("Text", canvas, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(780f, 500f));
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 34;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color(0.95f, 0.95f, 0.9f);
+            text.supportRichText = true;
+            text.text = "DARTS";
+
+            var face = new GameObject("Face").transform;
+            face.SetParent(root.transform, false);
+            var oche = new GameObject("DartsOche").transform;
+            oche.SetPositionAndRotation(new Vector3(6.45f, 0f, -0.6f), Quaternion.LookRotation(Vector3.right));
+
+            root.AddComponent<NetworkObject>();
+            var board = root.AddComponent<DartBoard>();
+            SetRef(board, "face", face);
+            SetRef(board, "oche", oche);
+            SetRefs(board, "dartVisuals", darts);
+            SetRef(board, "scoreText", text);
+            return visible.ToArray();
+        }
+
+        /// <summary>A flat board on a wall, as its own scene object (not tied to a WallFrame).</summary>
+        private static GameObject FramePanelWorld(string name, Vector3 position, Quaternion rotation, Vector2 size, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetPositionAndRotation(position, rotation);
+            go.transform.localScale = new Vector3(size.x, size.y, 0.02f);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
         }
 
         /// <summary>A cubicle door, swung open into the room (no collider, so nobody gets stuck on it).</summary>

@@ -59,6 +59,7 @@ namespace BarOwner.Player
         private IHoldInteractable _activeHold;
 
         public Grabbable Held => _held;
+        public Transform CameraTransform => cameraTransform;
 
         private void Awake()
         {
@@ -197,7 +198,7 @@ namespace BarOwner.Player
             _lookInteractable = null;
             _lookTalkable = null;
 
-            int count = Physics.RaycastNonAlloc(cameraTransform.position, cameraTransform.forward, HitBuffer, reach,
+            int count = Physics.RaycastNonAlloc(cameraTransform.position, cameraTransform.forward, HitBuffer, Mathf.Max(reach, ILongReach.MaxReach),
                 interactMask, QueryTriggerInteraction.Ignore);
 
             // Nearest hit that isn't the thing in our hands.
@@ -211,6 +212,12 @@ namespace BarOwner.Player
 
             if (nearest == null) return;
             Collider col = nearest.Value.collider;
+            // Most things need you up close; a few (the dartboard) can be used from further away.
+            if (nearest.Value.distance > reach)
+            {
+                var far = col.GetComponentInParent<ILongReach>();
+                if (far == null || nearest.Value.distance > far.Reach) return;
+            }
             _lookInteractable = col.GetComponentInParent<IInteractable>();
             _lookTalkable = col.GetComponentInParent<ITalkable>();
             if (_lookTalkable != null && string.IsNullOrEmpty(_lookTalkable.GetTalkPrompt(this))) _lookTalkable = null;

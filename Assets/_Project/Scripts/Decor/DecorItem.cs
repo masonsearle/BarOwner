@@ -15,6 +15,7 @@ namespace BarOwner.Decor
         Television = 4,
         MicStand = 5,
         Amplifier = 6,
+        FruitMachine = 7,
     }
 
     /// <summary>Furniture catalogue: price, how much it lifts the room, and what it unlocks.</summary>
@@ -23,7 +24,7 @@ namespace BarOwner.Decor
         public static readonly DecorType[] All =
         {
             DecorType.Plant, DecorType.FloorLamp, DecorType.Rug, DecorType.Jukebox,
-            DecorType.Television, DecorType.MicStand, DecorType.Amplifier,
+            DecorType.Television, DecorType.MicStand, DecorType.Amplifier, DecorType.FruitMachine,
         };
 
         public static string Name(DecorType type) => type switch
@@ -35,6 +36,7 @@ namespace BarOwner.Decor
             DecorType.Television => "Big telly",
             DecorType.MicStand => "Karaoke mic",
             DecorType.Amplifier => "Band amp",
+            DecorType.FruitMachine => "Fruit machine",
             _ => "Thing",
         };
 
@@ -47,6 +49,7 @@ namespace BarOwner.Decor
             DecorType.Television => 15000,
             DecorType.MicStand => 6000,
             DecorType.Amplifier => 8000,
+            DecorType.FruitMachine => 25000,
             _ => 0,
         };
 
@@ -60,6 +63,7 @@ namespace BarOwner.Decor
             DecorType.Television => 1f,
             DecorType.MicStand => 1f,
             DecorType.Amplifier => 1f,
+            DecorType.FruitMachine => 1f,
             _ => 0f,
         };
 
@@ -68,6 +72,7 @@ namespace BarOwner.Decor
             DecorType.Television => "needed for Sports Night",
             DecorType.MicStand => "needed for Karaoke",
             DecorType.Amplifier => "needed for Live Music",
+            DecorType.FruitMachine => "customers play it: the takings are yours",
             _ => null,
         };
     }
