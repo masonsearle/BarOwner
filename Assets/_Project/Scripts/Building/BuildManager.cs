@@ -75,7 +75,8 @@ namespace BarOwner.Building
         {
             if (!BuildingAllowed || (int)type >= furniturePrefabs.Length || furniturePrefabs[(int)type] == null) return;
             var rotation = Quaternion.Euler(0f, yaw, 0f);
-            if (!BuildRules.CanPlace(furniturePrefabs[(int)type].GetComponent<BoxCollider>(), position, rotation, null, out string reason))
+            if (!BuildRules.CanPlace(furniturePrefabs[(int)type].GetComponent<BoxCollider>(), position, rotation, null, out string reason,
+                    FurnitureCatalog.IsStructure(type)))
             {
                 DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
                 return;
@@ -124,7 +125,7 @@ namespace BarOwner.Building
             var grab = obj.GetComponent<Interaction.Grabbable>();
             if (grab != null && grab.IsHeld) return;
             var rotation = Quaternion.Euler(0f, yaw, 0f);
-            if (!BuildRules.CanPlace(placeable.Footprint, position, rotation, obj.gameObject, out string reason))
+            if (!BuildRules.CanPlace(placeable.Footprint, position, rotation, obj.gameObject, out string reason, placeable.IsStructure))
             {
                 DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
                 return;
@@ -148,6 +149,15 @@ namespace BarOwner.Building
             if (refund > 0) BarTill.Instance?.ServerDeposit(refund, where);
             DayClock.Instance?.ServerAnnounce($"Sold the {name.ToLowerInvariant()} for {Money.Format(refund)}", 2f);
             QueueNavRebuild();
+        }
+
+        /// <summary>Paint a rectangle of floor as customer area / staff only (or clear it). Free.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestPaintRpc(Vector3 cornerA, Vector3 cornerB, RoomType type)
+        {
+            if (!BuildingAllowed || RoomPainter.Instance == null) return;
+            RoomPainter.Instance.ServerPaint(cornerA, cornerB, type);
+            Placeable.RaiseSeatsChanged();
         }
 
         // ---------------------------------------------------------------- spawning / saving

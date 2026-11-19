@@ -4,7 +4,6 @@ using BarOwner.Bar;
 using BarOwner.Building;
 using BarOwner.Decor;
 using BarOwner.Player;
-using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -13,21 +12,24 @@ using UnityEngine.UI;
 namespace BarOwner.UI
 {
     /// <summary>
-    /// Build mode (press B while the pub is closed): the camera lifts to an overhead view with a grid,
-    /// and you buy, place, move, rotate and sell furniture and decor with the mouse.
-    ///   LMB: place / pick something up to move it / put it down      RMB: cancel
-    ///   Q / R: rotate (45°, hold Alt for 5°)    Alt: free placement (no grid)    X / Delete: sell
-    ///   WASD: pan    Scroll: zoom    B / Esc: leave build mode
-    /// A green ghost shows where it'll go; red means it overlaps something or is outside the
-    /// customer area. The server re-checks every request. Local to each player (co-op friendly).
+    /// Build mode (press B while the pub is closed): the camera lifts to an overhead view with a grid.
+    ///   Furniture / Decor: LMB place · click something to move it · Q/R rotate · Alt free placement · X sell
+    ///   Walls: click, or drag to build a run of wall (walls sit on half-metre grid lines)
+    ///   Rooms: drag a rectangle to paint floor as customer area / staff only (or clear it)
+    ///   WASD pan · Scroll zoom · RMB cancel · B / Esc leave
+    /// A green ghost shows where it'll go; red means it overlaps something or isn't allowed there.
+    /// The server re-checks every request. Local to each player (co-op friendly).
     /// </summary>
     public class BuildMode : MonoBehaviour
     {
+        private enum Tab { Furniture, Walls, Decor, Rooms }
+
         private static BuildMode _instance;
 
         [Header("Scene")]
         [SerializeField] private Camera buildCamera;
         [SerializeField] private Renderer gridRenderer;
+        [SerializeField] private Renderer roomOverlay;
         [SerializeField] private Material ghostOk;
         [SerializeField] private Material ghostBad;
         [SerializeField, Tooltip("Ceilings etc. hidden from the build camera.")] private int hiddenLayer = 10;
@@ -37,7 +39,9 @@ namespace BarOwner.UI
         [SerializeField] private RectTransform catalogueContent;
         [SerializeField] private Button buttonTemplate;
         [SerializeField] private Button furnitureTab;
+        [SerializeField] private Button wallsTab;
         [SerializeField] private Button decorTab;
+        [SerializeField] private Button roomsTab;
         [SerializeField] private Button closeButton;
         [SerializeField] private Text statusText;
 
@@ -50,11 +54,14 @@ namespace BarOwner.UI
 
         public static bool IsActive => _instance != null && _instance._active;
 
+        private static readonly Color TabOn = new(0.95f, 0.78f, 0.45f);
+        private static readonly Color TabOff = new(0.45f, 0.4f, 0.35f);
+
         private bool _active;
         private Camera _playerCamera;
         private Vector3 _focus;
         private float _height = 12f;
-        private bool _decorTab;
+        private Tab _tab = Tab.Furniture;
 
         // What's in hand: a new purchase, or something being moved.
         private GameObject _ghost;
@@ -63,9 +70,18 @@ namespace BarOwner.UI
         private FurnitureType? _buyingFurniture;
         private DecorType? _buyingDecor;
         private Placeable _moving;
+        private bool _structure;
         private float _yaw;
         private bool _ghostValid;
         private bool _ghostShowsValid = true;
+        private Vector3? _dragStart;
+
+        // Rooms tab.
+        private RoomType? _paintType;
+        private GameObject _paintRect;
+        private Texture2D _overlayTexture;
+        private float _nextOverlayRefresh;
+        private bool _overlayDirty = true;
 
         private void Awake()
         {
@@ -80,13 +96,18 @@ namespace BarOwner.UI
                 Vector3 size = gridRenderer.transform.lossyScale;
                 gridRenderer.material.mainTextureScale = new Vector2(size.x, size.y); // one tile per metre
             }
-            furnitureTab.onClick.AddListener(() => { _decorTab = false; RebuildCatalogue(); });
-            decorTab.onClick.AddListener(() => { _decorTab = true; RebuildCatalogue(); });
+            if (roomOverlay != null) roomOverlay.gameObject.SetActive(false);
+            furnitureTab.onClick.AddListener(() => SetTab(Tab.Furniture));
+            wallsTab.onClick.AddListener(() => SetTab(Tab.Walls));
+            decorTab.onClick.AddListener(() => SetTab(Tab.Decor));
+            roomsTab.onClick.AddListener(() => SetTab(Tab.Rooms));
             closeButton.onClick.AddListener(Exit);
+            RoomPainter.Changed += MarkOverlayDirty;
         }
 
         private void OnDestroy()
         {
+            RoomPainter.Changed -= MarkOverlayDirty;
             if (_instance == this) _instance = null;
         }
 
@@ -94,6 +115,8 @@ namespace BarOwner.UI
         {
             if (IsActive) _instance.Exit();
         }
+
+        private void MarkOverlayDirty() => _overlayDirty = true;
 
         // ---------------------------------------------------------------- enter / leave
 
@@ -119,11 +142,13 @@ namespace BarOwner.UI
 
             bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             MoveCamera(kb, mouse, overUi);
+            RefreshOverlay();
 
-            if (_ghost != null) UpdateGhost(kb, mouse, overUi);
+            if (_tab == Tab.Rooms) UpdatePainting(mouse, overUi);
+            else if (_ghost != null) UpdateGhost(kb, mouse, overUi);
             else
             {
-                SetStatus("Pick something from the catalogue, or click furniture to move it.");
+                SetStatus("Pick something from the catalogue, or click something to move it.");
                 if (!overUi && mouse.leftButton.wasPressedThisFrame) TryPickUp(mouse);
             }
         }
@@ -147,21 +172,25 @@ namespace BarOwner.UI
             PlaceCamera();
 
             if (gridRenderer != null) gridRenderer.gameObject.SetActive(true);
+            if (roomOverlay != null) roomOverlay.gameObject.SetActive(true);
+            _overlayDirty = true;
             panel.SetActive(true);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             PlayerHUD.SetPrompt(null);
-            RebuildCatalogue();
+            SetTab(_tab);
         }
 
         private void Exit()
         {
             if (!_active) return;
             CancelGhost();
+            CancelPaint();
             _active = false;
             if (buildCamera != null) buildCamera.enabled = false;
             if (_playerCamera != null) _playerCamera.enabled = true;
             if (gridRenderer != null) gridRenderer.gameObject.SetActive(false);
+            if (roomOverlay != null) roomOverlay.gameObject.SetActive(false);
             panel.SetActive(false);
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -201,29 +230,49 @@ namespace BarOwner.UI
             point = default;
             if (!floor.Raycast(ray, out float enter)) return false;
             point = ray.GetPoint(enter);
+            point.y = 0f;
             return true;
         }
 
         // ---------------------------------------------------------------- catalogue
 
-        private void RebuildCatalogue()
+        private void SetTab(Tab tab)
         {
-            for (int i = catalogueContent.childCount - 1; i >= 0; i--) Destroy(catalogueContent.GetChild(i).gameObject);
-            furnitureTab.GetComponent<Image>().color = _decorTab ? new Color(0.45f, 0.4f, 0.35f) : new Color(0.95f, 0.78f, 0.45f);
-            decorTab.GetComponent<Image>().color = _decorTab ? new Color(0.95f, 0.78f, 0.45f) : new Color(0.45f, 0.4f, 0.35f);
+            _tab = tab;
+            CancelGhost();
+            CancelPaint();
+            _overlayDirty = true;
+            furnitureTab.GetComponent<Image>().color = tab == Tab.Furniture ? TabOn : TabOff;
+            wallsTab.GetComponent<Image>().color = tab == Tab.Walls ? TabOn : TabOff;
+            decorTab.GetComponent<Image>().color = tab == Tab.Decor ? TabOn : TabOff;
+            roomsTab.GetComponent<Image>().color = tab == Tab.Rooms ? TabOn : TabOff;
 
-            if (!_decorTab)
-                foreach (var type in FurnitureCatalog.All)
-                {
-                    var t = type;
-                    AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Money.Format(FurnitureCatalog.PricePence(t))}</size>", () => StartBuying(t, null));
-                }
-            else
-                foreach (var type in DecorCatalog.All)
-                {
-                    var t = type;
-                    AddItem($"{DecorCatalog.Name(t)}\n<size=17>{Money.Format(DecorCatalog.PricePence(t))}</size>", () => StartBuying(null, t));
-                }
+            for (int i = catalogueContent.childCount - 1; i >= 0; i--) Destroy(catalogueContent.GetChild(i).gameObject);
+            switch (tab)
+            {
+                case Tab.Furniture:
+                case Tab.Walls:
+                    foreach (var type in FurnitureCatalog.All)
+                    {
+                        if (FurnitureCatalog.IsStructure(type) != (tab == Tab.Walls)) continue;
+                        var t = type;
+                        AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Money.Format(FurnitureCatalog.PricePence(t))}</size>", () => StartBuying(t, null));
+                    }
+                    break;
+                case Tab.Decor:
+                    foreach (var type in DecorCatalog.All)
+                    {
+                        var t = type;
+                        AddItem($"{DecorCatalog.Name(t)}\n<size=17>{Money.Format(DecorCatalog.PricePence(t))}</size>", () => StartBuying(null, t));
+                    }
+                    break;
+                case Tab.Rooms:
+                    AddItem("<color=#1d6b3a><b>Customer area</b></color>\n<size=17>seats, decor, glasses</size>", () => _paintType = RoomType.Customer);
+                    AddItem("<color=#5b3a9c><b>Staff only</b></color>\n<size=17>customers keep out</size>", () => _paintType = RoomType.Staff);
+                    AddItem("Clear paint\n<size=17>back to default</size>", () => _paintType = RoomType.Default);
+                    _paintType = RoomType.Customer;
+                    break;
+            }
         }
 
         private void AddItem(string label, Action onClick)
@@ -245,6 +294,7 @@ namespace BarOwner.UI
             if (prefab == null) return;
             _buyingFurniture = furniture;
             _buyingDecor = decor;
+            _structure = furniture.HasValue && FurnitureCatalog.IsStructure(furniture.Value);
             _footprint = prefab.GetComponent<BoxCollider>();
             _yaw = 0f;
             MakeGhost(prefab);
@@ -261,6 +311,7 @@ namespace BarOwner.UI
             if (grab != null && grab.IsHeld) { SetStatus("Someone's carrying that"); return; }
 
             _moving = placeable;
+            _structure = placeable.IsStructure;
             _footprint = placeable.Footprint;
             _yaw = placeable.transform.eulerAngles.y;
             MakeGhost(placeable.gameObject);
@@ -271,7 +322,7 @@ namespace BarOwner.UI
             if (_moving != null && !_moving.IsSpawned) { CancelGhost(); return; }
 
             bool free = kb.leftAltKey.isPressed || kb.rightAltKey.isPressed;
-            float step = free ? 5f : 45f;
+            float step = _structure ? 90f : free ? 5f : 45f;
             if (kb.qKey.wasPressedThisFrame) _yaw -= step;
             if (kb.rKey.wasPressedThisFrame) _yaw += step;
             _yaw = Mathf.Repeat(_yaw, 360f);
@@ -285,22 +336,44 @@ namespace BarOwner.UI
             }
 
             if (!MouseOnFloor(mouse, out Vector3 point)) return;
-            if (!free) point = BuildRules.Snap(point);
-            point.y = 0f;
-            var rotation = Quaternion.Euler(0f, _yaw, 0f);
+            if (_structure) point = BuildRules.SnapStructure(point);
+            else if (!free) point = BuildRules.Snap(point);
+
+            // Dragging a run of wall: the ghost turns to follow the line; the run is built on release.
+            float yaw = _yaw;
+            if (_structure && _buyingFurniture.HasValue && _dragStart.HasValue)
+            {
+                Vector3 d = point - _dragStart.Value;
+                if (d.magnitude >= 0.5f) yaw = Mathf.Abs(d.x) >= Mathf.Abs(d.z) ? 0f : 90f;
+            }
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
             _ghost.transform.SetPositionAndRotation(point, rotation);
 
-            _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, _moving != null ? _moving.gameObject : null, out string reason);
+            _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, _moving != null ? _moving.gameObject : null, out string reason, _structure);
             SetGhostValid(_ghostValid);
 
             string what = _moving != null ? $"Moving the {_moving.DisplayName.ToLowerInvariant()}  ·  [X] sell for {Money.Format(_moving.PricePence / 2)}"
-                : _buyingFurniture.HasValue ? $"{FurnitureCatalog.Name(_buyingFurniture.Value)}  {Money.Format(FurnitureCatalog.PricePence(_buyingFurniture.Value))}  ·  {FurnitureCatalog.Hint(_buyingFurniture.Value)}"
+                : _buyingFurniture.HasValue ? $"{FurnitureCatalog.Name(_buyingFurniture.Value)}  {Money.Format(FurnitureCatalog.PricePence(_buyingFurniture.Value))} each  ·  {FurnitureCatalog.Hint(_buyingFurniture.Value)}"
                 : $"{DecorCatalog.Name(_buyingDecor.Value)}  {Money.Format(DecorCatalog.PricePence(_buyingDecor.Value))}";
-            SetStatus(_ghostValid ? what : $"<color=#ff8866>{reason}</color>  ·  {what}");
+            if (_dragStart.HasValue) what = $"{RunLength(_dragStart.Value, point)} m of wall  ·  " + what;
+            SetStatus(_ghostValid || _dragStart.HasValue ? what : $"<color=#ff8866>{reason}</color>  ·  {what}");
 
-            if (overUi || !mouse.leftButton.wasPressedThisFrame || !_ghostValid) return;
             var build = BuildManager.Instance;
             if (build == null) return;
+
+            // Walls: press to start a run, release to build it.
+            if (_structure && _buyingFurniture.HasValue)
+            {
+                if (!overUi && mouse.leftButton.wasPressedThisFrame) _dragStart = point;
+                if (_dragStart.HasValue && mouse.leftButton.wasReleasedThisFrame)
+                {
+                    PlaceWallRun(build, _buyingFurniture.Value, _dragStart.Value, point);
+                    _dragStart = null;
+                }
+                return;
+            }
+
+            if (overUi || !mouse.leftButton.wasPressedThisFrame || !_ghostValid) return;
             if (_moving != null)
             {
                 build.RequestMoveRpc(_moving.NetworkObject, point, _yaw);
@@ -308,6 +381,34 @@ namespace BarOwner.UI
             }
             else if (_buyingFurniture.HasValue) build.RequestBuyFurnitureRpc(_buyingFurniture.Value, point, _yaw); // keep placing more
             else if (_buyingDecor.HasValue) build.RequestBuyDecorRpc(_buyingDecor.Value, point, _yaw);
+        }
+
+        private static int RunLength(Vector3 a, Vector3 b)
+        {
+            Vector3 d = b - a;
+            return Mathf.RoundToInt(Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.z))) + 1;
+        }
+
+        /// <summary>A straight run of 1 m wall pieces from a to b (along whichever axis you dragged further).</summary>
+        private void PlaceWallRun(BuildManager build, FurnitureType type, Vector3 a, Vector3 b)
+        {
+            Vector3 d = b - a;
+            if (Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.z)) < 0.5f)
+            {
+                if (BuildRules.CanPlace(_footprint, a, Quaternion.Euler(0f, _yaw, 0f), null, out _, true))
+                    build.RequestBuyFurnitureRpc(type, a, _yaw);
+                return;
+            }
+            bool alongX = Mathf.Abs(d.x) >= Mathf.Abs(d.z);
+            float yaw = alongX ? 0f : 90f;
+            Vector3 dir = alongX ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
+            int count = RunLength(a, b);
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            for (int i = 0; i < count && i < 40; i++)
+            {
+                Vector3 p = a + dir * i;
+                if (BuildRules.CanPlace(_footprint, p, rotation, null, out _, true)) build.RequestBuyFurnitureRpc(type, p, yaw);
+            }
         }
 
         private void CancelGhost()
@@ -319,6 +420,103 @@ namespace BarOwner.UI
             _buyingFurniture = null;
             _buyingDecor = null;
             _footprint = null;
+            _structure = false;
+            _dragStart = null;
+        }
+
+        // ---------------------------------------------------------------- rooms (painting)
+
+        private void UpdatePainting(Mouse mouse, bool overUi)
+        {
+            string name = _paintType switch
+            {
+                RoomType.Customer => "customer area",
+                RoomType.Staff => "staff only",
+                _ => "clear paint",
+            };
+            SetStatus($"Drag a rectangle on the floor to paint it <b>{name}</b>. Green = customers, purple = staff, orange = behind the bar.");
+
+            if (mouse.rightButton.wasPressedThisFrame) { CancelPaint(); return; }
+            if (!MouseOnFloor(mouse, out Vector3 point)) return;
+            point = SnapCellCorner(point);
+
+            if (!overUi && mouse.leftButton.wasPressedThisFrame) _dragStart = point;
+            if (!_dragStart.HasValue) return;
+
+            Vector3 a = _dragStart.Value, b = point;
+            ShowPaintRect(a, b);
+            if (mouse.leftButton.wasReleasedThisFrame)
+            {
+                // Paint every cell the rectangle covers (nudged in a hair so the edges don't spill over).
+                Vector3 min = Vector3.Min(a, b) + new Vector3(0.01f, 0f, 0.01f);
+                Vector3 max = Vector3.Max(a, b) - new Vector3(0.01f, 0f, 0.01f);
+                if (max.x < min.x) max.x = min.x;
+                if (max.z < min.z) max.z = min.z;
+                BuildManager.Instance?.RequestPaintRpc(min, max, _paintType ?? RoomType.Customer);
+                CancelPaint();
+            }
+        }
+
+        private static Vector3 SnapCellCorner(Vector3 p) =>
+            new(Mathf.Round(p.x / RoomPainter.Cell) * RoomPainter.Cell, 0f, Mathf.Round(p.z / RoomPainter.Cell) * RoomPainter.Cell);
+
+        private void ShowPaintRect(Vector3 a, Vector3 b)
+        {
+            if (_paintRect == null)
+            {
+                _paintRect = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                _paintRect.name = "PaintRect";
+                Destroy(_paintRect.GetComponent<Collider>());
+                _paintRect.GetComponent<Renderer>().sharedMaterial = ghostOk;
+                _paintRect.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+            Vector3 min = Vector3.Min(a, b), max = Vector3.Max(a, b);
+            _paintRect.transform.position = (min + max) * 0.5f + Vector3.up * 0.05f;
+            _paintRect.transform.localScale = new Vector3(Mathf.Max(0.1f, max.x - min.x), Mathf.Max(0.1f, max.z - min.z), 1f);
+        }
+
+        private void CancelPaint()
+        {
+            if (_paintRect != null) Destroy(_paintRect);
+            _paintRect = null;
+            if (_tab == Tab.Rooms) _dragStart = null;
+        }
+
+        /// <summary>Colours every half-metre cell by what it is: customer area, staff only, or behind the bar.</summary>
+        private void RefreshOverlay()
+        {
+            if (roomOverlay == null) return;
+            if (!_overlayDirty && Time.unscaledTime < _nextOverlayRefresh) return;
+            _overlayDirty = false;
+            _nextOverlayRefresh = Time.unscaledTime + 2f;
+
+            int x0 = RoomPainter.CellX(siteMin.x), z0 = RoomPainter.CellZ(siteMin.y);
+            int w = RoomPainter.CellX(siteMax.x) - x0, h = RoomPainter.CellZ(siteMax.y) - z0;
+            if (_overlayTexture == null || _overlayTexture.width != w || _overlayTexture.height != h)
+            {
+                _overlayTexture = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                roomOverlay.material.mainTexture = _overlayTexture;
+                roomOverlay.material.mainTextureScale = Vector2.one;
+            }
+
+            bool rooms = _tab == Tab.Rooms;
+            var pixels = new Color32[w * h];
+            for (int j = 0; j < h; j++)
+                for (int i = 0; i < w; i++)
+                {
+                    Vector3 c = RoomPainter.CellCentre(x0 + i, z0 + j) + Vector3.up * 0.5f;
+                    Color32 colour = default;
+                    if (PubZones.IsBehindBar(c)) colour = new Color32(255, 150, 50, (byte)(rooms ? 110 : 40));
+                    else if (PubZones.IsIndoorOpen(c) || PubZones.IsPublic(c))
+                    {
+                        bool painted = RoomPainter.TryGet(c, out _);
+                        byte a = (byte)(rooms ? (painted ? 120 : 60) : (painted ? 45 : 0));
+                        colour = PubZones.IsPublic(c) ? new Color32(60, 220, 120, a) : new Color32(150, 100, 255, a);
+                    }
+                    pixels[j * w + i] = colour;
+                }
+            _overlayTexture.SetPixels32(pixels);
+            _overlayTexture.Apply(false);
         }
 
         // ---------------------------------------------------------------- the ghost
@@ -332,8 +530,8 @@ namespace BarOwner.UI
             foreach (var filter in source.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (!IsActiveUnder(filter.transform, source.transform)) continue;
-                var source_renderer = filter.GetComponent<MeshRenderer>();
-                if (source_renderer == null || filter.sharedMesh == null) continue;
+                var sourceRenderer = filter.GetComponent<MeshRenderer>();
+                if (sourceRenderer == null || filter.sharedMesh == null) continue;
 
                 var part = new GameObject(filter.name, typeof(MeshFilter), typeof(MeshRenderer));
                 part.transform.SetParent(_ghost.transform, false);

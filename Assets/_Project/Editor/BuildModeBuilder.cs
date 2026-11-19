@@ -21,6 +21,7 @@ namespace BarOwner.EditorTools
         private static GameObject[] _furniturePrefabs;
         private static Camera _buildCamera;
         private static Renderer _buildGrid;
+        private static Renderer _roomOverlay;
         private static Material _ghostOk, _ghostBad;
 
         // ------------------------------------------------------------------ furniture prefabs
@@ -78,6 +79,30 @@ namespace BarOwner.EditorTools
                         Seat(new Vector3(-0.45f, 0f, 0.1f));
                         Seat(new Vector3(0.45f, 0f, 0.1f));
                         break;
+                    case FurnitureType.Wall:
+                    case FurnitureType.HalfWall:
+                    {
+                        // Runs along local X, centred on its grid line.
+                        float h = type == FurnitureType.Wall ? 3.15f : 1.1f;
+                        Primitive(PrimitiveType.Cube, "Wall", root.transform, new Vector3(0f, h / 2f, 0f), new Vector3(1f, h, 0.12f), m.Wallpaper, false);
+                        Primitive(PrimitiveType.Cube, "Skirting", root.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.12f, 0.15f), m.WoodDark, false);
+                        if (type == FurnitureType.HalfWall)
+                            Primitive(PrimitiveType.Cube, "Cap", root.transform, new Vector3(0f, h + 0.02f, 0f), new Vector3(1f, 0.04f, 0.2f), m.Wood, false);
+                        box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(1f, h, 0.12f);
+                        break;
+                    }
+                    case FurnitureType.Doorway:
+                    {
+                        // Two posts and a header; the opening itself is clear (the root collider is only a
+                        // trigger used as the footprint, so people walk through).
+                        foreach (float x in new[] { -0.44f, 0.44f })
+                            Block("Post", root.transform, new Vector3(x, 1.575f, 0f), new Vector3(0.12f, 3.15f, 0.12f), m.Wallpaper);
+                        Block("Header", root.transform, new Vector3(0f, 2.65f, 0f), new Vector3(1f, 1.0f, 0.12f), m.Wallpaper);
+                        Primitive(PrimitiveType.Cube, "Frame", root.transform, new Vector3(0f, 2.13f, 0f), new Vector3(0.82f, 0.06f, 0.16f), m.WoodDark, false);
+                        box.center = new Vector3(0f, 1.575f, 0f); box.size = new Vector3(1f, 3.15f, 0.12f);
+                        box.isTrigger = true;
+                        break;
+                    }
                     default: // Bench
                         Fit("bench", new Vector3(1.4f, 0.45f, 0.4f), 0f, m.Wood);
                         box.center = new Vector3(0f, 0.225f, 0f); box.size = new Vector3(1.4f, 0.45f, 0.4f);
@@ -94,6 +119,7 @@ namespace BarOwner.EditorTools
                 var placeable = root.AddComponent<Placeable>();
                 var so = new SerializedObject(placeable);
                 so.FindProperty("furnitureType").intValue = (int)type;
+                so.FindProperty("blocksNav").boolValue = type != FurnitureType.Doorway;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 SetRefs(placeable, "seats", seats.Cast<Object>().ToArray());
 
@@ -153,6 +179,21 @@ namespace BarOwner.EditorTools
             grid.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             grid.SetActive(false);
             _buildGrid = grid.GetComponent<Renderer>();
+
+            // Room paint overlay: one texel per half-metre cell over the same area.
+            var overlay = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            overlay.name = "RoomOverlay";
+            Object.DestroyImmediate(overlay.GetComponent<Collider>());
+            overlay.transform.SetPositionAndRotation(new Vector3(2.5f, 0.018f, 3f), Quaternion.Euler(90f, 0f, 0f));
+            overlay.transform.localScale = new Vector3(29f, 24f, 1f);
+            overlay.GetComponent<Renderer>().sharedMaterial = m.RoomOverlay;
+            overlay.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            overlay.SetActive(false);
+            _roomOverlay = overlay.GetComponent<Renderer>();
+
+            var painter = new GameObject("RoomPainter");
+            painter.AddComponent<NetworkObject>();
+            painter.AddComponent<RoomPainter>();
             _ghostOk = m.GhostOk;
             _ghostBad = m.GhostBad;
         }
@@ -195,12 +236,14 @@ namespace BarOwner.EditorTools
             }
 
             MakeText("Title", new Vector2(-800f, 80f), new Vector2(280f, 44f), 30, TextAnchor.MiddleLeft).text = "<b>BUILD MODE</b>";
-            var furnitureTab = MakeButton("Furniture", panel.transform, new Vector2(-560f, 80f), new Vector2(170f, 40f), 22);
-            var decorTab = MakeButton("Decor", panel.transform, new Vector2(-380f, 80f), new Vector2(170f, 40f), 22);
+            var furnitureTab = MakeButton("Furniture", panel.transform, new Vector2(-580f, 80f), new Vector2(140f, 40f), 22);
+            var wallsTab = MakeButton("Walls", panel.transform, new Vector2(-430f, 80f), new Vector2(140f, 40f), 22);
+            var decorTab = MakeButton("Decor", panel.transform, new Vector2(-280f, 80f), new Vector2(140f, 40f), 22);
+            var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-130f, 80f), new Vector2(140f, 40f), 22);
             var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
-            MakeText("Help", new Vector2(270f, 80f), new Vector2(920f, 40f), 17, TextAnchor.MiddleRight).text =
-                "LMB place / pick up · RMB cancel · Q/R rotate · Alt free (no grid) · X sell · WASD pan · Scroll zoom";
+            MakeText("Help", new Vector2(360f, 80f), new Vector2(740f, 40f), 16, TextAnchor.MiddleRight).text =
+                "LMB place / pick up · drag walls & rooms · RMB cancel · Q/R rotate · Alt free · X sell · WASD/Scroll camera";
             var status = MakeText("Status", new Vector2(0f, -88f), new Vector2(1860f, 34f), 20, TextAnchor.MiddleLeft);
 
             var contentGo = new GameObject("Catalogue", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -221,6 +264,9 @@ namespace BarOwner.EditorTools
             var mode = canvas.gameObject.AddComponent<BuildMode>();
             SetRef(mode, "buildCamera", _buildCamera);
             SetRef(mode, "gridRenderer", _buildGrid);
+            SetRef(mode, "roomOverlay", _roomOverlay);
+            SetRef(mode, "wallsTab", wallsTab);
+            SetRef(mode, "roomsTab", roomsTab);
             SetRef(mode, "ghostOk", _ghostOk);
             SetRef(mode, "ghostBad", _ghostBad);
             SetRef(mode, "panel", panel.gameObject);

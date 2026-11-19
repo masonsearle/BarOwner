@@ -15,6 +15,9 @@ namespace BarOwner.Building
         Sofa = 4,
         Bench = 5,
         CoffeeTable = 6,
+        Wall = 7,
+        Doorway = 8,
+        HalfWall = 9,
     }
 
     public static class FurnitureCatalog
@@ -23,7 +26,12 @@ namespace BarOwner.Building
         {
             FurnitureType.Table, FurnitureType.Chair, FurnitureType.Stool, FurnitureType.HighTable,
             FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable,
+            FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.HalfWall,
         };
+
+        /// <summary>Walls and doorways: placed on grid lines anywhere indoors (not just customer areas).</summary>
+        public static bool IsStructure(FurnitureType type) =>
+            type == FurnitureType.Wall || type == FurnitureType.Doorway || type == FurnitureType.HalfWall;
 
         public static string Name(FurnitureType type) => type switch
         {
@@ -34,6 +42,9 @@ namespace BarOwner.Building
             FurnitureType.Sofa => "Sofa",
             FurnitureType.Bench => "Bench",
             FurnitureType.CoffeeTable => "Coffee table",
+            FurnitureType.Wall => "Wall (1 m)",
+            FurnitureType.Doorway => "Doorway",
+            FurnitureType.HalfWall => "Half wall (1 m)",
             _ => "Furniture",
         };
 
@@ -46,6 +57,9 @@ namespace BarOwner.Building
             FurnitureType.Sofa => 9000,
             FurnitureType.Bench => 3500,
             FurnitureType.CoffeeTable => 3000,
+            FurnitureType.Wall => 2500,
+            FurnitureType.Doorway => 3000,
+            FurnitureType.HalfWall => 1500,
             _ => 0,
         };
 
@@ -55,6 +69,9 @@ namespace BarOwner.Building
             FurnitureType.Stool => "1 seat: great along the bar or a high table",
             FurnitureType.Sofa => "2 seats",
             FurnitureType.Bench => "2 seats",
+            FurnitureType.Wall => "drag to build a run of wall; Q/R turns it",
+            FurnitureType.Doorway => "a wall with a gap people can walk through",
+            FurnitureType.HalfWall => "a waist-high partition: splits a room but you can see over it",
             _ => "a surface for drinks",
         };
     }
@@ -73,9 +90,12 @@ namespace BarOwner.Building
         [SerializeField] private bool isDecor;
         [SerializeField] private FurnitureType furnitureType;
         [SerializeField, Tooltip("Where customers sit; forward = the way they face.")] private Transform[] seats;
+        [SerializeField, Tooltip("Customers and staff path round it (off for doorways).")] private bool blocksNav = true;
 
         public bool IsDecor => isDecor;
         public bool HasSeats => seats != null && seats.Length > 0;
+        public bool BlocksNav => blocksNav;
+        public bool IsStructure => !isDecor && FurnitureCatalog.IsStructure(furnitureType);
         public FurnitureType Furniture => furnitureType;
         public BoxCollider Footprint { get; private set; }
 
@@ -86,6 +106,8 @@ namespace BarOwner.Building
         public string DisplayName => isDecor
             ? Decor.DecorCatalog.Name(GetComponent<Decor.DecorItem>() != null ? GetComponent<Decor.DecorItem>().Type : 0)
             : FurnitureCatalog.Name(furnitureType);
+
+        public static void RaiseSeatsChanged() => SeatsChanged?.Invoke();
 
         public static IEnumerable<Transform> AllSeats()
         {
@@ -143,10 +165,19 @@ namespace BarOwner.Building
         /// Can something with this footprint (BoxCollider in its local space) stand here?
         /// Must be on the customer side of an open area, and not overlap walls, the bar or other furniture.
         /// </summary>
-        public static bool CanPlace(BoxCollider footprint, Vector3 position, Quaternion rotation, GameObject ignore, out string reason)
+        public static bool CanPlace(BoxCollider footprint, Vector3 position, Quaternion rotation, GameObject ignore, out string reason, bool structure = false)
         {
             reason = null;
-            if (!PubZones.IsPublic(position + Vector3.up))
+            Vector3 probe = position + Vector3.up;
+            if (structure)
+            {
+                if (!PubZones.IsIndoorOpen(probe) || PubZones.IsBehindBar(probe))
+                {
+                    reason = "Walls go inside the pub (not behind the bar)";
+                    return false;
+                }
+            }
+            else if (!PubZones.IsPublic(probe))
             {
                 reason = "Only in the customer areas of the pub";
                 return false;
@@ -156,8 +187,10 @@ namespace BarOwner.Building
             Vector3 size = Vector3.Scale(footprint.size, footprint.transform.lossyScale);
             if (size.y < 0.1f) return true; // flat things (rugs) go under anything
 
-            // Shrink a touch so things can sit snugly side by side, and lift it off the floor.
-            Vector3 half = new(Mathf.Max(0.01f, size.x * 0.5f - 0.02f), Mathf.Max(0.01f, size.y * 0.5f - 0.06f), Mathf.Max(0.01f, size.z * 0.5f - 0.02f));
+            // Shrink a touch so things can sit snugly side by side, and lift it off the floor. Walls get their
+            // ends trimmed more so they can butt up against the building's own walls.
+            float endTrim = structure ? 0.14f : 0.02f;
+            Vector3 half = new(Mathf.Max(0.01f, size.x * 0.5f - endTrim), Mathf.Max(0.01f, size.y * 0.5f - 0.06f), Mathf.Max(0.01f, size.z * 0.5f - 0.02f));
             Vector3 center = position + rotation * Vector3.Scale(footprint.center, footprint.transform.lossyScale) + Vector3.up * 0.04f;
             int mask = ~((1 << Player.GameLayers.PlayerIndex) | (1 << Player.GameLayers.NpcIndex) | (1 << 2)); // not people, not Ignore Raycast
             int count = Physics.OverlapBoxNonAlloc(center, half, Hits, rotation, mask, QueryTriggerInteraction.Ignore);
@@ -168,6 +201,15 @@ namespace BarOwner.Building
                 // Flat things (rugs) don't block.
                 var other = hit.GetComponentInParent<Placeable>();
                 if (other != null && other.Footprint != null && other.Footprint.size.y * other.transform.lossyScale.y < 0.1f) continue;
+                // Walls can meet and cross other walls (corners, T-junctions), just not sit exactly on one.
+                if (structure && other != null && other.IsStructure)
+                {
+                    bool sameSpot = (other.transform.position - position).sqrMagnitude < 0.01f
+                                    && Mathf.Abs(Mathf.DeltaAngle(other.transform.eulerAngles.y % 180f, rotation.eulerAngles.y % 180f)) < 1f;
+                    if (!sameSpot) continue;
+                    reason = "There's already a wall there";
+                    return false;
+                }
                 reason = other != null ? $"In the way of the {other.DisplayName.ToLowerInvariant()}" : "Something's in the way";
                 return false;
             }
@@ -176,5 +218,9 @@ namespace BarOwner.Building
 
         public static Vector3 Snap(Vector3 position) =>
             new(Mathf.Round(position.x / Grid) * Grid, position.y, Mathf.Round(position.z / Grid) * Grid);
+
+        /// <summary>Walls sit on half-metre grid lines.</summary>
+        public static Vector3 SnapStructure(Vector3 position) =>
+            new(Mathf.Round(position.x * 2f) / 2f, position.y, Mathf.Round(position.z * 2f) / 2f);
     }
 }

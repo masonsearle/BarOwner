@@ -135,7 +135,7 @@ namespace BarOwner.Customers
             // Chairs, stools, sofas and benches aren't: customers walk up to their seats.
             foreach (var p in Placeable.All)
             {
-                if (p == null || !p.IsSpawned || p.HasSeats || p.Footprint == null) continue;
+                if (p == null || !p.IsSpawned || p.HasSeats || !p.BlocksNav || p.Footprint == null) continue;
                 Vector3 size = Vector3.Scale(p.Footprint.size, p.transform.lossyScale);
                 if (size.y < 0.1f) continue; // rugs
                 sources.Add(new NavMeshBuildSource
@@ -455,7 +455,8 @@ namespace BarOwner.Customers
         {
             if (s.Seat == null || (s.Occupant != null && s.Occupant.IsSpawned)) return false;
             if (s.Expansion >= 0 && !ExpansionManager.IsUnlocked((ExpansionId)s.Expansion)) return false;
-            return s.Seat.gameObject.activeInHierarchy;
+            // Seats in a part of the pub painted "staff only" are off limits.
+            return s.Seat.gameObject.activeInHierarchy && PubZones.IsPublic(s.Seat.position + Vector3.up);
         }
 
         private int FreeBarSpot()

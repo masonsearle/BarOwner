@@ -1101,6 +1101,7 @@ namespace BarOwner.EditorTools
             public readonly Material GhostOk = MakeTransparent("GhostOk", new Color(0.35f, 1f, 0.45f, 0.45f));
             public readonly Material GhostBad = MakeTransparent("GhostBad", new Color(1f, 0.3f, 0.25f, 0.45f));
             public readonly Material Grid = MakeTransparent("BuildGrid", new Color(1f, 1f, 1f, 1f));
+            public readonly Material RoomOverlay = MakeTransparent("RoomOverlay", new Color(1f, 1f, 1f, 1f));
             public readonly Material Player = Make("Player", new Color(0.25f, 0.5f, 0.85f));
 
             private static Material Make(string name, Color color, float smoothness = 0.2f, float metallic = 0f)

@@ -32,13 +32,40 @@ namespace BarOwner.Building
             if (Instance == this) Instance = null;
         }
 
-        /// <summary>Is this point in a customer area that's currently open (and not behind the bar)?</summary>
+        /// <summary>
+        /// Is this point in a customer area that's currently open (and not behind the bar)? Floor painted
+        /// in build mode (customer area / staff only) overrides the building's defaults.
+        /// </summary>
         public static bool IsPublic(Vector3 p)
         {
             if (Instance == null) return false;
-            foreach (var b in Instance.behindBar) if (b.Contains(p)) return false;
+            if (IsBehindBar(p)) return false;
+            if (RoomPainter.TryGet(p, out var painted) && IsIndoorOpen(p)) return painted == RoomType.Customer;
+            return IsPublicByDefault(p);
+        }
+
+        /// <summary>Customer area according to the building alone (ignoring paint).</summary>
+        public static bool IsPublicByDefault(Vector3 p)
+        {
+            if (Instance == null || IsBehindBar(p)) return false;
             foreach (var z in Instance.zones)
                 if (z.isPublic && IsOpen(z) && z.bounds.Contains(p)) return true;
+            return false;
+        }
+
+        public static bool IsBehindBar(Vector3 p)
+        {
+            if (Instance == null) return false;
+            foreach (var b in Instance.behindBar) if (b.Contains(p)) return true;
+            return false;
+        }
+
+        /// <summary>Inside the building, in a part that's open (bought), whoever it's for.</summary>
+        public static bool IsIndoorOpen(Vector3 p)
+        {
+            if (Instance == null) return false;
+            foreach (var z in Instance.zones)
+                if (!z.outdoors && IsOpen(z) && z.bounds.Contains(p)) return true;
             return false;
         }
 

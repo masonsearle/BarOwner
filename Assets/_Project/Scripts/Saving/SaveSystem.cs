@@ -183,6 +183,7 @@ namespace BarOwner.Saving
                 regulars = RegularsBook.Instance != null ? RegularsBook.Instance.Export() : Array.Empty<RegularsBook.Regular>(),
                 glassesOwned = GlassSink.Instance != null ? GlassSink.Instance.Owned : 0,
                 hasFurniture = BuildManager.Instance != null,
+                rooms = RoomPainter.Instance != null ? RoomPainter.Instance.ServerExport() : Array.Empty<RoomCell>(),
                 furniture = BuildManager.Instance != null ? BuildManager.Instance.ServerExport() : Array.Empty<BuildManager.FurnitureSave>(),
                 history = ledger != null ? ledger.ServerGetHistory() : Array.Empty<DaySummary>(),
                 expansions = ExpansionManager.Instance != null ? ExpansionManager.Instance.UnlockedMask : 0,
@@ -279,6 +280,7 @@ namespace BarOwner.Saving
             RegularsBook.Instance?.Import(data.regulars);
             GlassSink.Instance?.ServerSetOwned(data.glassesOwned);
             if (data.hasFurniture) BuildManager.Instance?.ServerImport(data.furniture); // older saves keep the default layout
+            RoomPainter.Instance?.ServerImport(data.rooms);
             PubLedger.Instance?.ServerSetHistory(data.history);
             EventSchedule.Instance?.ServerSetPackedSchedule(data.eventSchedule);
             if (DecorShop.Instance != null)
@@ -313,6 +315,7 @@ namespace BarOwner.Saving
             public RegularsBook.Regular[] regulars;
             public int glassesOwned;
             public bool hasFurniture;
+            public RoomCell[] rooms;
             public BuildManager.FurnitureSave[] furniture;
             public DaySummary[] history;
             public DecorSave[] decor;
