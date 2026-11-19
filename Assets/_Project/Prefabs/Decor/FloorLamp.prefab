@@ -79,6 +79,7 @@ GameObject:
   - component: {fileID: 5214691417212140671}
   - component: {fileID: 6066897442425126199}
   - component: {fileID: 4209868365339259151}
+  - component: {fileID: 4641998169273699032}
   - component: {fileID: 7512440884917175572}
   m_Layer: 0
   m_Name: FloorLamp
@@ -164,7 +165,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1649005132
+  GlobalObjectIdHash: 480675047
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -255,6 +256,22 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   displayName: Floor lamp
   heavyMass: 15
+--- !u!114 &4641998169273699032
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7371532267739478740}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1c8db05a0784fb4bd7773aab97666b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarOwner.Building.Placeable
+  ShowTopMostFoldoutHeaderGroup: 1
+  isDecor: 1
+  furnitureType: 0
+  seats: []
 --- !u!114 &7512440884917175572
 MonoBehaviour:
   m_ObjectHideFlags: 0

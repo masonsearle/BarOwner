@@ -122,38 +122,6 @@ Transform:
   - {fileID: 142908326770609294}
   m_Father: {fileID: 6808071520238461691}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1853578854776038478
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2236467968902002841}
-  m_Layer: 0
-  m_Name: Fit
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &2236467968902002841
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1853578854776038478}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.16063084, y: 0.1495327, z: 0.09345794}
-  m_ConstrainProportionsScale: 0
-  m_Children:
-  - {fileID: 710192850942529377}
-  m_Father: {fileID: 8324812909881368638}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &2614014743852990030
 GameObject:
   m_ObjectHideFlags: 0
@@ -169,6 +137,7 @@ GameObject:
   - component: {fileID: 9070399960321434716}
   - component: {fileID: 4859761668120044677}
   - component: {fileID: 5189957882540801450}
+  - component: {fileID: 6607052085580037848}
   - component: {fileID: 2131965050608349969}
   m_Layer: 0
   m_Name: Television
@@ -255,7 +224,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 626614873
+  GlobalObjectIdHash: 2511643094
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -346,6 +315,22 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   displayName: Big telly
   heavyMass: 15
+--- !u!114 &6607052085580037848
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2614014743852990030}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1c8db05a0784fb4bd7773aab97666b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarOwner.Building.Placeable
+  ShowTopMostFoldoutHeaderGroup: 1
+  isDecor: 1
+  furnitureType: 0
+  seats: []
 --- !u!114 &2131965050608349969
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -389,8 +374,40 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 2236467968902002841}
+  - {fileID: 4474364122155249107}
   m_Father: {fileID: 6808071520238461691}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &6193395107937531645
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4474364122155249107}
+  m_Layer: 0
+  m_Name: Fit
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4474364122155249107
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6193395107937531645}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.16063084, y: 0.1495327, z: 0.09345794}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 710192850942529377}
+  m_Father: {fileID: 8324812909881368638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6756816447532251024
 GameObject:
@@ -430,7 +447,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 2236467968902002841}
+    m_TransformParent: {fileID: 4474364122155249107}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: 3770bf732522cd942859f29490661595, type: 3}
       propertyPath: m_LocalPosition.x

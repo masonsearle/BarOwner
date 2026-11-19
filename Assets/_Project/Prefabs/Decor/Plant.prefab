@@ -79,6 +79,7 @@ GameObject:
   - component: {fileID: 3580269019573438518}
   - component: {fileID: 8361135174011501867}
   - component: {fileID: 8197751076634060381}
+  - component: {fileID: 7292139437589123221}
   - component: {fileID: 2171053992427833104}
   m_Layer: 0
   m_Name: Plant
@@ -163,7 +164,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1649005132
+  GlobalObjectIdHash: 480675047
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -254,6 +255,22 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   displayName: Potted plant
   heavyMass: 15
+--- !u!114 &7292139437589123221
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7332487019129367527}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1c8db05a0784fb4bd7773aab97666b3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarOwner.Building.Placeable
+  ShowTopMostFoldoutHeaderGroup: 1
+  isDecor: 1
+  furnitureType: 0
+  seats: []
 --- !u!114 &2171053992427833104
 MonoBehaviour:
   m_ObjectHideFlags: 0
