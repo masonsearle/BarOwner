@@ -32,6 +32,7 @@ namespace BarOwner.UI
         [SerializeField] private Renderer roomOverlay;
         [SerializeField] private Material ghostOk;
         [SerializeField] private Material ghostBad;
+        [SerializeField, Tooltip("Blue: the planned run of wall while dragging.")] private Material ghostPlan;
         [SerializeField, Tooltip("Ceilings etc. hidden from the build camera.")] private int hiddenLayer = 10;
 
         [Header("UI")]
@@ -75,6 +76,9 @@ namespace BarOwner.UI
         private bool _ghostValid;
         private bool _ghostShowsValid = true;
         private Vector3? _dragStart;
+        private readonly List<GameObject> _runGhosts = new();
+        private float _camYaw;          // build camera heading (Z / C or middle-drag to turn it)
+        private float _camYawTarget;
 
         // Rooms tab.
         private RoomType? _paintType;
@@ -200,11 +204,18 @@ namespace BarOwner.UI
 
         private void MoveCamera(Keyboard kb, Mouse mouse, bool overUi)
         {
+            // Turn the view: Z / C swing it round 45°, or hold the middle mouse button and drag.
+            if (kb.zKey.wasPressedThisFrame) _camYawTarget -= 45f;
+            if (kb.cKey.wasPressedThisFrame) _camYawTarget += 45f;
+            if (mouse.middleButton.isPressed) _camYawTarget += mouse.delta.ReadValue().x * 0.3f;
+            _camYaw = Mathf.LerpAngle(_camYaw, _camYawTarget, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
+
             Vector3 move = Vector3.zero;
             if (kb.wKey.isPressed) move.z += 1f;
             if (kb.sKey.isPressed) move.z -= 1f;
             if (kb.dKey.isPressed) move.x += 1f;
             if (kb.aKey.isPressed) move.x -= 1f;
+            move = Quaternion.Euler(0f, _camYaw, 0f) * move; // pan relative to where the camera's facing
             float speed = panSpeed * Mathf.Lerp(0.6f, 1.6f, Mathf.InverseLerp(minHeight, maxHeight, _height));
             _focus += move.normalized * speed * Time.unscaledDeltaTime;
             if (!overUi)
@@ -219,7 +230,7 @@ namespace BarOwner.UI
 
         private void PlaceCamera()
         {
-            buildCamera.transform.position = _focus + new Vector3(0f, _height, -_height * 0.45f);
+            buildCamera.transform.position = _focus + Quaternion.Euler(0f, _camYaw, 0f) * new Vector3(0f, _height, -_height * 0.45f);
             buildCamera.transform.rotation = Quaternion.LookRotation(_focus - buildCamera.transform.position);
         }
 
@@ -312,6 +323,8 @@ namespace BarOwner.UI
 
             _moving = placeable;
             _structure = placeable.IsStructure;
+            if (placeable.Furniture == FurnitureType.Doorway && !placeable.IsDecor)
+                PlayerHUD.ShowLocalMessage("Doorways stay put: press X to brick it back up into a wall", 2.5f);
             _footprint = placeable.Footprint;
             _yaw = placeable.transform.eulerAngles.y;
             MakeGhost(placeable.gameObject);
@@ -349,7 +362,23 @@ namespace BarOwner.UI
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             _ghost.transform.SetPositionAndRotation(point, rotation);
 
-            _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, _moving != null ? _moving.gameObject : null, out string reason, _structure);
+            string reason;
+            bool doorway = (_buyingFurniture == FurnitureType.Doorway) || (_moving != null && !_moving.IsDecor && _moving.Furniture == FurnitureType.Doorway);
+            if (doorway)
+            {
+                // A doorway is cut into a wall piece you've already built: snap onto the nearest one.
+                var wall = BuildRules.FindWallAt(point, 0.6f);
+                if (wall != null)
+                {
+                    point = wall.transform.position;
+                    yaw = _yaw = wall.transform.eulerAngles.y;
+                    rotation = Quaternion.Euler(0f, yaw, 0f);
+                    _ghost.transform.SetPositionAndRotation(point, rotation);
+                }
+                _ghostValid = _moving == null && wall != null;
+                reason = _moving != null ? "Doorways stay put: [X] to brick it back up" : "Doorways go into a wall: point at a wall piece you've built";
+            }
+            else _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, _moving != null ? _moving.gameObject : null, out reason, _structure);
             SetGhostValid(_ghostValid);
 
             string what = _moving != null ? $"Moving the {_moving.DisplayName.ToLowerInvariant()}  ·  [X] sell for {Money.Format(_moving.PricePence / 2)}"
@@ -361,14 +390,16 @@ namespace BarOwner.UI
             var build = BuildManager.Instance;
             if (build == null) return;
 
-            // Walls: press to start a run, release to build it.
-            if (_structure && _buyingFurniture.HasValue)
+            // Walls: press to start a run, release to build it (a blue plan shows the whole run while you drag).
+            if (_structure && _buyingFurniture.HasValue && !doorway)
             {
                 if (!overUi && mouse.leftButton.wasPressedThisFrame) _dragStart = point;
+                if (_dragStart.HasValue) ShowRunPlan(_dragStart.Value, point);
                 if (_dragStart.HasValue && mouse.leftButton.wasReleasedThisFrame)
                 {
                     PlaceWallRun(build, _buyingFurniture.Value, _dragStart.Value, point);
                     _dragStart = null;
+                    ClearRunPlan();
                 }
                 return;
             }
@@ -383,6 +414,55 @@ namespace BarOwner.UI
             else if (_buyingDecor.HasValue) build.RequestBuyDecorRpc(_buyingDecor.Value, point, _yaw);
         }
 
+        /// <summary>One blue placeholder per wall piece in the run (red where a piece can't go).</summary>
+        private void ShowRunPlan(Vector3 a, Vector3 b)
+        {
+            var pieces = RunPieces(a, b, out float yaw);
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            while (_runGhosts.Count < pieces.Count) _runGhosts.Add(Instantiate(_ghost));
+            for (int i = 0; i < _runGhosts.Count; i++)
+            {
+                bool used = i < pieces.Count;
+                _runGhosts[i].SetActive(used);
+                if (!used) continue;
+                _runGhosts[i].transform.SetPositionAndRotation(pieces[i], rotation);
+                bool ok = BuildRules.CanPlace(_footprint, pieces[i], rotation, null, out _, true);
+                var mat = ok ? ghostPlan : ghostBad;
+                foreach (var r in _runGhosts[i].GetComponentsInChildren<MeshRenderer>())
+                {
+                    var mats = r.sharedMaterials;
+                    for (int m = 0; m < mats.Length; m++) mats[m] = mat;
+                    r.sharedMaterials = mats;
+                }
+            }
+            _ghost.SetActive(false); // the plan shows it instead
+            int cost = 0;
+            foreach (var p in pieces) if (BuildRules.CanPlace(_footprint, p, rotation, null, out _, true)) cost += FurnitureCatalog.PricePence(_buyingFurniture ?? FurnitureType.Wall);
+            SetStatus($"{pieces.Count} m of {FurnitureCatalog.Name(_buyingFurniture ?? FurnitureType.Wall).ToLowerInvariant()}  ·  {Money.Format(cost)}  ·  release to build, RMB to cancel");
+        }
+
+        private void ClearRunPlan()
+        {
+            foreach (var g in _runGhosts) if (g != null) Destroy(g);
+            _runGhosts.Clear();
+            if (_ghost != null) _ghost.SetActive(true);
+        }
+
+        /// <summary>The centres of the 1 m pieces in a straight run from a to b.</summary>
+        private List<Vector3> RunPieces(Vector3 a, Vector3 b, out float yaw)
+        {
+            var result = new List<Vector3>();
+            Vector3 d = b - a;
+            yaw = _yaw;
+            if (Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.z)) < 0.5f) { result.Add(a); return result; }
+            bool alongX = Mathf.Abs(d.x) >= Mathf.Abs(d.z);
+            yaw = alongX ? 0f : 90f;
+            Vector3 dir = alongX ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
+            int count = Mathf.Min(RunLength(a, b), 40);
+            for (int i = 0; i < count; i++) result.Add(a + dir * i);
+            return result;
+        }
+
         private static int RunLength(Vector3 a, Vector3 b)
         {
             Vector3 d = b - a;
@@ -392,27 +472,15 @@ namespace BarOwner.UI
         /// <summary>A straight run of 1 m wall pieces from a to b (along whichever axis you dragged further).</summary>
         private void PlaceWallRun(BuildManager build, FurnitureType type, Vector3 a, Vector3 b)
         {
-            Vector3 d = b - a;
-            if (Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.z)) < 0.5f)
-            {
-                if (BuildRules.CanPlace(_footprint, a, Quaternion.Euler(0f, _yaw, 0f), null, out _, true))
-                    build.RequestBuyFurnitureRpc(type, a, _yaw);
-                return;
-            }
-            bool alongX = Mathf.Abs(d.x) >= Mathf.Abs(d.z);
-            float yaw = alongX ? 0f : 90f;
-            Vector3 dir = alongX ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
-            int count = RunLength(a, b);
+            var pieces = RunPieces(a, b, out float yaw);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
-            for (int i = 0; i < count && i < 40; i++)
-            {
-                Vector3 p = a + dir * i;
+            foreach (var p in pieces)
                 if (BuildRules.CanPlace(_footprint, p, rotation, null, out _, true)) build.RequestBuyFurnitureRpc(type, p, yaw);
-            }
         }
 
         private void CancelGhost()
         {
+            ClearRunPlan();
             if (_ghost != null) Destroy(_ghost);
             _ghost = null;
             _ghostRenderers.Clear();

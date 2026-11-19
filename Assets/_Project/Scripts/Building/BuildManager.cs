@@ -74,6 +74,7 @@ namespace BarOwner.Building
         public void RequestBuyFurnitureRpc(FurnitureType type, Vector3 position, float yaw)
         {
             if (!BuildingAllowed || (int)type >= furniturePrefabs.Length || furniturePrefabs[(int)type] == null) return;
+            if (type == FurnitureType.Doorway) { ServerCutDoorway(position); return; }
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             if (!BuildRules.CanPlace(furniturePrefabs[(int)type].GetComponent<BoxCollider>(), position, rotation, null, out string reason,
                     FurnitureCatalog.IsStructure(type)))
@@ -122,6 +123,7 @@ namespace BarOwner.Building
             if (!BuildingAllowed || !target.TryGet(out NetworkObject obj)) return;
             var placeable = obj.GetComponent<Placeable>();
             if (placeable == null) return;
+            if (!placeable.IsDecor && placeable.Furniture == FurnitureType.Doorway) return; // doorways stay in their wall
             var grab = obj.GetComponent<Interaction.Grabbable>();
             if (grab != null && grab.IsHeld) return;
             var rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -145,7 +147,19 @@ namespace BarOwner.Building
             int refund = Mathf.RoundToInt(placeable.PricePence * sellBack / 10f) * 10;
             string name = placeable.DisplayName;
             Vector3 where = obj.transform.position + Vector3.up;
+            bool doorway = !placeable.IsDecor && placeable.Furniture == FurnitureType.Doorway;
+            Vector3 position = obj.transform.position;
+            Quaternion rotation = obj.transform.rotation;
             obj.Despawn();
+            if (doorway)
+            {
+                // Bricking a doorway up puts the wall piece back.
+                SpawnFurniture(FurnitureType.Wall, position, rotation);
+                if (refund > 0) BarTill.Instance?.ServerDeposit(refund, where);
+                DayClock.Instance?.ServerAnnounce("Doorway bricked up", 1.5f);
+                QueueNavRebuild();
+                return;
+            }
             if (refund > 0) BarTill.Instance?.ServerDeposit(refund, where);
             DayClock.Instance?.ServerAnnounce($"Sold the {name.ToLowerInvariant()} for {Money.Format(refund)}", 2f);
             QueueNavRebuild();
@@ -158,6 +172,29 @@ namespace BarOwner.Building
             if (!BuildingAllowed || RoomPainter.Instance == null) return;
             RoomPainter.Instance.ServerPaint(cornerA, cornerB, type);
             Placeable.RaiseSeatsChanged();
+        }
+
+        /// <summary>SERVER: replace the wall piece at this spot with a doorway.</summary>
+        private void ServerCutDoorway(Vector3 position)
+        {
+            var wall = BuildRules.FindWallAt(position, 0.3f);
+            if (wall == null)
+            {
+                DayClock.Instance?.ServerAnnounce("Doorways go into a wall piece you've built", 2f);
+                return;
+            }
+            int price = FurnitureCatalog.PricePence(FurnitureType.Doorway);
+            if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, position))
+            {
+                DayClock.Instance?.ServerAnnounce($"Can't afford a doorway ({Money.Format(price)})", 2.5f);
+                return;
+            }
+            PubLedger.Instance?.ServerRecordBuildingWork(price);
+            Vector3 at = wall.transform.position;
+            Quaternion rotation = wall.transform.rotation;
+            wall.NetworkObject.Despawn();
+            SpawnFurniture(FurnitureType.Doorway, at, rotation);
+            QueueNavRebuild();
         }
 
         // ---------------------------------------------------------------- spawning / saving

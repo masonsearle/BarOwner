@@ -22,7 +22,7 @@ namespace BarOwner.EditorTools
         private static Camera _buildCamera;
         private static Renderer _buildGrid;
         private static Renderer _roomOverlay;
-        private static Material _ghostOk, _ghostBad;
+        private static Material _ghostOk, _ghostBad, _ghostPlan;
 
         // ------------------------------------------------------------------ furniture prefabs
 
@@ -196,6 +196,7 @@ namespace BarOwner.EditorTools
             painter.AddComponent<RoomPainter>();
             _ghostOk = m.GhostOk;
             _ghostBad = m.GhostBad;
+            _ghostPlan = m.GhostPlan;
         }
 
         // ------------------------------------------------------------------ UI
@@ -243,7 +244,7 @@ namespace BarOwner.EditorTools
             var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
             MakeText("Help", new Vector2(360f, 80f), new Vector2(740f, 40f), 16, TextAnchor.MiddleRight).text =
-                "LMB place / pick up · drag walls & rooms · RMB cancel · Q/R rotate · Alt free · X sell · WASD/Scroll camera";
+                "LMB place / pick up · drag walls & rooms · RMB cancel · Q/R rotate · Alt free · X sell · WASD/Scroll · Z/C or MMB turn view";
             var status = MakeText("Status", new Vector2(0f, -88f), new Vector2(1860f, 34f), 20, TextAnchor.MiddleLeft);
 
             var contentGo = new GameObject("Catalogue", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -269,6 +270,7 @@ namespace BarOwner.EditorTools
             SetRef(mode, "roomsTab", roomsTab);
             SetRef(mode, "ghostOk", _ghostOk);
             SetRef(mode, "ghostBad", _ghostBad);
+            SetRef(mode, "ghostPlan", _ghostPlan);
             SetRef(mode, "panel", panel.gameObject);
             SetRef(mode, "catalogueContent", content);
             SetRef(mode, "buttonTemplate", template);

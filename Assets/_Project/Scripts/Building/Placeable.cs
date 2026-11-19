@@ -58,7 +58,7 @@ namespace BarOwner.Building
             FurnitureType.Bench => 3500,
             FurnitureType.CoffeeTable => 3000,
             FurnitureType.Wall => 2500,
-            FurnitureType.Doorway => 3000,
+            FurnitureType.Doorway => 1000,
             FurnitureType.HalfWall => 1500,
             _ => 0,
         };
@@ -70,7 +70,7 @@ namespace BarOwner.Building
             FurnitureType.Sofa => "2 seats",
             FurnitureType.Bench => "2 seats",
             FurnitureType.Wall => "drag to build a run of wall; Q/R turns it",
-            FurnitureType.Doorway => "a wall with a gap people can walk through",
+            FurnitureType.Doorway => "cut into a wall piece you've built (X on a doorway bricks it back up)",
             FurnitureType.HalfWall => "a waist-high partition: splits a room but you can see over it",
             _ => "a surface for drinks",
         };
@@ -218,6 +218,21 @@ namespace BarOwner.Building
 
         public static Vector3 Snap(Vector3 position) =>
             new(Mathf.Round(position.x / Grid) * Grid, position.y, Mathf.Round(position.z / Grid) * Grid);
+
+        /// <summary>A wall piece players have built near this point (doorways are cut into these).</summary>
+        public static Placeable FindWallAt(Vector3 point, float range)
+        {
+            Placeable best = null;
+            float bestDistance = range;
+            foreach (var p in Placeable.All)
+            {
+                if (p == null || !p.IsSpawned || p.IsDecor || p.Furniture != FurnitureType.Wall) continue;
+                Vector3 d = p.transform.position - point;
+                d.y = 0f;
+                if (d.magnitude < bestDistance) { best = p; bestDistance = d.magnitude; }
+            }
+            return best;
+        }
 
         /// <summary>Walls sit on half-metre grid lines.</summary>
         public static Vector3 SnapStructure(Vector3 position) =>
