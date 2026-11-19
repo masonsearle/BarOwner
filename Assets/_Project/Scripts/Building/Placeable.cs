@@ -29,6 +29,8 @@ namespace BarOwner.Building
         ToiletCubicle = 18,
         HandBasin = 19,
         OfficeDesk = 20,
+        PoolTable = 21,
+        PicnicTable = 22,
     }
 
     /// <summary>Where something may go.</summary>
@@ -46,7 +48,7 @@ namespace BarOwner.Building
         public static readonly FurnitureType[] All =
         {
             FurnitureType.Table, FurnitureType.Chair, FurnitureType.Stool, FurnitureType.HighTable,
-            FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable,
+            FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable, FurnitureType.PicnicTable, FurnitureType.PoolTable,
             FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.HalfWall,
             FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
             FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink,
@@ -101,6 +103,8 @@ namespace BarOwner.Building
             FurnitureType.ToiletCubicle => "Toilet cubicle",
             FurnitureType.HandBasin => "Hand basin + mirror",
             FurnitureType.OfficeDesk => "Office desk",
+            FurnitureType.PoolTable => "Pool table",
+            FurnitureType.PicnicTable => "Picnic table",
             _ => "Furniture",
         };
 
@@ -125,6 +129,8 @@ namespace BarOwner.Building
             FurnitureType.ToiletCubicle => 25000,
             FurnitureType.HandBasin => 8000,
             FurnitureType.OfficeDesk => 12000,
+            FurnitureType.PoolTable => 50000,
+            FurnitureType.PicnicTable => 9000,
             _ => 0,
         };
 
@@ -145,6 +151,8 @@ namespace BarOwner.Building
             FurnitureType.ToiletCubicle => "customers queue outside the door; back it against a wall",
             FurnitureType.HandBasin => "where customers wash their hands after the loo; back it against a wall",
             FurnitureType.OfficeDesk => "the laptop lives here once you've bought it",
+            FurnitureType.PoolTable => "4 spots round it to stand and watch; the lads love one",
+            FurnitureType.PicnicTable => "4 seats: made for the beer garden",
             _ => "a surface for drinks",
         };
     }
@@ -185,6 +193,14 @@ namespace BarOwner.Building
             : FurnitureCatalog.Name(furnitureType);
 
         public static void RaiseSeatsChanged() => SeatsChanged?.Invoke();
+
+        /// <summary>Is there at least one of these placed?</summary>
+        public static bool Any(FurnitureType type)
+        {
+            foreach (var p in All)
+                if (p != null && p.IsSpawned && !p.isDecor && p.furnitureType == type) return true;
+            return false;
+        }
 
         public static IEnumerable<Transform> AllSeats()
         {

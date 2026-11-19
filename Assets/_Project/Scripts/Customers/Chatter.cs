@@ -159,14 +159,14 @@ namespace BarOwner.Customers
                     else good.Add("Nice and quiet. Just how I like it.");
                     break;
                 case CustomerType.Lad:
-                    if (!ExpansionManager.IsUnlocked(ExpansionId.GamesRoom)) bad.Add("Get a pool table in, you'd make a fortune.");
+                    if (!Building.Placeable.Any(FurnitureType.PoolTable)) bad.Add("Get a pool table in, you'd make a fortune.");
                     else good.Add("Decent pool table, this.");
                     break;
                 case CustomerType.OfficeWorker:
-                    if (!ExpansionManager.IsUnlocked(ExpansionId.Kitchen)) bad.Add("Shame you don't do food. I'd come for lunch.");
+                    bad.Add("Shame you don't do food. I'd come for lunch.");
                     break;
                 default:
-                    if (!ExpansionManager.IsUnlocked(ExpansionId.BeerGarden)) bad.Add("A beer garden would be nice for the summer.");
+                    if (!ExpansionManager.IsUnlocked(ExpansionId.BeerGarden) || !Building.Placeable.Any(FurnitureType.PicnicTable)) bad.Add("A beer garden would be nice for the summer.");
                     else good.Add("Love the beer garden.");
                     break;
             }

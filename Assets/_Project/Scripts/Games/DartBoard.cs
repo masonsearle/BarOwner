@@ -69,7 +69,7 @@ namespace BarOwner.Games
 
         public Vector3 OchePosition => oche != null ? oche.position : transform.position - transform.forward * 2.3f;
         public Vector3 FacePosition => face != null ? face.position : transform.position;
-        public static bool Available => Instance != null && Instance.IsSpawned && ExpansionManager.IsUnlocked(ExpansionId.GamesRoom);
+        public static bool Available => Instance != null && Instance.IsSpawned && ExpansionManager.IsUnlocked(ExpansionId.LandCorner);
 
         private void Awake() => _hits = new NetworkList<DartHit>();
 

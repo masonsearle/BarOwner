@@ -108,6 +108,42 @@ namespace BarOwner.EditorTools
                     case FurnitureType.BarCounter:
                         BuildBarCounter(root, m, box);
                         break;
+                    case FurnitureType.PoolTable:
+                    {
+                        // Customers stand round it to watch (seats facing the table); the table itself is in the way.
+                        Block("Frame", root.transform, new Vector3(0f, 0.72f, 0f), new Vector3(2.5f, 0.16f, 1.4f), m.WoodDark);
+                        Primitive(PrimitiveType.Cube, "Felt", root.transform, new Vector3(0f, 0.805f, 0f), new Vector3(2.25f, 0.02f, 1.15f), m.Felt, false);
+                        foreach (var (dx, dz) in new[] { (-1.1f, -0.55f), (1.1f, -0.55f), (-1.1f, 0.55f), (1.1f, 0.55f) })
+                            Primitive(PrimitiveType.Cube, "Leg", root.transform, new Vector3(dx, 0.32f, dz), new Vector3(0.14f, 0.64f, 0.14f), m.WoodDark, false);
+                        foreach (var c in root.GetComponentsInChildren<Collider>()) if (c != box) Object.DestroyImmediate(c);
+                        box.center = new Vector3(0f, 0.4f, 0f); box.size = new Vector3(2.5f, 0.8f, 1.4f);
+                        foreach (var p in new[] { new Vector3(0f, 0f, 1.3f), new Vector3(0f, 0f, -1.3f), new Vector3(1.9f, 0f, 0f), new Vector3(-1.9f, 0f, 0f) })
+                            Seat(p).localRotation = Quaternion.LookRotation(-p);
+                        navBlockers = new[] { box };
+                        break;
+                    }
+                    case FurnitureType.PicnicTable:
+                    {
+                        // Table with a bench each side: two seats per bench, facing the table.
+                        Prop(root.transform, "table", Vector3.zero, 0f, new Vector3(1.8f, 0.75f, 0.8f), m.Wood, collider: false);
+                        Prop(root.transform, "bench", new Vector3(0f, 0f, -0.75f), 0f, new Vector3(1.8f, 0.45f, 0.35f), m.Wood, collider: false);
+                        Prop(root.transform, "bench", new Vector3(0f, 0f, 0.75f), 180f, new Vector3(1.8f, 0.45f, 0.35f), m.Wood, collider: false);
+                        box.center = new Vector3(0f, 0.375f, 0f); box.size = new Vector3(1.8f, 0.75f, 1.85f);
+                        foreach (float x in new[] { -0.5f, 0.5f })
+                        {
+                            Seat(new Vector3(x, 0f, -0.75f));
+                            Seat(new Vector3(x, 0f, 0.75f)).localRotation = Quaternion.Euler(0f, 180f, 0f);
+                        }
+                        // Only the table top is in people's way (they walk right up to the benches).
+                        var tableBlock = new GameObject("TableBlocker");
+                        tableBlock.transform.SetParent(root.transform, false);
+                        var tb = tableBlock.AddComponent<BoxCollider>();
+                        tb.isTrigger = true;
+                        tb.center = new Vector3(0f, 0.375f, 0f); tb.size = new Vector3(1.8f, 0.75f, 0.8f);
+                        tableBlock.layer = 2; // Ignore Raycast: just a NavMesh shape
+                        navBlockers = new[] { tb };
+                        break;
+                    }
                     case FurnitureType.ToiletCubicle:
                         navBlockers = BuildToiletCubicle(root, m, box);
                         break;
@@ -405,6 +441,18 @@ namespace BarOwner.EditorTools
                 e.FindPropertyRelative("position").vector3Value = layout[i].position;
                 e.FindPropertyRelative("yaw").floatValue = layout[i].yaw;
             }
+            var legacy = LegacyRoomFurniture().ToArray();
+            var legacyList = so.FindProperty("legacyRoomFurniture");
+            legacyList.arraySize = legacy.Length;
+            for (int i = 0; i < legacy.Length; i++)
+            {
+                var e = legacyList.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("expansion").intValue = legacy[i].expansion;
+                var piece = e.FindPropertyRelative("piece");
+                piece.FindPropertyRelative("type").intValue = legacy[i].piece.type;
+                piece.FindPropertyRelative("position").vector3Value = legacy[i].piece.position;
+                piece.FindPropertyRelative("yaw").floatValue = legacy[i].piece.yaw;
+            }
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var camGo = new GameObject("BuildCamera");
@@ -489,9 +537,10 @@ namespace BarOwner.EditorTools
             var fitOutTab = MakeButton("Loos/Office", panel.transform, new Vector2(-270f, 80f), new Vector2(110f, 40f), 18);
             var decorTab = MakeButton("Decor", panel.transform, new Vector2(-155f, 80f), new Vector2(110f, 40f), 20);
             var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-40f, 80f), new Vector2(110f, 40f), 20);
+            var landTab = MakeButton("Land", panel.transform, new Vector2(75f, 80f), new Vector2(110f, 40f), 20);
             var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
-            MakeText("Help", new Vector2(390f, 80f), new Vector2(700f, 40f), 15, TextAnchor.MiddleRight).text =
+            MakeText("Help", new Vector2(450f, 80f), new Vector2(580f, 40f), 13, TextAnchor.MiddleRight).text =
                 "LMB place / pick up · drag walls & rooms · RMB cancel · Q/R rotate · Alt free · X sell · WASD/Scroll · Z/C or MMB turn view";
             var status = MakeText("Status", new Vector2(0f, -88f), new Vector2(1860f, 34f), 20, TextAnchor.MiddleLeft);
 
@@ -518,6 +567,7 @@ namespace BarOwner.EditorTools
             SetRef(mode, "barTab", barTab);
             SetRef(mode, "fitOutTab", fitOutTab);
             SetRef(mode, "roomsTab", roomsTab);
+            SetRef(mode, "landTab", landTab);
             SetRef(mode, "ghostOk", _ghostOk);
             SetRef(mode, "ghostBad", _ghostBad);
             SetRef(mode, "ghostPlan", _ghostPlan);

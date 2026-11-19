@@ -91,15 +91,25 @@ namespace BarOwner.EditorTools
             var shell = Group("Shell", room);
             var publicLights = new List<Light>();
 
-            // --- Floors (top surface at y = 0) and ceilings.
+            // The building is 18 x 15 m. Everyone starts with the snug (bar room, front door) and the back
+            // office with the cellar stairs behind the bar; the rest is empty plots of land to buy (build mode,
+            // Land tab, or the builders' board) and then fill with walls, toilets, tables...
+            //
+            //   z 9  +-----------+--+-----------+-----------+
+            //        | back west |st|  office   | back east |   back: z 3..9
+            //   z 3  +---door----+--+-----------+---(door)--+
+            //        |   snug (start)  | next door | corner   |-> garden x 9..17
+            //   z -6 +--front door-----+-----------+----------+
+            //       x -9            -3 -1          4          9
+
+            // --- Floors (top surface at y = 0) and ceilings. No floor over the cellar stairs (x -3..-1, z 5..9).
             Floor(shell, "Floor_Snug", -9f, -1f, -6f, 3f, m.Carpet);
-            Floor(shell, "Floor_Lounge", -1f, 4f, -6f, 3f, m.Carpet);
-            Floor(shell, "Floor_Games", 4f, 9f, -6f, 3f, m.Floorboards);
-            Floor(shell, "Floor_Toilets", -9f, -6f, 3f, 9f, m.Tiles);
-            Floor(shell, "Floor_Corridor", -6f, 9f, 3f, 5f, m.Lino);
-            Floor(shell, "Floor_Kitchen", -6f, -1f, 5f, 9f, m.Tiles);
-            Floor(shell, "Floor_Office", 1f, 5f, 5f, 9f, m.Floorboards);
-            Floor(shell, "Floor_Store", 5f, 9f, 5f, 9f, m.Concrete);
+            Floor(shell, "Floor_NextDoor", -1f, 4f, -6f, 3f, m.Floorboards);
+            Floor(shell, "Floor_Corner", 4f, 9f, -6f, 3f, m.Floorboards);
+            Floor(shell, "Floor_BackWest", -9f, -3f, 3f, 9f, m.Lino);
+            Floor(shell, "Floor_Landing", -3f, -1f, 3f, 5f, m.Lino);
+            Floor(shell, "Floor_Office", -1f, 4f, 3f, 9f, m.Floorboards);
+            Floor(shell, "Floor_BackEast", 4f, 9f, 3f, 9f, m.Concrete);
             Ceiling(shell, -9f, 9f, -6f, 9f, m.Nicotine);
 
             // --- Outer walls.
@@ -107,51 +117,60 @@ namespace BarOwner.EditorTools
                 (-5.6f, -4.4f, 0f, DoorHeight),            // front door
                 (-8.2f, -6.6f, 0.9f, 2.3f),                // snug window
                 (-3.4f, -1.8f, 0.9f, 2.3f),                // snug window
-                (0.6f, 2.4f, 0.9f, 2.3f),                  // lounge window
-                (5.6f, 7.4f, 0.9f, 2.3f));                 // games window
+                (0.6f, 2.4f, 0.9f, 2.3f),                  // next door's window
+                (5.6f, 7.4f, 0.9f, 2.3f));                 // corner unit's window
             WallZ(shell, "Wall_West", -9f, -6f, 9f, m.Brick, m.Wallpaper, (-1.2f, 0.6f, 0.9f, 2.3f));
             WallX(shell, "Wall_North", 9f, -9f, 9f, m.Brick, m.WallBack);
             WallZ(shell, "Wall_East", 9f, -6f, 9f, m.Brick, m.WallBack,
-                (0f, 1.2f, 0f, DoorHeight),                // games room → beer garden
-                (3.5f, 4.5f, 0f, DoorHeight));             // back door → yard
+                (0f, 1.2f, 0f, DoorHeight),                // corner unit → beer garden
+                (3.5f, 4.5f, 0f, DoorHeight));             // back store → yard
             Windows(shell, m);
 
-            // --- Inside walls.
-            WallX(shell, "Wall_BarBack", 3f, -9f, 9f, m.WallBack, m.Wallpaper,
-                (-8.3f, -7.3f, 0f, DoorHeight),            // toilets door (boarded until bought)
-                (-2.9f, -1.9f, 0f, DoorHeight));           // staff door behind the bar
-            WallX(shell, "Wall_CorridorNorth", 5f, -6f, 9f, m.WallBack, m.WallBack,
-                (-4.2f, -3.2f, 0f, DoorHeight),            // kitchen door
-                (-1f, 1f, 0f, WallHeight),                 // top of the cellar ramp
-                (2.5f, 3.5f, 0f, DoorHeight),              // office door
-                (6.5f, 7.5f, 0f, DoorHeight));             // store door
-            WallZ(shell, "Wall_ToiletsEast", -6f, 3f, 9f, m.Tiles, m.WallBack);
-            WallZ(shell, "Wall_KitchenEast", -1f, 5f, 9f, m.WallBack, m.WallBack);
-            WallZ(shell, "Wall_OfficeWest", 1f, 5f, 9f, m.WallBack, m.WallBack);
-            WallZ(shell, "Wall_OfficeEast", 5f, 5f, 9f, m.WallBack, m.WallBack);
-            WallZ(shell, "Wall_LoungeGames", 4f, -6f, 3f, m.Wallpaper, m.Wallpaper, (-3f, -1.2f, 0f, DoorHeight));
+            // --- Fixed inside walls: the line between the front units and the back (with the doorway into
+            // the back-west plot and the staff door to the cellar stairs), the stairwell, and the office's
+            // doorway into the back-east plot. The walls between front units are knocked through when bought.
+            WallX(shell, "Wall_Spine", 3f, -9f, 9f, m.WallBack, m.Wallpaper,
+                (-8.3f, -7.3f, 0f, DoorHeight),            // into the back-west plot (boarded until bought)
+                (-2.9f, -1.9f, 0f, DoorHeight));           // staff door: behind the bar → cellar stairs + office
+            WallZ(shell, "Wall_StairsWest", -3f, 3f, 9f, m.WallBack, m.WallBack);
+            WallZ(shell, "Wall_StairsEast", -1f, 5f, 9f, m.WallBack, m.WallBack);
+            WallZ(shell, "Wall_OfficeEast", 4f, 3f, 9f, m.WallBack, m.WallBack, (3.6f, 4.6f, 0f, DoorHeight));
 
-            // Snug/lounge partition: the whole wall is the "knock through" job.
-            var partition = Block("Partition_Lounge", shell, new Vector3(-1f, WallHeight / 2f, -1.5f), new Vector3(WallThick, WallHeight, 9f), m.Wallpaper);
-            Locked(ExpansionId.Lounge, partition, ComingSoon(shell, "KNOCK THROUGH: COMING SOON", new Vector3(-1.11f, 2.2f, -1.5f), Vector3.left));
-            Locked(ExpansionId.Lounge, ComingSoon(shell, "BUILDERS IN", new Vector3(-0.89f, 2.2f, -1.5f), Vector3.right));
+            var partition = Block("Partition_NextDoor", shell, new Vector3(-1f, WallHeight / 2f, -1.5f), new Vector3(WallThick, WallHeight, 9f), m.Wallpaper);
+            Locked(ExpansionId.LandNextDoor, partition,
+                ComingSoon(shell, "NEXT DOOR: LAND FOR SALE", new Vector3(-1.11f, 2.2f, -1.5f), Vector3.left),
+                ComingSoon(shell, "EMPTY UNIT", new Vector3(-0.89f, 2.2f, -1.5f), Vector3.right));
+            var partition2 = Block("Partition_Corner", shell, new Vector3(4f, WallHeight / 2f, -1.5f), new Vector3(WallThick, WallHeight, 9f), m.Wallpaper);
+            Locked(ExpansionId.LandCorner, partition2,
+                ComingSoon(shell, "CORNER UNIT: LAND FOR SALE", new Vector3(3.89f, 2.2f, -1.5f), Vector3.left));
 
             // Boarded-up doorways.
-            Locked(ExpansionId.Toilets, Boards(shell, "Boards_Toilets", new Vector3(-7.8f, 0f, 3f), Vector3.forward, 1f, m));
-            Locked(ExpansionId.GamesRoom, Boards(shell, "Boards_Games", new Vector3(4f, 0f, -2.1f), Vector3.right, 1.8f, m));
+            Locked(ExpansionId.LandBackWest, Boards(shell, "Boards_BackWest", new Vector3(-7.8f, 0f, 3f), Vector3.forward, 1f, m));
+            Locked(ExpansionId.LandBackEast, Boards(shell, "Boards_BackEast", new Vector3(4f, 0f, 4.1f), Vector3.right, 1f, m));
             Locked(ExpansionId.BeerGarden, Boards(shell, "Boards_Garden", new Vector3(9f, 0f, 0.6f), Vector3.right, 1.2f, m));
-            Locked(ExpansionId.Kitchen, Boards(shell, "Boards_Kitchen", new Vector3(-3.7f, 0f, 5f), Vector3.forward, 1f, m));
 
-            // Wood panelling (dado) round the snug and lounge: that proper old-pub look.
+            // Wood panelling (dado) round the snug: that proper old-pub look.
             Dado(shell, m, new Vector3(-7.3f, 0f, -5.89f), Vector3.right, 3.4f);
             Dado(shell, m, new Vector3(-2.7f, 0f, -5.89f), Vector3.right, 3.4f);
             Dado(shell, m, new Vector3(-8.89f, 0f, -1.5f), Vector3.forward, 9f);
-            Dado(shell, m, new Vector3(1.5f, 0f, -5.89f), Vector3.right, 5f);
 
             // Boarded-up fireplace on the snug's west wall (a decor upgrade later).
             Block("Fireplace_Surround", shell, new Vector3(-8.75f, 0.65f, -2.4f), new Vector3(0.3f, 1.3f, 1.6f), m.Brick);
             Primitive(PrimitiveType.Cube, "Fireplace_Boarded", shell, new Vector3(-8.59f, 0.45f, -2.4f), new Vector3(0.04f, 0.8f, 1.0f), m.Planks, false);
             Block("Mantel", shell, new Vector3(-8.7f, 1.32f, -2.4f), new Vector3(0.45f, 0.08f, 1.9f), m.WoodDark);
+
+            // Rubbish lying about in the plots nobody's bought yet (cleared when they are).
+            Locked(ExpansionId.LandBackWest,
+                Prop(shell, "cardboardBoxOpen", new Vector3(-7.6f, 0f, 7.6f), 20f, new Vector3(0.6f, 0.45f, 0.6f), m.Crate, collider: true),
+                Prop(shell, "cardboardBoxClosed", new Vector3(-5.2f, 0f, 8.3f), -15f, new Vector3(0.5f, 0.4f, 0.5f), m.Crate, collider: true));
+            Locked(ExpansionId.LandBackEast,
+                Prop(shell, "bookcaseOpen", new Vector3(8.65f, 0f, 7f), 270f, new Vector3(1.6f, 1.9f, 0.45f), m.Wood, collider: true),
+                Prop(shell, "cardboardBoxClosed", new Vector3(5.6f, 0f, 8.4f), 23f, new Vector3(0.5f, 0.4f, 0.5f), m.Crate, collider: true),
+                Prop(shell, "cardboardBoxOpen", new Vector3(6.2f, 0f, 8.4f), 46f, new Vector3(0.5f, 0.4f, 0.5f), m.Crate, collider: true));
+            Locked(ExpansionId.LandNextDoor,
+                Prop(shell, "cardboardBoxOpen", new Vector3(2.8f, 0f, 1.6f), 10f, new Vector3(0.6f, 0.45f, 0.6f), m.Crate, collider: true));
+            Locked(ExpansionId.LandCorner,
+                Prop(shell, "trashcan", new Vector3(8.4f, 0f, -5.4f), 0f, new Vector3(0.6f, 1f, 0.6f), m.Metal, collider: true));
 
             // --- Lights.
             publicLights.Add(Lamp(shell, "Light_Snug_Bar", new Vector3(-4.5f, 2.95f, 1.6f), 2.8f, true, warm: true));
@@ -160,31 +179,23 @@ namespace BarOwner.EditorTools
             publicLights.Add(flicker);
             publicLights.Add(Lamp(shell, "Light_Snug_West", new Vector3(-7.6f, 2.95f, -1f), 1.8f, false, warm: true));
 
-            var loungeLight = Lamp(shell, "Light_Lounge", new Vector3(1.5f, 2.95f, -1.5f), 2.6f, false, warm: true);
-            Unlocked(ExpansionId.Lounge, loungeLight.gameObject);
-            publicLights.Add(loungeLight);
-            var gamesLight = Lamp(shell, "Light_Games", new Vector3(6.5f, 2.95f, 0.8f), 2.2f, false, warm: true);
-            var poolLight = Lamp(shell, "Light_PoolTable", new Vector3(6.5f, 2.3f, -3.5f), 2.4f, true, warm: false);
-            poolLight.color = new Color(1f, 0.95f, 0.8f);
-            poolLight.range = 4f;
-            Unlocked(ExpansionId.GamesRoom, gamesLight.gameObject, poolLight.gameObject);
-            publicLights.Add(gamesLight);
-            publicLights.Add(poolLight);
-            Unlocked(ExpansionId.Toilets, Lamp(shell, "Light_Toilets", new Vector3(-7.5f, 2.95f, 6f), 1.6f, false, warm: false).gameObject);
-            Unlocked(ExpansionId.Kitchen, Lamp(shell, "Light_Kitchen", new Vector3(-3.5f, 2.95f, 7f), 2f, false, warm: false).gameObject);
-            Lamp(shell, "Light_Corridor", new Vector3(1.5f, 2.95f, 4f), 1.4f, false, warm: true);
-            Lamp(shell, "Light_Office", new Vector3(3f, 2.95f, 7f), 1.8f, false, warm: true);
-            Lamp(shell, "Light_Store", new Vector3(7f, 2.95f, 7f), 0.9f, false, warm: true);
+            var nextDoorLight = Lamp(shell, "Light_NextDoor", new Vector3(1.5f, 2.95f, -1.5f), 2.6f, false, warm: true);
+            Unlocked(ExpansionId.LandNextDoor, nextDoorLight.gameObject);
+            publicLights.Add(nextDoorLight);
+            var cornerLight = Lamp(shell, "Light_Corner", new Vector3(6.5f, 2.95f, -1.5f), 2.6f, false, warm: true);
+            Unlocked(ExpansionId.LandCorner, cornerLight.gameObject);
+            publicLights.Add(cornerLight);
+            var backWestLight = Lamp(shell, "Light_BackWest", new Vector3(-6f, 2.95f, 6f), 2f, false, warm: true);
+            Unlocked(ExpansionId.LandBackWest, backWestLight.gameObject);
+            publicLights.Add(backWestLight);
+            Unlocked(ExpansionId.LandBackEast, Lamp(shell, "Light_BackEast", new Vector3(6.5f, 2.95f, 6f), 1.6f, false, warm: false).gameObject);
+            Lamp(shell, "Light_Office", new Vector3(1.5f, 2.95f, 6f), 1.8f, false, warm: true);
+            Lamp(shell, "Light_Landing", new Vector3(-2f, 2.95f, 4f), 1.2f, false, warm: true);
 
             // Signs.
-            Sign(shell, "TOILETS", new Vector3(-7.8f, 2.55f, 2.89f), Vector3.back);
             Sign(shell, "STAFF ONLY", new Vector3(-2.4f, 2.55f, 2.89f), Vector3.back);
-            Sign(shell, "OFFICE", new Vector3(3f, 2.55f, 4.89f), Vector3.back);
-            Sign(shell, "CELLAR", new Vector3(0f, 2.75f, 4.95f), Vector3.back);
-            Sign(shell, "STORE", new Vector3(7f, 2.55f, 4.89f), Vector3.back);
-            Sign(shell, "KITCHEN", new Vector3(-3.7f, 2.55f, 4.89f), Vector3.back);
-            Sign(shell, "DELIVERIES", new Vector3(8.89f, 2.55f, 4f), Vector3.left);
-            Sign(shell, "GAMES ROOM", new Vector3(3.89f, 2.55f, -2.1f), Vector3.left);
+            Sign(shell, "CELLAR", new Vector3(-2.89f, 2.4f, 4f), Vector3.right);
+            Sign(shell, "DELIVERIES", new Vector3(-3.2f, 2.45f, -6.14f), Vector3.back);
             Sign(shell, "BEER GARDEN", new Vector3(8.89f, 2.55f, 0.6f), Vector3.left);
 
             return publicLights;
@@ -249,31 +260,43 @@ namespace BarOwner.EditorTools
             defaults.AddRange(BarDefaults());
             defaults.AddRange(FitOutDefaults());
             BuildBuildSystem(m, defaults);
-            foreach (var t in LoungeTables) PubTable(furniture, t, m, ExpansionId.Lounge);
 
             Prop(furniture, "coatRackStanding", new Vector3(-3.9f, 0f, -5.6f), 0f, new Vector3(0.45f, 1.8f, 0.45f), m.WoodDark, collider: true);
             Prop(furniture, "rugDoormat", new Vector3(-5f, 0.005f, -5.4f), 0f, new Vector3(1.2f, 0.02f, 0.7f), m.Dark, collider: false);
             Prop(furniture, "bookcaseOpenLow", new Vector3(-8.7f, 0f, 1.9f), 90f, new Vector3(1.1f, 1f, 0.35f), m.WoodDark, collider: true);
             Prop(furniture, "trashcan", new Vector3(-1.6f, 0f, -5.6f), 0f, new Vector3(0.35f, 0.5f, 0.35f), m.Metal, collider: true);
 
-            // Lounge extras (appear when the wall comes down).
-            Unlocked(ExpansionId.Lounge,
-                Prop(furniture, "loungeSofa", new Vector3(2.6f, 0f, 2.3f), 180f, new Vector3(2.0f, 0.8f, 0.85f), m.Customer, collider: true),
-                Prop(furniture, "tableCoffee", new Vector3(2.6f, 0f, 1.3f), 0f, new Vector3(1.0f, 0.4f, 0.55f), m.WoodDark, collider: true),
-                Prop(furniture, "ceilingFan", new Vector3(1.5f, 2.6f, -1.5f), 0f, new Vector3(1.2f, 0.5f, 1.2f), m.Dark, collider: false));
+            // The corner unit comes with a dartboard on its east wall (everything else there is up to you).
+            var games = new List<GameObject>(BuildDarts(m))
+            {
+                Primitive(PrimitiveType.Cube, "Oche", furniture, new Vector3(6.6f, 0.01f, -0.6f), new Vector3(0.05f, 0.01f, 0.6f), m.Hazard, false),
+            };
+            Unlocked(ExpansionId.LandCorner, games.ToArray());
+        }
 
-            // Games room: pool table, darts, a high table.
-            var pool = Group("PoolTable", furniture);
-            Block("Frame", pool, PoolTable + new Vector3(0f, 0.72f, 0f), new Vector3(2.5f, 0.16f, 1.4f), m.WoodDark);
-            Primitive(PrimitiveType.Cube, "Felt", pool, PoolTable + new Vector3(0f, 0.805f, 0f), new Vector3(2.25f, 0.02f, 1.15f), m.Felt, false);
-            foreach (var (dx, dz) in new[] { (-1.1f, -0.55f), (1.1f, -0.55f), (-1.1f, 0.55f), (1.1f, 0.55f) })
-                Block("Leg", pool, PoolTable + new Vector3(dx, 0.32f, dz), new Vector3(0.14f, 0.64f, 0.14f), m.WoodDark);
-            var dartboard = BuildDarts(m);
-            Primitive(PrimitiveType.Cube, "Oche", furniture, new Vector3(6.6f, 0.01f, -0.6f), new Vector3(0.05f, 0.01f, 0.6f), m.Hazard, false);
-            var games = new List<GameObject> { pool.gameObject };
-            games.AddRange(dartboard);
-            games.Add(PubTable(furniture, GamesTable, m, ExpansionId.GamesRoom, high: true));
-            Unlocked(ExpansionId.GamesRoom, games.ToArray());
+        /// <summary>
+        /// What the old fixed rooms came furnished with. Saves from before land plots keep it (as placeable
+        /// furniture) for the rooms they'd bought: lounge = next door, games room = corner unit, beer garden.
+        /// </summary>
+        private static IEnumerable<(int expansion, BuildManager.FurnitureSave piece)> LegacyRoomFurniture()
+        {
+            BuildManager.FurnitureSave F(FurnitureType t, Vector3 p, float yaw) => new() { type = (int)t, position = p, yaw = yaw };
+            var list = new List<(int, BuildManager.FurnitureSave)>();
+            int lounge = (int)ExpansionId.LandNextDoor, games = (int)ExpansionId.LandCorner, garden = (int)ExpansionId.BeerGarden;
+            foreach (var t in LoungeTables)
+            {
+                list.Add((lounge, F(FurnitureType.Table, t, 0f)));
+                foreach (var dir in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                    list.Add((lounge, F(FurnitureType.Chair, t + dir * 0.72f, Quaternion.LookRotation(-dir).eulerAngles.y)));
+            }
+            list.Add((lounge, F(FurnitureType.Sofa, new Vector3(2.6f, 0f, 2.3f), 180f)));
+            list.Add((lounge, F(FurnitureType.CoffeeTable, new Vector3(2.6f, 0f, 1.3f), 0f)));
+            list.Add((games, F(FurnitureType.PoolTable, PoolTable, 0f)));
+            list.Add((games, F(FurnitureType.HighTable, GamesTable, 0f)));
+            foreach (var dir in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+                list.Add((games, F(FurnitureType.Stool, GamesTable + dir * 0.72f, Quaternion.LookRotation(-dir).eulerAngles.y)));
+            foreach (var t in GardenTables) list.Add((garden, F(FurnitureType.PicnicTable, t, 0f)));
+            return list;
         }
 
         /// <summary>
@@ -364,61 +387,27 @@ namespace BarOwner.EditorTools
             return go;
         }
 
-        /// <summary>A round pub table with four chairs (or high table + stools). Returns the group.</summary>
-        private static GameObject PubTable(Transform parent, Vector3 centre, Palette m, ExpansionId? expansion, bool high = false)
-        {
-            var g = Group(high ? "HighTable" : "Table", parent);
-            g.position = centre;
-            Prop(g, high ? "tableRound" : "tableRound", centre, 0f, new Vector3(0.95f, high ? 1.05f : 0.75f, 0.95f), m.Wood, collider: true);
-            foreach (var dir in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
-            {
-                // Kenney's chair model faces +Z backwards relative to our "facing" convention, hence the extra 180.
-                float yaw = Quaternion.LookRotation(-dir).eulerAngles.y + (high ? 0f : 180f);
-                Prop(g, high ? "stoolBar" : "chairCushion", centre + dir * 0.72f, yaw,
-                    high ? new Vector3(0.4f, 0.75f, 0.4f) : new Vector3(0.45f, 0.9f, 0.45f), m.WoodDark, collider: false);
-            }
-            if (expansion.HasValue) Unlocked(expansion.Value, g.gameObject);
-            return g.gameObject;
-        }
-
-        // ================================================================ toilets, kitchen, corridor, office, store, ramp
+        // ================================================================ back office + cellar stairs (start)
 
         private static void BuildBackOfHouse(Transform room, Palette m)
         {
             var back = Group("BackOfHouse", room);
 
-            // Toilet cubicles and basins are placeable now (build mode, Loos/Office tab): see FitOutDefaults.
+            // Toilets, kitchens etc. are built by the players on land they buy. The office desk is placeable
+            // (FitOutDefaults); the safe stays put.
+            Block("Safe", back, new Vector3(3.5f, 0.35f, 8.5f), new Vector3(0.6f, 0.7f, 0.6f), m.Metal);
 
-            // Kitchen units (ready for food later).
-            var kitchen = new List<GameObject>();
-            for (int i = 0; i < 4; i++)
-                kitchen.Add(Prop(back, i == 1 ? "kitchenStove" : i == 2 ? "kitchenSink" : "kitchenCabinet",
-                    new Vector3(-5.4f + i * 0.62f, 0f, 8.6f), 0f, new Vector3(0.6f, 0.9f, 0.6f), m.Ceiling, collider: true));
-            kitchen.Add(Prop(back, "kitchenFridgeLarge", new Vector3(-1.6f, 0f, 8.5f), 0f, new Vector3(0.8f, 1.9f, 0.7f), m.Metal, collider: true));
-            kitchen.Add(Prop(back, "hoodLarge", new Vector3(-4.78f, 1.9f, 8.7f), 0f, new Vector3(0.7f, 0.5f, 0.45f), m.Metal, collider: false));
-            kitchen.Add(Block("PrepTable", back, new Vector3(-3.6f, 0.45f, 6.6f), new Vector3(1.6f, 0.9f, 0.8f), m.Metal));
-            Unlocked(ExpansionId.Kitchen, kitchen.ToArray());
-
-            // Office: the desk (with the laptop, once bought) is placeable now; the safe stays put.
-            Block("Safe", back, new Vector3(4.5f, 0.35f, 8.5f), new Vector3(0.6f, 0.7f, 0.6f), m.Metal);
-
-            // Store room: boxes and shelving.
-            Prop(back, "bookcaseOpen", new Vector3(8.65f, 0f, 7f), 270f, new Vector3(1.6f, 1.9f, 0.45f), m.Wood, collider: true);
-            for (int i = 0; i < 5; i++)
-                Prop(back, i % 2 == 0 ? "cardboardBoxClosed" : "cardboardBoxOpen", new Vector3(5.6f + (i % 3) * 0.55f, (i / 3) * 0.42f, 8.4f),
-                    i * 23f, new Vector3(0.5f, 0.4f, 0.5f), m.Crate, collider: true);
-
-            // Cellar ramp from the corridor (z 5, y 0) down to the cellar (z 9, y -2.6), walled both sides.
+            // Cellar stairs: a ramp from the landing behind the bar (x -3..-1, z 5, y 0) down to the cellar
+            // (z 9, y -2.6), walled both sides. Fixed: every pub has its cellar here.
             float run = 4f, drop = -CellarFloor;
             float angle = Mathf.Atan2(drop, run) * Mathf.Rad2Deg;
             Vector3 normal = Quaternion.Euler(angle, 0f, 0f) * Vector3.up;
-            var ramp = Block("Ramp", back, new Vector3(0f, -drop / 2f, 7f) - normal * 0.1f, new Vector3(2f, 0.2f, Mathf.Sqrt(run * run + drop * drop) + 0.1f), m.WoodDark);
+            var ramp = Block("Ramp", back, new Vector3(-2f, -drop / 2f, 7f) - normal * 0.1f, new Vector3(2f, 0.2f, Mathf.Sqrt(run * run + drop * drop) + 0.1f), m.WoodDark);
             ramp.transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
-            // Below ground only: above floor level the kitchen and office walls enclose the ramp.
-            Block("Ramp_Wall_W", back, new Vector3(-1f, CellarFloor / 2f, 7f), new Vector3(WallThick, -CellarFloor, 4f), m.Brick);
-            Block("Ramp_Wall_E", back, new Vector3(1f, CellarFloor / 2f, 7f), new Vector3(WallThick, -CellarFloor, 4f), m.Brick);
-            Block("Ramp_Rail_W", back, new Vector3(-0.85f, -drop / 2f + 0.9f, 7f), new Vector3(0.05f, 0.05f, 4.2f), m.Brass).transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
-            Lamp(back, "Light_Ramp", new Vector3(0f, 2.4f, 6.5f), 1.1f, false, warm: true);
+            Block("Ramp_Wall_W", back, new Vector3(-3f, CellarFloor / 2f, 7f), new Vector3(WallThick, -CellarFloor, 4f), m.Brick);
+            Block("Ramp_Wall_E", back, new Vector3(-1f, CellarFloor / 2f, 7f), new Vector3(WallThick, -CellarFloor, 4f), m.Brick);
+            Block("Ramp_Rail_W", back, new Vector3(-2.85f, -drop / 2f + 0.9f, 7f), new Vector3(0.05f, 0.05f, 4.2f), m.Brass).transform.localRotation = Quaternion.Euler(angle, 0f, 0f);
+            Lamp(back, "Light_Ramp", new Vector3(-2f, 2.4f, 6.5f), 1.1f, false, warm: true);
         }
 
         // ================================================================ outside: street, garden, yard
@@ -455,16 +444,8 @@ namespace BarOwner.EditorTools
             moon.shadows = LightShadows.Soft;
             moon.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
 
-            // Garden when it's open: picnic benches and festoon lights. Before: rubbish and weeds.
+            // Garden when it's open: festoon lights (picnic tables are placeable furniture). Before: rubbish and weeds.
             var garden = new List<GameObject>();
-            foreach (var t in GardenTables)
-            {
-                var g = Group("PicnicTable", outside);
-                Prop(g, "table", t, 0f, new Vector3(1.8f, 0.75f, 0.8f), m.Wood, collider: true);
-                Prop(g, "bench", t + new Vector3(0f, 0f, -0.75f), 0f, new Vector3(1.8f, 0.45f, 0.35f), m.Wood, collider: false);
-                Prop(g, "bench", t + new Vector3(0f, 0f, 0.75f), 180f, new Vector3(1.8f, 0.45f, 0.35f), m.Wood, collider: false);
-                garden.Add(g.gameObject);
-            }
             for (int i = 0; i < 6; i++)
             {
                 var bulb = Lamp(outside, "Festoon", new Vector3(10f + i * 1.3f, 2.6f - (i % 2) * 0.15f, -2.2f), 0.6f, false, warm: true);
@@ -490,8 +471,8 @@ namespace BarOwner.EditorTools
             Block("Cellar_Wall_W", cellar, new Vector3(x0, cy, (z0 + z1) / 2f), new Vector3(WallThick, h, z1 - z0), m.Brick);
             Block("Cellar_Wall_E", cellar, new Vector3(x1, cy, (z0 + z1) / 2f), new Vector3(WallThick, h, z1 - z0), m.Brick);
             Block("Cellar_Wall_N", cellar, new Vector3((x0 + x1) / 2f, cy, z1), new Vector3(x1 - x0 + 0.2f, h, WallThick), m.Brick);
-            Block("Cellar_Wall_S_W", cellar, new Vector3(-2f, cy, z0), new Vector3(2f, h, WallThick), m.Brick);
-            Block("Cellar_Wall_S_E", cellar, new Vector3(2.5f, cy, z0), new Vector3(3f, h, WallThick), m.Brick);
+            // South wall, with the bottom of the stairs (x -3..-1) open.
+            Block("Cellar_Wall_S", cellar, new Vector3(1.5f, cy, z0), new Vector3(5f, h, WallThick), m.Brick);
             var a = Lamp(cellar, "Light_Cellar_A", new Vector3(-1.5f, top - 0.3f, 11.5f), 1.6f, true, warm: false);
             var b = Lamp(cellar, "Light_Cellar_B", new Vector3(2.5f, top - 0.3f, 12f), 1.4f, false, warm: false);
             a.color = b.color = new Color(0.85f, 0.9f, 1f);
@@ -540,7 +521,7 @@ namespace BarOwner.EditorTools
 
             // Empties cage, west of the bottom of the ramp.
             var cage = new GameObject("EmptiesCage");
-            cage.transform.position = new Vector3(-2.2f, CellarFloor, 10.2f);
+            cage.transform.position = new Vector3(3.2f, CellarFloor, 10.2f); // east end, clear of the stairs
             var trigger = cage.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
             trigger.center = new Vector3(0f, 0.5f, 0f);
@@ -560,13 +541,13 @@ namespace BarOwner.EditorTools
             cageText.alignment = TextAnchor.MiddleCenter;
             cageText.text = "EMPTY KEGS (£5 back)";
 
-            // Brewery supplier: drops land inside the back door.
+            // Brewery supplier.
             var supplierGo = new GameObject("KegSupplier");
             supplierGo.AddComponent<NetworkObject>();
             var supplier = supplierGo.AddComponent<KegSupplier>();
             var drop = new GameObject("DeliveryPoint").transform;
             drop.SetParent(supplierGo.transform, false);
-            drop.position = new Vector3(8.2f, 0.4f, 4.0f);
+            drop.position = new Vector3(-3.2f, 0.4f, -7.3f); // the drayman leaves them on the pavement out front
             SetRef(supplier, "kegPrefab", kegPrefab.GetComponent<NetworkObject>());
             SetRef(supplier, "deliveryPoint", drop);
 
@@ -599,8 +580,8 @@ namespace BarOwner.EditorTools
         }
 
         /// <summary>
-        /// The toilets (two cubicles against the north wall of the toilet room, two basins on its west wall)
-        /// and the office desk, as placeable pieces. The toilets only count once that room's been bought.
+        /// The old toilets left in the back-west plot (two cubicles on its north wall, two basins on its west wall)
+        /// and the office desk, as placeable pieces. The toilets only count once that plot's been bought.
         /// </summary>
         private static IEnumerable<BuildManager.FurnitureSave> FitOutDefaults()
         {
@@ -609,9 +590,9 @@ namespace BarOwner.EditorTools
             {
                 F(FurnitureType.ToiletCubicle, new Vector3(-8.25f, 0f, 8.1f), 0f),
                 F(FurnitureType.ToiletCubicle, new Vector3(-7.0f, 0f, 8.1f), 0f),
-                F(FurnitureType.HandBasin, new Vector3(-8.65f, 0f, 5.5f), 270f),
-                F(FurnitureType.HandBasin, new Vector3(-8.65f, 0f, 4.5f), 270f),
-                F(FurnitureType.OfficeDesk, new Vector3(3f, 0f, 6.7f), 0f),
+                F(FurnitureType.HandBasin, new Vector3(-8.65f, 0f, 6.0f), 270f),
+                F(FurnitureType.HandBasin, new Vector3(-8.65f, 0f, 5.0f), 270f),
+                F(FurnitureType.OfficeDesk, new Vector3(1.5f, 0f, 5.4f), 0f),
             };
         }
 
@@ -637,7 +618,7 @@ namespace BarOwner.EditorTools
             for (int i = 0; i < spares.Length; i++)
             {
                 var keg = (GameObject)PrefabUtility.InstantiatePrefab(kegPrefab);
-                keg.transform.position = new Vector3(2.0f + i * 0.6f, CellarFloor + 0.31f, 10.6f);
+                keg.transform.position = new Vector3(-0.4f + i * 0.6f, CellarFloor + 0.31f, 10.6f);
                 var so = new SerializedObject(keg.GetComponent<Keg>());
                 so.FindProperty("startingDrink").intValue = (int)spares[i];
                 so.ApplyModifiedPropertiesWithoutUndo();
@@ -718,7 +699,7 @@ namespace BarOwner.EditorTools
             var ink = new Color(0.12f, 0.08f, 0.05f);
 
             // ---- North wall: staff noticeboard.
-            var north = new WallFrame(new Vector3(3f, 0f, 8.89f), Vector3.back);
+            var north = new WallFrame(new Vector3(1.5f, 0f, 8.89f), Vector3.back);
             var staffBoard = new GameObject("StaffBoard").transform;
             FramePanel(north, staffBoard, "Cork", 0f, 1.68f, 3.6f, 1.45f, m.Crate, 0.01f);
             FrameText(north, staffBoard, "Title", 0f, 2.27f, new Vector2(1200f, 60f), 44, "STAFF NOTICEBOARD", ink, bold: true);
@@ -766,7 +747,7 @@ namespace BarOwner.EditorTools
             SetRefs(sb, "weekdayHeaders", headers.Cast<Object>().ToArray());
 
             // ---- West wall: brewery orders + theme nights.
-            var west = new WallFrame(new Vector3(1.11f, 0f, 7f), Vector3.right);
+            var west = new WallFrame(new Vector3(-0.89f, 0f, 7f), Vector3.right);
             var orders = new GameObject("OrderBoard").transform;
             FramePanel(west, orders, "Backing", -1.1f, 1.33f, 1.0f, 1.25f, m.WoodDark, 0.01f);
             FrameText(west, orders, "Title", -1.1f, 1.85f, new Vector2(400f, 60f), 38, "BREWERY ORDERS", Color.white, bold: true);
@@ -803,13 +784,13 @@ namespace BarOwner.EditorTools
             }
 
             // ---- East wall: furniture catalogue + the builders.
-            var east = new WallFrame(new Vector3(4.89f, 0f, 7f), Vector3.left);
+            var east = new WallFrame(new Vector3(3.89f, 0f, 7f), Vector3.left);
             var shopGo = new GameObject("DecorShop");
             shopGo.AddComponent<NetworkObject>();
             var shop = shopGo.AddComponent<DecorShop>();
             var drop = new GameObject("DeliveryPoint").transform;
             drop.SetParent(shopGo.transform, false);
-            drop.position = new Vector3(7.2f, 0.3f, 4.0f);
+            drop.position = new Vector3(-2.2f, 0.3f, -7.3f); // furniture deliveries: on the pavement too
             SetRefs(shop, "prefabs", decorPrefabs.Select(p => (Object)p.GetComponent<NetworkObject>()).ToArray());
             SetRef(shop, "deliveryPoint", drop);
 
@@ -880,31 +861,9 @@ namespace BarOwner.EditorTools
             var barSpots = new Transform[0];
             var queueSpots = new Transform[0];
 
+            // Every seat comes from placed furniture now (Placeable seats), so there are no fixed ones.
             var seats = new List<Transform>();
             var seatExpansion = new List<int>();
-            void TableSeats(Vector3 table, int expansion, float distance = 1.05f)
-            {
-                foreach (var side in new[] { Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
-                {
-                    seats.Add(Marker($"Seat_{seats.Count}", table + side * distance, Quaternion.LookRotation(-side)));
-                    seatExpansion.Add(expansion);
-                }
-            }
-
-            foreach (var t in LoungeTables) TableSeats(t, (int)ExpansionId.Lounge);
-            TableSeats(GamesTable, (int)ExpansionId.GamesRoom);
-            foreach (var p in new[] { new Vector3(6.5f, 0f, -2.2f), new Vector3(6.5f, 0f, -4.8f), new Vector3(4.6f, 0f, -3.5f), new Vector3(8.3f, 0f, -3.5f) })
-            {
-                seats.Add(Marker($"Seat_{seats.Count}_Pool", p, Quaternion.LookRotation(PoolTable - p)));
-                seatExpansion.Add((int)ExpansionId.GamesRoom);
-            }
-            foreach (var t in GardenTables)
-                foreach (var (dx, dz) in new[] { (-0.5f, -1.0f), (0.5f, -1.0f), (-0.5f, 1.0f), (0.5f, 1.0f) })
-                {
-                    var p = t + new Vector3(dx, 0f, dz);
-                    seats.Add(Marker($"Seat_{seats.Count}_Garden", p, Quaternion.LookRotation(new Vector3(0f, 0f, -dz))));
-                    seatExpansion.Add((int)ExpansionId.BeerGarden);
-                }
 
             var so = new SerializedObject(director);
             so.FindProperty("customerPrefab").objectReferenceValue = customerPrefab.GetComponent<NetworkObject>();
@@ -958,12 +917,16 @@ namespace BarOwner.EditorTools
             var list = so.FindProperty("zones");
             var defs = new (string name, Bounds b, bool pub, int exp, bool outdoors)[]
             {
+                // The start: the snug (customers) and the back office + cellar stairs (staff).
                 ("Snug", new Bounds(new Vector3(-5f, 1.5f, -1.5f), new Vector3(8f, 3.2f, 9f)), true, -1, false),
-                ("Lounge", new Bounds(new Vector3(1.5f, 1.5f, -1.5f), new Vector3(5f, 3.2f, 9f)), true, (int)ExpansionId.Lounge, false),
-                ("GamesRoom", new Bounds(new Vector3(6.5f, 1.5f, -1.5f), new Vector3(5f, 3.2f, 9f)), true, (int)ExpansionId.GamesRoom, false),
+                ("Stairs", new Bounds(new Vector3(-2f, 1.5f, 6f), new Vector3(2f, 3.2f, 6f)), false, -1, false),
+                ("Office", new Bounds(new Vector3(1.5f, 1.5f, 6f), new Vector3(5f, 3.2f, 6f)), false, -1, false),
+                // Land to buy. Front units and the back-west room default to customer area, the back store to staff.
+                ("NextDoor", new Bounds(new Vector3(1.5f, 1.5f, -1.5f), new Vector3(5f, 3.2f, 9f)), true, (int)ExpansionId.LandNextDoor, false),
+                ("Corner", new Bounds(new Vector3(6.5f, 1.5f, -1.5f), new Vector3(5f, 3.2f, 9f)), true, (int)ExpansionId.LandCorner, false),
                 ("BeerGarden", new Bounds(new Vector3(13f, 1.5f, -1.5f), new Vector3(8f, 3.2f, 9f)), true, (int)ExpansionId.BeerGarden, true),
-                ("Toilets", new Bounds(new Vector3(-7.5f, 1.5f, 6f), new Vector3(3f, 3.2f, 6f)), true, (int)ExpansionId.Toilets, false),
-                ("BackOfHouse", new Bounds(new Vector3(1.5f, 1.5f, 6f), new Vector3(15f, 3.2f, 6f)), false, -1, false),
+                ("BackWest", new Bounds(new Vector3(-6f, 1.5f, 6f), new Vector3(6f, 3.2f, 6f)), true, (int)ExpansionId.LandBackWest, false),
+                ("BackEast", new Bounds(new Vector3(6.5f, 1.5f, 6f), new Vector3(5f, 3.2f, 6f)), false, (int)ExpansionId.LandBackEast, false),
                 ("Cellar", new Bounds(new Vector3(0.5f, -1.4f, 11.5f), new Vector3(7f, 2.6f, 5f)), false, -1, false),
             };
             list.arraySize = defs.Length;

@@ -23,6 +23,9 @@ namespace BarOwner.Building
         [SerializeField, Tooltip("What a brand-new pub starts with.")] private FurnitureSave[] defaultLayout;
         [SerializeField, Tooltip("Share of the price you get back when selling.")] private float sellBack = 0.5f;
 
+        [SerializeField, Tooltip("Furniture that came built-in with the old fixed rooms: saves from before land plots get it as placeable pieces.")]
+        private LegacyPiece[] legacyRoomFurniture;
+
         [Serializable]
         public struct FurnitureSave
         {
@@ -31,8 +34,15 @@ namespace BarOwner.Building
             public float yaw;
         }
 
+        [Serializable]
+        public struct LegacyPiece
+        {
+            public int expansion;
+            public FurnitureSave piece;
+        }
+
         /// <summary>Bumped when pieces that used to be fixed become placeable (old saves get the defaults added).</summary>
-        public const int LayoutVersion = 1;
+        public const int LayoutVersion = 2;
 
         private bool _layoutLoaded;
         private float _rebuildNavAt = -1f;
@@ -271,7 +281,7 @@ namespace BarOwner.Building
                 present.Add((FurnitureType)f.type);
             }
             // Saves from before these were placeable: give them the standard bar / toilets / office desk.
-            bool migrate = layoutVersion < LayoutVersion;
+            bool migrate = layoutVersion < 1;
             bool needBar = migrate && !present.Contains(FurnitureType.BarCounter);
             bool needToilets = migrate && !present.Contains(FurnitureType.ToiletCubicle) && !present.Contains(FurnitureType.HandBasin);
             bool needDesk = migrate && !present.Contains(FurnitureType.OfficeDesk);
@@ -283,6 +293,11 @@ namespace BarOwner.Building
                            || (needDesk && type == FurnitureType.OfficeDesk);
                 if (add) SpawnFurniture(type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
             }
+            // Saves from before land plots: rooms they'd bought came furnished, so keep that furniture.
+            if (layoutVersion < 2)
+                foreach (var l in legacyRoomFurniture ?? Array.Empty<LegacyPiece>())
+                    if (ExpansionManager.IsUnlocked((ExpansionId)l.expansion))
+                        SpawnFurniture((FurnitureType)l.piece.type, l.piece.position, Quaternion.Euler(0f, l.piece.yaw, 0f));
             QueueNavRebuild();
         }
     }

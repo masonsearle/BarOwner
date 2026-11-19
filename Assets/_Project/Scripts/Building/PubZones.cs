@@ -71,6 +71,39 @@ namespace BarOwner.Building
             return false;
         }
 
+        /// <summary>The plot of land this point is on (null = the starting building, or not inside at all).</summary>
+        public static ExpansionId? LandAt(Vector3 p)
+        {
+            if (Instance == null) return null;
+            foreach (var z in Instance.zones)
+                if (z.expansion >= 0 && Expansions.IsLand((ExpansionId)z.expansion) && z.bounds.Contains(p)) return (ExpansionId)z.expansion;
+            return null;
+        }
+
+        /// <summary>The area a plot covers (all its zones together).</summary>
+        public static bool LandBounds(ExpansionId id, out Bounds bounds)
+        {
+            bounds = default;
+            bool any = false;
+            if (Instance == null) return false;
+            foreach (var z in Instance.zones)
+            {
+                if (z.expansion != (int)id) continue;
+                if (!any) bounds = z.bounds; else bounds.Encapsulate(z.bounds);
+                any = true;
+            }
+            return any;
+        }
+
+        /// <summary>Every zone belonging to this plot (for outlining it in build mode).</summary>
+        public static bool LandContains(ExpansionId id, Vector3 p)
+        {
+            if (Instance == null) return false;
+            foreach (var z in Instance.zones)
+                if (z.expansion == (int)id && z.bounds.Contains(p)) return true;
+            return false;
+        }
+
         public static bool IsOpen(Zone z) => z.expansion < 0 || ExpansionManager.IsUnlocked((ExpansionId)z.expansion);
 
         private void OnDrawGizmosSelected()
