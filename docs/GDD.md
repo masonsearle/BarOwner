@@ -52,9 +52,11 @@ and as soon as an area is fully closed in (by your walls alone or against the pu
 windows count as wall, a door isn't needed) it becomes a **room**: a floor, ceiling/roof and ceiling light go
 in automatically, and it counts as indoors and customer area (paint it staff-only, put toilets in it,
 whatever). The bar room's east wall is ordinary wall pieces, so you can cut doorways (or windows) through
-into the rooms you build. Outdoor areas (a beer garden) come later with flooring.
+into the rooms you build. Lay patio, decking or gravel on open land (Floors/Walls tab) and it becomes an outdoor
+customer area: a beer garden, a smoking area.
 
-Upgrades on the builders' board in the office: glass trays (£80), office laptop (£250).
+Upgrades on the upgrades board in the office: night cleaner (£40 + £12 a night), glass trays (£80), office laptop (£250).
+The noticeboards themselves can be moved to any wall in build mode.
 
 Layout (x east, z north, street to the south): bar room x -9..-1, z -6..3; office x -9..-3, z 3..9; cellar stairs
 x -3..-1, z 3..9; cellar under the ground to the north (x -3..4, z 9..14). Keg and furniture deliveries are left
