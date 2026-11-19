@@ -43,7 +43,65 @@ namespace BarOwner.Economy
         private NetworkList<DaySummary> _history;
         public const int HistoryDays = 28;
 
-        private void Awake() => _history = new NetworkList<DaySummary>();
+        /// <summary>What customers have written about the pub (newest last).</summary>
+        public NetworkList<ReviewEntry> Reviews => _reviews;
+        private NetworkList<ReviewEntry> _reviews;
+        public const int MaxReviews = 30;
+        private int _reviewsToday, _reviewStarsToday;
+        private string _bestReview, _worstReview;
+        private int _bestStars = -1, _worstStars = 6;
+
+        private void Awake()
+        {
+            _history = new NetworkList<DaySummary>();
+            _reviews = new NetworkList<ReviewEntry>();
+        }
+
+        /// <summary>SERVER: a customer's left a review on their way out.</summary>
+        public void ServerAddReview(string name, int stars, string text, int day)
+        {
+            if (!IsServer) return;
+            stars = Mathf.Clamp(stars, 1, 5);
+            if (_reviews.Count >= MaxReviews) _reviews.RemoveAt(0);
+            _reviews.Add(new ReviewEntry { Name = new Unity.Collections.FixedString32Bytes(name), Stars = (byte)stars, Text = Clip(text), Day = day });
+            _reviewsToday++;
+            _reviewStarsToday += stars;
+            if (stars > _bestStars) { _bestStars = stars; _bestReview = $"{name}: \"{text}\""; }
+            if (stars < _worstStars) { _worstStars = stars; _worstReview = $"{name}: \"{text}\""; }
+        }
+
+        private static Unity.Collections.FixedString128Bytes Clip(string text)
+        {
+            if (text.Length > 110) text = text.Substring(0, 107) + "...";
+            return new Unity.Collections.FixedString128Bytes(text);
+        }
+
+        public ReviewEntry[] ServerGetReviews()
+        {
+            var result = new ReviewEntry[_reviews.Count];
+            for (int i = 0; i < _reviews.Count; i++) result[i] = _reviews[i];
+            return result;
+        }
+
+        public void ServerSetReviews(System.Collections.Generic.IEnumerable<ReviewEntry> reviews)
+        {
+            if (!IsServer) return;
+            _reviews.Clear();
+            if (reviews == null) return;
+            foreach (var r in reviews) if (_reviews.Count < MaxReviews) _reviews.Add(r);
+        }
+
+        /// <summary>Average stars of the recent reviews (0 if there aren't any).</summary>
+        public float AverageStars
+        {
+            get
+            {
+                if (_reviews == null || _reviews.Count == 0) return 0f;
+                float total = 0f;
+                foreach (var r in _reviews) total += r.Stars;
+                return total / _reviews.Count;
+            }
+        }
 
         /// <summary>DEBUG (editor / development builds): bump reputation for testing (wraps back to 0 after 5).</summary>
         [Rpc(SendTo.Server)]
@@ -124,6 +182,8 @@ namespace BarOwner.Economy
             if (IsServer) _reputation.Value = Mathf.Clamp(value, 0f, 5f);
         }
 
+        public static string Stars(int stars) => new string('*', Mathf.Clamp(stars, 0, 5)) + new string('-', 5 - Mathf.Clamp(stars, 0, 5));
+
         // ---------------------------------------------------------------- daily books (server)
 
         public void ServerBeginDay()
@@ -134,6 +194,10 @@ namespace BarOwner.Economy
             _refusedAtDoor = _underageAtDoor = _underageServed = _refusedUnderage = _wronglyRefused = 0;
             _troubleStarted = _troubleUnresolved = _ejected = _cutOff = _regularsHappy = _newRegulars = _regularsLost = 0;
             _openingBalance = BarTill.Instance != null ? BarTill.Instance.Pence : 0;
+            _reviewsToday = _reviewStarsToday = 0;
+            _bestReview = _worstReview = null;
+            _bestStars = -1;
+            _worstStars = 6;
         }
 
         public void ServerRecordSale(int pricePaid, int tip, bool shortPint)
@@ -202,7 +266,10 @@ namespace BarOwner.Economy
 
             float before = _reputation.Value;
             float ambienceBonus = customers > 0 && Atmosphere.Instance != null ? Atmosphere.Instance.Normalised * 0.15f : 0f;
-            float change = Mathf.Clamp(satisfaction * 0.5f + ambienceBonus, -0.5f, 0.6f);
+            // Word gets round: today's reviews pull reputation up or down a little more.
+            float reviewAverage = _reviewsToday > 0 ? (float)_reviewStarsToday / _reviewsToday : 0f;
+            float reviewEffect = _reviewsToday > 0 ? (reviewAverage - 3f) * 0.06f * Mathf.Min(1f, _reviewsToday / 4f) : 0f;
+            float change = Mathf.Clamp(satisfaction * 0.5f + ambienceBonus + reviewEffect, -0.5f, 0.6f);
             _reputation.Value = Mathf.Clamp(before + change, 0f, 5f);
 
             int income = _sales + _tips + _deposits + _gaming;
@@ -227,6 +294,12 @@ namespace BarOwner.Economy
                     : $"<color=#ffcc66>Served {_underageServed} under-18{(_underageServed > 1 ? "s" : "")}... got away with it this time</color>");
             if (_regularsHappy > 0 || _newRegulars > 0 || _regularsLost > 0)
                 sb.AppendLine($"Regulars     {_regularsHappy} happy · {_newRegulars} new{(_regularsLost > 0 ? $" · {_regularsLost} lost" : "")}");
+            if (_reviewsToday > 0)
+            {
+                sb.AppendLine($"Reviews      {_reviewsToday} new · average {reviewAverage:0.0} stars");
+                if (_bestReview != null && _bestStars >= 4) sb.AppendLine($"<size=22><color=#7fe07f>{Stars(_bestStars)}</color> <i>{_bestReview}</i></size>");
+                if (_worstReview != null && _worstStars <= 2) sb.AppendLine($"<size=22><color=#ff8866>{Stars(_worstStars)}</color> <i>{_worstReview}</i></size>");
+            }
             sb.AppendLine();
             sb.AppendLine($"Sales        {Money.Format(_sales)}");
             sb.AppendLine($"Tips         {Money.Format(_tips)}");
@@ -264,6 +337,27 @@ namespace BarOwner.Economy
 
         [Rpc(SendTo.Everyone)]
         private void DayReportRpc(string report) => DayReport?.Invoke(report);
+    }
+
+    /// <summary>One customer's review of the pub.</summary>
+    public struct ReviewEntry : INetworkSerializable, IEquatable<ReviewEntry>
+    {
+        public Unity.Collections.FixedString32Bytes Name;
+        public byte Stars;
+        public Unity.Collections.FixedString128Bytes Text;
+        public int Day;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref Name);
+            serializer.SerializeValue(ref Stars);
+            serializer.SerializeValue(ref Text);
+            serializer.SerializeValue(ref Day);
+        }
+
+        public bool Equals(ReviewEntry o) => Name.Equals(o.Name) && Stars == o.Stars && Text.Equals(o.Text) && Day == o.Day;
+        public override bool Equals(object obj) => obj is ReviewEntry o && Equals(o);
+        public override int GetHashCode() => Day ^ Stars;
     }
 
     /// <summary>One day's books, kept for the accounts page.</summary>

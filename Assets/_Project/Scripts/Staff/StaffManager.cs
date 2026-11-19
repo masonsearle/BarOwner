@@ -325,6 +325,7 @@ namespace BarOwner.Staff
                 {
                     _hired.RemoveAt(i);
                     DayClock.Instance?.ServerAnnounce($"{data.Name} has QUIT. \"You're working me into the ground!\"", 4.5f);
+                    Gossip.Add($"one of the bar staff walked out on the job, worked to the bone apparently");
                     continue;
                 }
                 if (before >= 30 && data.Morale < 30)

@@ -20,7 +20,7 @@ namespace BarOwner.UI
     /// </summary>
     public class LaptopScreen : MonoBehaviour
     {
-        private enum Tab { Staff, Prices, Orders, Events, Accounts }
+        private enum Tab { Staff, Prices, Orders, Events, Accounts, Reviews }
 
         private static LaptopScreen _instance;
 
@@ -111,7 +111,7 @@ namespace BarOwner.UI
                     var m = StaffManager.Instance;
                     if (m == null) break;
                     sb.Append(StaffManager.MaxStaff).Append('|');
-                    foreach (var s in m.Hired) sb.Append(s.Id).Append(s.Rota).Append(s.Morale).Append(s.Xp).Append(',');
+                    foreach (var s in m.Hired) sb.Append(s.Id).Append(s.Rota).Append(s.Morale).Append(s.Xp).Append(s.WagePence).Append(s.WantsPence).Append(s.SickDays).Append(',');
                     sb.Append('|');
                     foreach (var a in m.Applicants) sb.Append(a.Id).Append(',');
                     break;
@@ -128,6 +128,10 @@ namespace BarOwner.UI
                 case Tab.Events:
                     if (EventSchedule.Instance != null) sb.Append(EventSchedule.Instance.PackedSchedule);
                     if (DayClock.Instance != null) sb.Append('|').Append(DayClock.Instance.Day);
+                    break;
+                case Tab.Reviews:
+                    if (PubLedger.Instance != null) sb.Append(PubLedger.Instance.Reviews.Count).Append('|');
+                    if (DayClock.Instance != null) sb.Append(DayClock.Instance.Day);
                     break;
                 case Tab.Accounts:
                     if (PubLedger.Instance != null) sb.Append(PubLedger.Instance.History.Count).Append('|');
@@ -153,6 +157,7 @@ namespace BarOwner.UI
                 case Tab.Orders: title.text = $"ORDERS      <size=22>Till: {till}</size>"; BuildOrders(); break;
                 case Tab.Events: title.text = $"THEME NIGHTS      <size=22>Till: {till}</size>"; BuildEvents(); break;
                 case Tab.Accounts: title.text = $"ACCOUNTS      <size=22>Till: {till}</size>"; BuildAccounts(); break;
+                case Tab.Reviews: title.text = "REVIEWS      <size=22>what people are saying online</size>"; BuildReviews(); break;
             }
         }
 
@@ -264,6 +269,25 @@ namespace BarOwner.UI
                 AddLabel(row, $"{(d == today ? "<color=#ffd24d>> " : "")}<b>{StaffNames.Weekdays[d]}</b>{(d == today ? " (today)</color>" : "")}   {ThemeNights.Name(night)}{cost}", 640);
                 int day = d;
                 AddButton(row, "Change", 140, () => schedule.RequestCycleRpc(day), TabOn);
+            }
+        }
+
+        private void BuildReviews()
+        {
+            var ledger = PubLedger.Instance;
+            if (ledger == null) return;
+            var reviews = ledger.Reviews;
+            if (reviews.Count == 0)
+            {
+                AddLabel(Row(44), "<i>No reviews yet. Give people a night to remember (for the right reasons) and they'll write about it.</i>", 1200);
+                return;
+            }
+            AddLabel(Row(44), $"<b>Average {ledger.AverageStars:0.0} / 5</b> from the last {reviews.Count} reviews.  <size=18>Today's reviews nudge your reputation up or down.</size>", 1200);
+            for (int i = reviews.Count - 1, shown = 0; i >= 0 && shown < 12; i--, shown++)
+            {
+                var r = reviews[i];
+                string colour = r.Stars >= 4 ? "#7fe07f" : r.Stars <= 2 ? "#ff8866" : "#ffd24d";
+                AddLabel(Row(50), $"<color={colour}><b>{PubLedger.Stars(r.Stars)}</b></color>  <b>{r.Name}</b>  <size=17>day {r.Day}</size>\n<size=19><i>\"{r.Text}\"</i></size>", 1200);
             }
         }
 

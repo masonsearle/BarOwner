@@ -117,6 +117,35 @@ namespace BarOwner.Customers
         private Vector3 _faceDirection;
         private Vector3 _glassDropPoint;
         private Vector3 _seatPosition;
+
+        // How their night's going (0 miserable .. 1 having a great time): shown when you talk to them,
+        // decides tips, whether they stay for another and the review they leave.
+        private readonly NetworkVariable<float> _mood = new(0.6f);
+        public float Mood => _mood.Value;
+        private LifeEvent _lifeEvent;
+        private readonly List<string> _liked = new();
+        private readonly List<string> _gripes = new();
+        private float _nextMoodTick;
+
+        /// <summary>SERVER: something good or bad happened. Notes go into their review.</summary>
+        public void ServerAdjustMood(float delta, string note = null, string say = null)
+        {
+            if (!IsServer) return;
+            _mood.Value = Mathf.Clamp01(_mood.Value + delta);
+            if (!string.IsNullOrEmpty(note))
+            {
+                var list = delta >= 0f ? _liked : _gripes;
+                if (!list.Contains(note)) list.Add(note);
+            }
+            if (!string.IsNullOrEmpty(say)) ReactRpc(say);
+        }
+
+        private int ExtraDrinks => _lifeEvent switch
+        {
+            LifeEvent.Birthday => 2, LifeEvent.BrokeUp => 2, LifeEvent.Engaged => 1, LifeEvent.Promotion => 1, LifeEvent.LostJob => -1, _ => 0,
+        };
+
+        public LifeEvent Life => _lifeEvent;
         private bool _hasDestination;
         private int _drinksHad;
         private int _regularId = -1;
@@ -278,6 +307,20 @@ namespace BarOwner.Customers
                              * ThemeNights.PatienceMultiplier(Tonight) * traits.Patience * (IsRegular ? 1.3f : 1f);
             _patienceRate = 1f / patience;
             _priceTolerance = (0.95f + 0.4f * (float)rng.NextDouble()) * traits.PriceTolerance * (IsRegular ? 1.1f : 1f);
+
+            // Everyone walks in in a slightly different mood; what's going on in their life shows.
+            float mood = 0.55f + ((float)rng.NextDouble() - 0.5f) * 0.2f + (IsRegular ? 0.1f : 0f);
+            _lifeEvent = LifeEvent.None;
+            if (regular != null && regular.lifeEvent != 0 && DayClock.Instance != null && regular.eventUntilDay >= DayClock.Instance.Day)
+            {
+                _lifeEvent = (LifeEvent)regular.lifeEvent;
+                if (LifeEvents.Celebrating(_lifeEvent)) { mood += 0.2f; _priceTolerance *= 1.15f; }
+                if (LifeEvents.Down(_lifeEvent)) mood -= 0.15f;
+                if (_lifeEvent == LifeEvent.LostJob) _priceTolerance *= 0.85f;
+            }
+            _mood.Value = Mathf.Clamp01(mood);
+            _liked.Clear();
+            _gripes.Clear();
         }
 
         public void ServerQueueAt(Vector3 position)
@@ -380,10 +423,12 @@ namespace BarOwner.Customers
                         if (_bladder >= 1.3f && !_complainedNoLoo)
                         {
                             _complainedNoLoo = true;
-                            ReactRpc("You've got no TOILETS?! I'm going in the alley...");
+                            ServerAdjustMood(-0.15f, "no toilets", "You've got no TOILETS?! I'm going in the alley...");
                             _drinkUntil = Mathf.Min(_drinkUntil, Time.time + 4f); // and they won't stay long
                         }
                     }
+
+                    if (Time.time >= _nextMoodTick) ServerMoodTick();
 
                     // At closing time they neck it.
                     if (Time.time >= _drinkUntil || (clock != null && clock.Phase == PubPhase.ClosingUp))
@@ -557,6 +602,8 @@ namespace BarOwner.Customers
             var traits = Traits;
             _drunk.Value = Mathf.Min(1f, _drunk.Value + traits.DrunkPerPint * Random.Range(0.8f, 1.2f));
 
+            if (!IsSloshed) _mood.Value = Mathf.Min(1f, _mood.Value + 0.03f); // a pint or two cheers anyone up
+
             // The more they've had, the more ends up on the floor.
             if (_drunk.Value > 0.35f && Random.value < 0.35f * _drunk.Value)
             {
@@ -572,7 +619,7 @@ namespace BarOwner.Customers
             }
 
             // Another round? Happier people (and regulars) are more likely to stay; groups go home together.
-            bool fancyAnother = !closing && _drinksHad < traits.MaxDrinks && _worstMoodAtServe > 0.3f && !GroupHeadingHome()
+            bool fancyAnother = !closing && _drinksHad < traits.MaxDrinks + ExtraDrinks && _worstMoodAtServe > 0.3f && _mood.Value > 0.25f && !GroupHeadingHome()
                                 && Random.value < 0.75f - 0.15f * _drinksHad + (IsRegular ? 0.15f : 0f) + (_groupId.Value != 0 ? 0.1f : 0f);
             if (fancyAnother)
             {
@@ -768,6 +815,10 @@ namespace BarOwner.Customers
             if (!IsServer || _state.Value == CustomerState.Leaving) return;
             ReactRpc(byBouncer ? "Alright, alright, I'm going!" : "Get your hands off me! I'm going!");
             PubLedger.Instance?.ServerRecordEjected();
+            Gossip.Add($"{FirstName} got chucked out of here");
+            foreach (var c in All)
+                if (c != this && c.IsSpawned && c._state.Value == CustomerState.Drinking && (c.transform.position - transform.position).sqrMagnitude < 36f)
+                    c.ServerAdjustMood(0.04f, "they deal with troublemakers"); // the room relaxes
             Leave(RegularsBook.VisitOutcome.Ejected);
         }
 
@@ -780,6 +831,7 @@ namespace BarOwner.Customers
 
         private void Leave(RegularsBook.VisitOutcome outcome)
         {
+            MaybeWriteReview(outcome);
             RecordVisit(outcome);
             EndActivity(goBackToSeat: false);
             if (_holding.Value != DrinkType.None)
@@ -828,6 +880,64 @@ namespace BarOwner.Customers
             }
         }
 
+        // ---------------------------------------------------------------- mood + reviews (server)
+
+        public string FirstName => DisplayName.Split(' ')[0];
+
+        /// <summary>Every so often while they're drinking: the room rubs off on them.</summary>
+        private void ServerMoodTick()
+        {
+            _nextMoodTick = Time.time + 15f;
+            float ambience = Atmosphere.Instance != null ? Atmosphere.Instance.Normalised : 0.3f;
+            float target = 0.3f + 0.55f * ambience;
+            _mood.Value = Mathf.Clamp01(_mood.Value + (target - _mood.Value) * 0.12f);
+            if (ambience > 0.65f) ServerAdjustMood(0f, "lovely atmosphere");
+            else if (ambience < 0.2f) ServerAdjustMood(-0.02f, "a bit grim inside");
+
+            foreach (var spill in Bar.Spill.All)
+                if (spill != null && (spill.transform.position - transform.position).sqrMagnitude < 9f)
+                {
+                    ServerAdjustMood(-0.03f, "beer all over the floor");
+                    break;
+                }
+            foreach (var c in All)
+                if (c != null && c != this && c.IsTroublemaker && (c.transform.position - transform.position).sqrMagnitude < 64f)
+                {
+                    ServerAdjustMood(-0.05f, "some idiot kicking off");
+                    break;
+                }
+            if (Tonight != ThemeNight.None && _mood.Value > 0.6f) ServerAdjustMood(0f, $"great {ThemeNights.Name(Tonight).ToLowerInvariant()} night");
+        }
+
+        /// <summary>On the way out: maybe tell the internet about it. Great and awful nights get written up most.</summary>
+        private void MaybeWriteReview(RegularsBook.VisitOutcome outcome)
+        {
+            if (_reviewWritten || outcome == RegularsBook.VisitOutcome.Refused || Identity.IsUnderage) return;
+            _reviewWritten = true;
+            float mood = _mood.Value;
+            float chance = 0.22f + Mathf.Abs(mood - 0.5f) * 0.7f;
+            switch (outcome)
+            {
+                case RegularsBook.VisitOutcome.WalkedOut: _gripes.Insert(0, "waited forever and gave up"); mood -= 0.3f; chance += 0.2f; break;
+                case RegularsBook.VisitOutcome.PricedOut: _gripes.Insert(0, "daylight robbery prices"); mood -= 0.2f; chance += 0.15f; break;
+                case RegularsBook.VisitOutcome.CutOff: _gripes.Insert(0, "refused to serve me"); mood -= 0.3f; break;
+                case RegularsBook.VisitOutcome.Ejected: _gripes.Insert(0, "heavy-handed staff"); mood -= 0.4f; break;
+            }
+            if (LifeEvents.Celebrating(_lifeEvent) && mood > 0.5f) _liked.Add(_lifeEvent == LifeEvent.Birthday ? "had a great birthday here" : "perfect for a celebration");
+            if (Random.value > chance) return;
+
+            int stars = Mathf.Clamp(Mathf.RoundToInt(0.6f + Mathf.Clamp01(mood) * 4.8f), 1, 5);
+            string text = ReviewWriter.Write(stars, _liked, _gripes);
+            var clock = DayClock.Instance;
+            var parts = DisplayName.Split(' ');
+            string reviewer = parts.Length > 1 && parts[parts.Length - 1].Length > 0 ? $"{parts[0]} {parts[parts.Length - 1][0]}." : parts[0];
+            PubLedger.Instance?.ServerAddReview(reviewer, stars, text, clock != null ? clock.Day : 0);
+            if (stars <= 1) Gossip.Add("someone gave this place one star online");
+            else if (stars >= 5 && Random.value < 0.5f) Gossip.Add("this place got a five-star review");
+        }
+
+        private bool _reviewWritten;
+
         // ---------------------------------------------------------------- chatting (server)
 
         /// <summary>SERVER: say something in a moment (a reply in a conversation).</summary>
@@ -862,6 +972,9 @@ namespace BarOwner.Customers
             (string a, string b) = argue ? Chatter.PickArgument()
                 : stranger && !_met.Contains(partner.NetworkObjectId) ? Chatter.PickIntroduction()
                 : Chatter.PickChat(_type.Value, couple);
+            if (!argue && !(stranger && !_met.Contains(partner.NetworkObjectId)) && Random.value < 0.25f && Gossip.TryChat(out var ga, out var gb))
+                (a, b) = (ga, gb);
+            if (argue) { ServerAdjustMood(-0.06f); partner.ServerAdjustMood(-0.06f); }
             if (stranger)
             {
                 _met.Add(partner.NetworkObjectId);
@@ -963,6 +1076,8 @@ namespace BarOwner.Customers
                 case TalkTopic.HowsYourNight:
                     bool waiting = _state.Value == CustomerState.Ordering || _state.Value == CustomerState.Queueing;
                     line = Chatter.HowsYourNight(waiting ? _patience.Value : 1f, _drunk.Value, IsTroublemaker, _drinksHad);
+                    if (!IsTroublemaker && _mood.Value < 0.3f && _gripes.Count > 0) line = $"Honestly? Not great. {char.ToUpperInvariant(_gripes[0][0])}{_gripes[0].Substring(1)}.";
+                    else if (!IsTroublemaker && Random.value < 0.35f && Gossip.TryPick(out var news)) line += $" Here, did you hear {news}?";
                     break;
                 case TalkTopic.Opinion:
                     if (IsTroublemaker) { line = Shout("This place is a DUMP, that's what I think!"); break; }
@@ -989,6 +1104,7 @@ namespace BarOwner.Customers
                 case TalkTopic.AboutYou:
                     line = IsTroublemaker ? Shout("None of your business!")
                         : id.IsFake && Random.value < 0.4f ? $"I'm... {id.CardAge}. Definitely {id.CardAge}. At uni."
+                        : _lifeEvent != LifeEvent.None && Random.value < 0.7f ? Chatter.Slur(LifeEvents.Line(_lifeEvent), _drunk.Value)
                         : Chatter.Slur(Chatter.AboutMe(id, IsRegular, _visits.Value), _drunk.Value);
                     break;
                 case TalkTopic.AskToLeave:
@@ -1085,6 +1201,7 @@ namespace BarOwner.Customers
             if (refusal != null)
             {
                 _patience.Value = Mathf.Max(0.05f, _patience.Value - refusePenalty);
+                ServerAdjustMood(-0.05f, glass.IsDirty ? "tried to give me a dirty glass" : null);
                 ReactRpc(refusal);
                 return;
             }
@@ -1119,7 +1236,8 @@ namespace BarOwner.Customers
                 // Quick, full, fairly-priced pints earn tips: the happier they were, the likelier.
                 float bonus = (staff != null ? staff.CharmTipBonus : 0f) + ThemeNights.TipBonus(Tonight)
                               + (Atmosphere.Instance != null ? Atmosphere.Instance.Normalised * 0.1f : 0f);
-                float chance = (0.15f + 0.35f * _patience.Value + bonus) * traits.Tips * (IsRegular ? 1.5f : 1f);
+                if (LifeEvents.Celebrating(_lifeEvent)) bonus += 0.2f;
+                float chance = (0.15f + 0.35f * _patience.Value + bonus) * traits.Tips * (IsRegular ? 1.5f : 1f) * (0.6f + 0.8f * _mood.Value);
                 if (feelsCheap && Random.value < chance)
                 {
                     tip = Mathf.Max(10, Mathf.RoundToInt(price * 0.1f * traits.Tips / 10f) * 10);
@@ -1141,6 +1259,12 @@ namespace BarOwner.Customers
             ReactRpc($"{line}  (+{Money.Format(paid + tip)})");
 
             _worstMoodAtServe = Mathf.Min(_worstMoodAtServe, shortPint ? _patience.Value * 0.6f : _patience.Value);
+            // How the service felt.
+            if (_patience.Value > 0.65f) ServerAdjustMood(0.06f, staff == null ? "the landlord's quick at the bar" : "quick service");
+            else if (_patience.Value < 0.3f) ServerAdjustMood(-0.12f, "waited ages to get served");
+            if (shortPint) ServerAdjustMood(-0.08f, "short-changed on pints");
+            if (feelsCheap) ServerAdjustMood(0.02f, "fair prices");
+            else ServerAdjustMood(-0.05f, "pricey pints");
             _lastDrink = wanted;
             bool atTable = _state.Value == CustomerState.WaitingAtTable;
             _wants.Value = DrinkType.None;

@@ -29,6 +29,8 @@ namespace BarOwner.Customers
             public int visits;
             public int seed;                       // their identity (face, licence) stays the same every visit
             public List<int> friends = new();      // other regulars they know
+            public int lifeEvent;                  // LifeEvent going on in their life (0 = nothing much)
+            public int eventUntilDay;              // ...until this day
         }
 
         public enum VisitOutcome { Happy, Meh, WalkedOut, PricedOut, CutOff, Ejected, Refused }
@@ -58,7 +60,9 @@ namespace BarOwner.Customers
             if (UnityEngine.Random.value > share) return null;
 
             float total = 0f;
-            var weights = candidates.Select(r => r.loyalty * CustomerTypes.ArrivalWeight((CustomerType)r.type, hour, night)).ToList();
+            // Something to celebrate (or drown)? They're more likely to be in.
+            var weights = candidates.Select(r => r.loyalty * CustomerTypes.ArrivalWeight((CustomerType)r.type, hour, night)
+                                                 * (r.lifeEvent != 0 ? 3f : 1f)).ToList();
             total = weights.Sum();
             if (total <= 0f) return null;
             float roll = UnityEngine.Random.value * total;
@@ -141,7 +145,21 @@ namespace BarOwner.Customers
             return free.Count == 0 ? null : Arrive(free[UnityEngine.Random.Range(0, free.Count)]);
         }
 
-        public void ServerOnDayEnded() => _inPub.Clear();
+        public void ServerOnDayEnded()
+        {
+            _inPub.Clear();
+            // Life goes on: now and then something happens to one of the regulars (and everyone hears about it).
+            int today = DayClock.Instance != null ? DayClock.Instance.Day : 0;
+            foreach (var r in _regulars)
+            {
+                if (r.lifeEvent != 0 && r.eventUntilDay < today) r.lifeEvent = 0;
+                if (r.lifeEvent != 0 || UnityEngine.Random.value > 0.05f) continue;
+                var e = LifeEvents.Roll();
+                r.lifeEvent = (int)e;
+                r.eventUntilDay = today + (e == LifeEvent.Birthday ? 2 : 5);
+                Gossip.Add(LifeEvents.News(r.name.Split(' ')[0], e));
+            }
+        }
 
         // ---------------------------------------------------------------- saving
 

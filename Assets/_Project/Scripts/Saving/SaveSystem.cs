@@ -188,6 +188,7 @@ namespace BarOwner.Saving
                 rooms = RoomPainter.Instance != null ? RoomPainter.Instance.ServerExport() : Array.Empty<RoomCell>(),
                 furniture = BuildManager.Instance != null ? BuildManager.Instance.ServerExport() : Array.Empty<BuildManager.FurnitureSave>(),
                 history = ledger != null ? ledger.ServerGetHistory() : Array.Empty<DaySummary>(),
+                reviews = ledger != null ? ledger.ServerGetReviews().Select(r => new ReviewSave { name = r.Name.ToString(), stars = r.Stars, text = r.Text.ToString(), day = r.Day }).ToArray() : Array.Empty<ReviewSave>(),
                 expansions = ExpansionManager.Instance != null ? ExpansionManager.Instance.UnlockedMask : 0,
                 eventSchedule = EventSchedule.Instance != null ? EventSchedule.Instance.PackedSchedule : 0,
                 decor = DecorItem.All.Where(d => d != null && d.IsSpawned)
@@ -285,6 +286,11 @@ namespace BarOwner.Saving
             if (data.hasFurniture) BuildManager.Instance?.ServerImport(data.furniture, data.layoutVersion); // older saves keep the default layout
             RoomPainter.Instance?.ServerImport(data.rooms);
             PubLedger.Instance?.ServerSetHistory(data.history);
+            PubLedger.Instance?.ServerSetReviews((data.reviews ?? Array.Empty<ReviewSave>()).Select(r => new ReviewEntry
+            {
+                Name = new Unity.Collections.FixedString32Bytes(r.name ?? ""), Stars = (byte)Mathf.Clamp(r.stars, 1, 5),
+                Text = new Unity.Collections.FixedString128Bytes(r.text ?? ""), Day = r.day,
+            }));
             EventSchedule.Instance?.ServerSetPackedSchedule(data.eventSchedule);
             if (DecorShop.Instance != null)
                 foreach (var d in data.decor ?? Array.Empty<DecorSave>())
@@ -322,6 +328,7 @@ namespace BarOwner.Saving
             public RoomCell[] rooms;
             public BuildManager.FurnitureSave[] furniture;
             public DaySummary[] history;
+            public ReviewSave[] reviews;
             public DecorSave[] decor;
         }
 
@@ -331,6 +338,15 @@ namespace BarOwner.Saving
             public int type;
             public Vector3 position;
             public Quaternion rotation;
+        }
+
+        [Serializable]
+        private class ReviewSave
+        {
+            public string name;
+            public int stars;
+            public string text;
+            public int day;
         }
 
         [Serializable]

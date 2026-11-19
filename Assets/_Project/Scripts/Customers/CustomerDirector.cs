@@ -478,6 +478,7 @@ namespace BarOwner.Customers
             ServerReleaseToilet(c);
             _toiletOccupants[best] = c;
             spot = best.UseSpot;
+            if (best.IsDirty) c.ServerAdjustMood(-0.15f, "the toilets were filthy", Random.value < 0.5f ? "Urgh! Does nobody clean these?" : "The STATE of this toilet...");
             best.ServerAddMess(0.1f + 0.15f * c.Drunkenness); // every visit leaves its mark (more when they've had a few)
             return true;
         }

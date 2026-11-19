@@ -49,10 +49,10 @@ namespace BarOwner.EditorTools
                 return go.GetComponent<Button>();
             }
 
-            string[] tabs = { "Staff & rota", "Prices", "Orders", "Theme nights", "Accounts" };
+            string[] tabs = { "Staff & rota", "Prices", "Orders", "Theme nights", "Accounts", "Reviews" };
             var tabButtons = new Button[tabs.Length];
             for (int i = 0; i < tabs.Length; i++)
-                tabButtons[i] = MakeButton(tabs[i], screen.transform, new Vector2(0f, 1f), new Vector2(130f + i * 230f, -100f), new Vector2(220f, 46f), 22);
+                tabButtons[i] = MakeButton(tabs[i], screen.transform, new Vector2(0f, 1f), new Vector2(120f + i * 200f, -100f), new Vector2(190f, 46f), 22);
             var close = MakeButton("Close  [Tab / Esc]", screen.transform, new Vector2(1f, 1f), new Vector2(-150f, -100f), new Vector2(250f, 46f), 20);
             close.GetComponent<Image>().color = new Color(0.9f, 0.45f, 0.4f);
 

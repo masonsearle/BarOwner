@@ -200,6 +200,10 @@ namespace BarOwner.UI
                 : string.Join(", ", mates.Select(m => m.DisplayName.Split(' ')[0])) + " (mates)";
             sb.AppendLine($"<b>With</b>         {with}");
             sb.AppendLine($"<b>State</b>        {StateWord(c)}");
+            float mood = c.Mood;
+            string moodWord = mood >= 0.8f ? "<color=#7fe07f>Having a great night</color>" : mood >= 0.6f ? "<color=#b6e07f>Happy</color>"
+                : mood >= 0.4f ? "Alright" : mood >= 0.25f ? "<color=#ffc15a>Fed up</color>" : "<color=#ff6b5a>Miserable</color>";
+            sb.AppendLine($"<b>Mood</b>         {moodWord}");
             notes.text = sb.ToString();
 
             // Asking someone to leave is for troublemakers, kids and the hammered.
