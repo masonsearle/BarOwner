@@ -140,6 +140,20 @@ namespace BarOwner.Customers
             if (!string.IsNullOrEmpty(say)) ReactRpc(say);
         }
 
+        /// <summary>How likely they are to stand rather than sit (lads at the bar, pensioners want a chair).</summary>
+        private float StandChance => _type.Value switch
+        {
+            CustomerType.Lad => 0.45f, CustomerType.SportsFan => 0.4f, CustomerType.Student => 0.35f,
+            CustomerType.OfficeWorker => 0.3f, CustomerType.Local => 0.2f, _ => 0.05f,
+        };
+
+        private bool MatesStanding()
+        {
+            foreach (var m in Mates())
+                if (m != null && m._state.Value == CustomerState.Drinking && !m._seated) return true;
+            return false;
+        }
+
         private int ExtraDrinks => _lifeEvent switch
         {
             LifeEvent.Birthday => 2, LifeEvent.BrokeUp => 2, LifeEvent.Engaged => 1, LifeEvent.Promotion => 1, LifeEvent.LostJob => -1, _ => 0,
@@ -1280,8 +1294,26 @@ namespace BarOwner.Customers
                 return;
             }
 
-            _seated = _director.ServerTakeSeat(this, out Vector3 seat, out Vector3 face, out Vector3 glassDrop);
-            if (_seated)
+            // Not everyone wants a seat: some stand about with their mates or by the bar.
+            bool stand = Random.value < StandChance || MatesStanding();
+            Vector3 seat = default, face = default, glassDrop = default;
+            bool placed = false;
+            _seated = false;
+            if (!stand && _director.ServerTakeSeat(this, out seat, out face, out glassDrop))
+            {
+                _seated = placed = true;
+            }
+            else if (_director.ServerTakeStandingSpot(this, out seat, out face))
+            {
+                placed = true;
+                glassDrop = seat + face.normalized * 0.35f + Vector3.up * 0.1f; // the empty ends up by their feet
+            }
+            else if (stand && _director.ServerTakeSeat(this, out seat, out face, out glassDrop))
+            {
+                _seated = placed = true; // nowhere to stand: sit down after all
+            }
+
+            if (placed)
             {
                 _faceDirection = face;
                 _glassDropPoint = glassDrop;
@@ -1359,7 +1391,15 @@ namespace BarOwner.Customers
             }
         }
 
-        private void OnStateChanged(CustomerState previous, CustomerState current) => RefreshVisuals();
+        private void OnStateChanged(CustomerState previous, CustomerState current)
+        {
+            RefreshVisuals();
+            if (current == CustomerState.CausingTrouble && previous != CustomerState.CausingTrouble)
+                PubAlerts.Raise($"Trouble! {DisplayName} is kicking off", AlertKind.Danger);
+        }
+
+        /// <summary>How much longer they'll wait (1 = just arrived, 0 = storming out).</summary>
+        public float Patience => _patience.Value;
         private void OnWantsChanged(DrinkType previous, DrinkType current) => RefreshVisuals();
         private void OnHoldingChanged(DrinkType previous, DrinkType current) => RefreshVisuals();
         private void OnLookChanged(int previous, int current) => ApplyLook();

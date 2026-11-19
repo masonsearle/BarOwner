@@ -176,10 +176,11 @@ namespace BarOwner.Customers
                 var p = _pendingArrivals[i];
                 if (Time.time < p.at) continue;
                 _pendingArrivals.RemoveAt(i);
-                if (accepting) SpawnOne(p.type, p.regular, p.groupId, p.kind, p.surnameSeed, Random.Range(int.MinValue, int.MaxValue));
+                if (accepting && _active.Count < PubCapacity.Capacity) SpawnOne(p.type, p.regular, p.groupId, p.kind, p.surnameSeed, Random.Range(int.MinValue, int.MaxValue));
             }
 
-            if (!accepting || _active.Count >= maxCustomers || Time.time < _nextSpawnAt) return;
+            // Never more in than the place holds (see PubCapacity): the rest go elsewhere.
+            if (!accepting || _active.Count >= Mathf.Min(maxCustomers, PubCapacity.Capacity) || Time.time < _nextSpawnAt) return;
 
             SpawnArrival(clock.Hour);
             // Word gets around: a 5-star pub draws customers ~2.5x as often as a 0-star dive.
@@ -434,6 +435,76 @@ namespace BarOwner.Customers
             return StandingPosition();
         }
 
+        // ---------------------------------------------------------------- standing about
+
+        private readonly Dictionary<Customer, Vector3> _standing = new();
+
+        /// <summary>
+        /// SERVER: somewhere to stand with a drink: next to their mates if they're stood up, otherwise near the
+        /// bar or anywhere in a customer area, clear of furniture, the bar queue and other people.
+        /// </summary>
+        public bool ServerTakeStandingSpot(Customer c, out Vector3 position, out Vector3 facing)
+        {
+            position = facing = Vector3.zero;
+            ServerReleaseStanding(c);
+            var floor = PubCapacity.CustomerFloor;
+            if (floor.Count == 0) return false;
+
+            // Who to stand with: a mate who's already standing.
+            Vector3? near = null;
+            foreach (var pair in _standing)
+                if (pair.Key != null && pair.Key != c && c.GroupId != 0 && pair.Key.GroupId == c.GroupId) { near = pair.Value; break; }
+            var bars = BarSpots();
+
+            for (int attempt = 0; attempt < 30; attempt++)
+            {
+                Vector3 p;
+                if (near.HasValue && attempt < 15)
+                {
+                    Vector2 ring = Random.insideUnitCircle.normalized * Random.Range(0.8f, 1.3f);
+                    p = near.Value + new Vector3(ring.x, 0f, ring.y);
+                    if (!PubZones.IsPublic(p + Vector3.up)) continue;
+                }
+                else p = floor[Random.Range(0, floor.Count)] + new Vector3(Random.Range(-0.2f, 0.2f), 0f, Random.Range(-0.2f, 0.2f));
+
+                if (!StandingClear(p, c, bars)) continue;
+                if (!NavMesh.SamplePosition(p, out var hit, 0.4f, NavMesh.AllAreas)) continue;
+                position = hit.position;
+                // Face their mate, or the nearest bit of bar, or just somewhere.
+                Vector3 look = near ?? NearestBarSpot(position, bars) ?? (position + Random.insideUnitSphere);
+                facing = look - position;
+                facing.y = 0f;
+                if (facing.sqrMagnitude < 0.01f) facing = Vector3.forward;
+                _standing[c] = position;
+                return true;
+            }
+            return false;
+        }
+
+        private bool StandingClear(Vector3 p, Customer c, List<Transform> bars)
+        {
+            int mask = ~((1 << Player.GameLayers.PlayerIndex) | (1 << Player.GameLayers.NpcIndex) | (1 << 2) | (1 << 10));
+            if (Physics.CheckSphere(p + Vector3.up * 0.9f, 0.32f, mask, QueryTriggerInteraction.Ignore)) return false;
+            foreach (var b in bars) if (b != null && (b.position - p).sqrMagnitude < 1.6f * 1.6f) return false; // keep the bar clear
+            foreach (var pair in _standing) if (pair.Key != c && (pair.Value - p).sqrMagnitude < 0.75f * 0.75f) return false;
+            return true;
+        }
+
+        private static Vector3? NearestBarSpot(Vector3 from, List<Transform> bars)
+        {
+            Vector3? best = null;
+            float bestDistance = 6f * 6f;
+            foreach (var b in bars)
+            {
+                if (b == null) continue;
+                float d = (b.position - from).sqrMagnitude;
+                if (d < bestDistance) { bestDistance = d; best = b.position; }
+            }
+            return best;
+        }
+
+        public void ServerReleaseStanding(Customer c) => _standing.Remove(c);
+
         public Vector3 StandingPosition()
         {
             Vector3 centre = standingArea != null ? standingArea.position : ExitPosition;
@@ -498,6 +569,7 @@ namespace BarOwner.Customers
         {
             ServerReleaseToilet(c);
             ServerReleaseBarSpot(c);
+            ServerReleaseStanding(c);
             if (_queue.Remove(c)) ShuffleQueueForward();
             foreach (var s in _seats)
                 if (s.Occupant == c) s.Occupant = null;

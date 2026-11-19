@@ -84,8 +84,12 @@ namespace BarOwner.Staff
             _props = new MaterialPropertyBlock();
         }
 
+        /// <summary>Staff working right now (every machine: the HUD counts them).</summary>
+        public static readonly List<StaffWorker> All = new();
+
         public override void OnNetworkSpawn()
         {
+            All.Add(this);
             _name.OnValueChanged += (_, v) => { if (nameTag != null) nameTag.text = v.ToString(); };
             _status.OnValueChanged += (_, v) => { if (statusText != null) statusText.text = v.ToString(); };
             _carrying.OnValueChanged += (_, _) => RefreshGlass();
@@ -105,6 +109,7 @@ namespace BarOwner.Staff
 
         public override void OnNetworkDespawn()
         {
+            All.Remove(this);
             if (IsServer) { ReturnGlassToStock(); StopWashing(); }
             if (IsServer && _manager != null)
             {

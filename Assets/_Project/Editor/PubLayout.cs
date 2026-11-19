@@ -150,7 +150,7 @@ namespace BarOwner.EditorTools
             // A new pub starts empty: just the bar room's east wall (placeable, so you can knock doorways
             // through to rooms you build) and the office desk. The bar, tables, toilets... are up to you.
             var defaults = new List<BuildManager.FurnitureSave>(BarRoomEastWall()) { OfficeDesk() };
-            defaults.AddRange(DefaultBoards());
+            // No boards: you put them up yourself before the first night (the first of each is free).
             BuildBuildSystem(m, defaults, BarDefaults());
 
             Prop(furniture, "rugDoormat", new Vector3(-5f, 0.005f, -5.4f), 0f, new Vector3(1.2f, 0.02f, 0.7f), m.Dark, collider: false);

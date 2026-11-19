@@ -1,0 +1,194 @@
+using System.Collections.Generic;
+using System.Text;
+using BarOwner.Bar;
+using BarOwner.Building;
+using BarOwner.Customers;
+using BarOwner.Day;
+using BarOwner.Economy;
+using BarOwner.Staff;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace BarOwner.UI
+{
+    /// <summary>
+    /// The at-a-glance pub panel (top right, [I] to hide): pints left on each line and spare kegs, how full the pub
+    /// is against its capacity, how happy people are, glasses, staff, toilets and spills, plus "you need more X"
+    /// warnings worked out from <see cref="PubCapacity"/>. It also raises the alerts nothing else knows about
+    /// (keg low/dry, out of glasses, pub full, mood falling). Reads synced state only, so it works on every machine.
+    /// </summary>
+    public class PubStatusPanel : MonoBehaviour
+    {
+        [SerializeField] private GameObject panel;
+        [SerializeField] private Text bodyText;
+        [SerializeField] private float refreshSeconds = 0.5f;
+        [SerializeField] private float lowKegPints = 5f;
+
+        private bool _hidden;
+        private float _nextRefresh;
+        private readonly StringBuilder _sb = new();
+
+        // Alert edge-detection (null = not seen yet, so joining never spams alerts).
+        private readonly Dictionary<KegSocket, float> _lastPints = new();
+        private bool? _outOfGlasses, _full, _grumpy;
+
+        private const string Good = "#8fe388", Warn = "#ffcc55", Bad = "#ff6b5e", Dim = "#bfb4a0";
+
+        private void Awake()
+        {
+            if (bodyText != null) bodyText.supportRichText = true;
+            if (panel != null) panel.SetActive(false);
+        }
+
+        private void Update()
+        {
+            var kb = Keyboard.current;
+            if (kb != null && kb.iKey.wasPressedThisFrame && !Cursor.visible) _hidden = !_hidden;
+
+            bool live = PubLedger.Instance != null && PubLedger.Instance.IsSpawned;
+            if (panel != null) panel.SetActive(live && !_hidden && !Cursor.visible);
+            if (!live || Time.unscaledTime < _nextRefresh) return;
+            _nextRefresh = Time.unscaledTime + refreshSeconds;
+
+            bool open = DayClock.Instance != null && DayClock.Instance.Phase != PubPhase.Closed;
+            string text = Build(open);
+            if (bodyText != null && panel != null && panel.activeSelf)
+            {
+                bodyText.text = text;
+                var rt = (RectTransform)panel.transform;
+                rt.sizeDelta = new Vector2(rt.sizeDelta.x, bodyText.preferredHeight + 28f);
+            }
+        }
+
+        private static string C(string colour, string s) => $"<color={colour}>{s}</color>";
+
+        private string Build(bool open)
+        {
+            _sb.Clear();
+
+            // ---- Beer
+            _sb.Append("<b>ON TAP</b>\n");
+            bool anyLine = false;
+            foreach (var s in KegSocket.All)
+            {
+                if (s == null || !s.IsSpawned) continue;
+                anyLine = true;
+                float pints = s.IsConnected ? s.Pints : 0f;
+                string colour = pints <= 0.05f ? Bad : pints <= lowKegPints ? Warn : Good;
+                string amount = !s.IsConnected ? "no keg" : pints <= 0.05f ? "EMPTY" : $"{Mathf.FloorToInt(pints)} pints";
+                _sb.Append($"  {Drinks.Name(s.Line)}: {C(colour, amount)}  {Meter(pints / Keg.Capacity)}\n");
+                CheckKeg(s, pints);
+            }
+            if (!anyLine) _sb.Append(C(Dim, "  no beer lines yet\n"));
+
+            var spares = new Dictionary<DrinkType, int>();
+            foreach (var k in Keg.All)
+                if (k != null && k.IsSpawned && !k.IsEmpty) spares[k.Drink] = spares.TryGetValue(k.Drink, out int n) ? n + 1 : 1;
+            _sb.Append("  Spare kegs: ");
+            if (spares.Count == 0) _sb.Append(C(Warn, "none: order more on the laptop"));
+            else
+            {
+                bool first = true;
+                foreach (var kv in spares) { _sb.Append(first ? "" : ", ").Append($"{kv.Value} {Drinks.Name(kv.Key).ToLowerInvariant()}"); first = false; }
+            }
+            _sb.Append('\n');
+
+            // ---- Customers
+            int capacity = PubCapacity.Capacity;
+            int inside = 0, unhappy = 0;
+            float moodSum = 0f;
+            foreach (var c in Customer.All)
+            {
+                if (c == null || !c.IsSpawned) continue;
+                inside++;
+                moodSum += c.Mood;
+                if (c.Mood < 0.35f) unhappy++;
+            }
+            _sb.Append("\n<b>PUNTERS</b>\n");
+            string fullColour = inside >= capacity ? Bad : inside >= capacity * 0.85f ? Warn : Good;
+            _sb.Append($"  In: {C(fullColour, $"{inside} / {capacity}")}  {C(Dim, $"({PubCapacity.Area:0} m² of floor)")}\n");
+            if (inside > 0)
+            {
+                float mood = moodSum / inside;
+                string word = mood >= 0.7f ? "Loving it" : mood >= 0.5f ? "Content" : mood >= 0.35f ? "Grumbling" : "Fed up";
+                _sb.Append($"  Mood: {C(mood >= 0.5f ? Good : mood >= 0.35f ? Warn : Bad, word)}  {Meter(mood)}");
+                if (unhappy > 0) _sb.Append(C(Bad, $"  {unhappy} unhappy"));
+                _sb.Append('\n');
+                Edge(ref _grumpy, open && mood < 0.4f, "The mood's turning sour: check queues, glasses, toilets and prices", AlertKind.Warning);
+            }
+            float rep = PubLedger.Instance.Reputation;
+            _sb.Append($"  Reputation: {C(Warn, Stars(rep))} {C(Dim, $"({rep:0.0})")}\n");
+            Edge(ref _full, open && inside >= capacity, $"The pub's full ({capacity}): new punters are being turned away. Build more room!", AlertKind.Info);
+
+            // ---- Behind the bar
+            _sb.Append("\n<b>BAR</b>\n");
+            if (GlassSink.Instance != null && GlassSink.Instance.IsSpawned)
+            {
+                int clean = GlassSink.Instance.Clean, dirty = GlassSink.Instance.Dirty;
+                _sb.Append($"  Glasses: {C(clean == 0 ? Bad : clean < 4 ? Warn : Good, $"{clean} clean")}, {C(dirty > 6 ? Warn : Dim, $"{dirty} dirty")}\n");
+                Edge(ref _outOfGlasses, open && clean == 0, "Out of clean glasses: wash up or buy a box", AlertKind.Danger);
+            }
+            int bartenders = 0, otherStaff = 0;
+            foreach (var w in StaffWorker.All)
+            {
+                if (w == null) continue;
+                if (w.Role == StaffRole.Bartender) bartenders++; else otherStaff++;
+            }
+            _sb.Append($"  Staff on: {bartenders} behind the bar, {otherStaff} on the floor\n");
+            int spills = 0;
+            foreach (var s in Spill.All) if (s != null) spills++;
+            int dirtyLoos = ToiletCubicle.DirtyCount;
+            if (spills > 0 || dirtyLoos > 0)
+                _sb.Append("  ").Append(C(Warn, $"{spills} spill{(spills == 1 ? "" : "s")}, {dirtyLoos} dirty loo{(dirtyLoos == 1 ? "" : "s")}")).Append('\n');
+
+            // ---- What a pub this size needs
+            int seats = 0;
+            foreach (var _ in Placeable.AllSeats()) seats++;
+            int toilets = 0;
+            foreach (var t in ToiletCubicle.All) if (t != null && t.Usable) toilets++;
+            int seatsWanted = PubCapacity.SeatsWanted, toiletsNeeded = PubCapacity.ToiletsNeeded;
+            int barNeeded = PubCapacity.BarStaffFor(Mathf.Max(inside, open ? 0 : capacity));
+            _sb.Append($"\n<b>FOR {capacity} PEOPLE</b>\n");
+            _sb.Append($"  Seats: {C(seats >= seatsWanted ? Good : Warn, $"{seats} / {seatsWanted}")}  {C(Dim, "the rest stand")}\n");
+            _sb.Append($"  Toilets: {C(toilets >= toiletsNeeded ? Good : Bad, $"{toilets} / {toiletsNeeded}")}\n");
+            _sb.Append($"  Bar staff: {C(bartenders + 1 >= barNeeded ? Good : Warn, $"{bartenders} + you / {barNeeded}")}\n");
+
+            var missing = BuildManager.MissingBoards();
+            if (missing.Count > 0)
+                _sb.Append('\n').Append(C(Bad, $"Put up {missing.Count} noticeboard{(missing.Count == 1 ? "" : "s")} before opening ([B] → Loos/Office, first one free)")).Append('\n');
+
+            _sb.Append(C(Dim, "\n[I] hide"));
+            return _sb.ToString();
+        }
+
+        private void CheckKeg(KegSocket s, float pints)
+        {
+            bool seen = _lastPints.TryGetValue(s, out float before);
+            _lastPints[s] = pints;
+            if (!seen || !s.IsConnected) return;
+            string name = Drinks.Name(s.Line);
+            if (before > 0.05f && pints <= 0.05f) PubAlerts.Raise($"The {name.ToLowerInvariant()} has run dry: change the keg in the cellar", AlertKind.Danger);
+            else if (before > lowKegPints && pints <= lowKegPints) PubAlerts.Raise($"{name} running low: {Mathf.FloorToInt(pints)} pints left", AlertKind.Warning);
+        }
+
+        /// <summary>Raise once when a condition becomes true (not on the first look, so joining doesn't spam).</summary>
+        private static void Edge(ref bool? state, bool now, string message, AlertKind kind)
+        {
+            if (state.HasValue && !state.Value && now) PubAlerts.Raise(message, kind);
+            state = now;
+        }
+
+        private static string Meter(float t)
+        {
+            int filled = Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(t) * 10f), 0, 10);
+            return C(Dim, "[" + new string('|', filled) + new string('.', 10 - filled) + "]");
+        }
+
+        private static string Stars(float rep)
+        {
+            int full = Mathf.Clamp(Mathf.RoundToInt(rep), 0, 5);
+            return new string('*', full) + new string('-', 5 - full);
+        }
+    }
+}

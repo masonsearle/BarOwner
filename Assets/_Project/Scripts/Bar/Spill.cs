@@ -28,5 +28,7 @@ namespace BarOwner.Bar
         }
 
         protected override void ServerCleaned() => NetworkObject.Despawn();
+
+        public override void OnNetworkSpawn() => UI.PubAlerts.Raise("Spillage! Someone's dropped their pint: grab a mop (hold E)", UI.AlertKind.Warning);
     }
 }

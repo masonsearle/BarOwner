@@ -696,6 +696,7 @@ namespace BarOwner.EditorTools
             SetRef(hud, "moneyText", money);
             SetRef(hud, "moneyGainText", moneyGain);
 
+            BuildStatusAndAlerts(canvasGo.transform, font);
             BuildTalkPanel(canvasGo.transform, font);
             BuildLaptopScreen(canvasGo.transform, font);
             BuildBuildModeUI(canvasGo.transform, font);
@@ -725,6 +726,39 @@ namespace BarOwner.EditorTools
             repGo.GetComponent<Image>().color = new Color(1f, 0.85f, 0.4f, 0.85f);
             repGo.GetComponentInChildren<Text>().text = "+0.5 rep (debug, F10)";
             SetRef(hud, "debugReputationButton", repGo.GetComponent<Button>());
+        }
+
+        /// <summary>The pub status panel (right, under the money) and the alert feed (left, under the net status).</summary>
+        private static void BuildStatusAndAlerts(Transform canvas, Font font)
+        {
+            var panel = UiElement<Image>("PubStatus", canvas, new Vector2(1f, 1f), new Vector2(-24f, -222f), new Vector2(430f, 520f));
+            panel.rectTransform.pivot = new Vector2(1f, 1f);
+            panel.color = new Color(0.06f, 0.045f, 0.03f, 0.62f);
+            var body = UiElement<Text>("Body", panel.transform, new Vector2(0f, 1f), new Vector2(16f, -14f), new Vector2(400f, 480f));
+            body.rectTransform.pivot = new Vector2(0f, 1f);
+            body.font = font;
+            body.fontSize = 19;
+            body.lineSpacing = 1.05f;
+            body.alignment = TextAnchor.UpperLeft;
+            body.horizontalOverflow = HorizontalWrapMode.Wrap;
+            body.verticalOverflow = VerticalWrapMode.Overflow;
+            body.color = new Color(1f, 0.95f, 0.85f);
+            body.supportRichText = true;
+            var status = canvas.gameObject.AddComponent<PubStatusPanel>();
+            SetRef(status, "panel", panel.gameObject);
+            SetRef(status, "bodyText", body);
+
+            var feed = UiElement<Text>("AlertFeed", canvas, new Vector2(0f, 1f), new Vector2(24f, -130f), new Vector2(760f, 260f));
+            feed.rectTransform.pivot = new Vector2(0f, 1f);
+            feed.font = font;
+            feed.fontSize = 25;
+            feed.fontStyle = FontStyle.Bold;
+            feed.alignment = TextAnchor.UpperLeft;
+            feed.supportRichText = true;
+            feed.color = Color.white;
+            feed.gameObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.85f);
+            var alerts = canvas.gameObject.AddComponent<PubAlertFeed>();
+            SetRef(alerts, "feedText", feed);
         }
 
         // ------------------------------------------------------------------ helpers

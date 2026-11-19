@@ -118,12 +118,14 @@ namespace BarOwner.UI
             closeButton.onClick.AddListener(Exit);
             RoomPainter.Changed += MarkOverlayDirty;
             RoomBuilder.Changed += MarkOverlayDirty;
+            Placeable.SeatsChanged += MarkCatalogueDirty;
         }
 
         private void OnDestroy()
         {
             RoomPainter.Changed -= MarkOverlayDirty;
             RoomBuilder.Changed -= MarkOverlayDirty;
+            Placeable.SeatsChanged -= MarkCatalogueDirty;
             if (_instance == this) _instance = null;
         }
 
@@ -133,6 +135,10 @@ namespace BarOwner.UI
         }
 
         private void MarkOverlayDirty() => _overlayDirty = true;
+
+        // Prices can change as things are placed (the first of each board is free): redraw the list when idle.
+        private bool _catalogueDirty;
+        private void MarkCatalogueDirty() => _catalogueDirty = true;
 
         // ---------------------------------------------------------------- enter / leave
 
@@ -164,6 +170,7 @@ namespace BarOwner.UI
             else if (_ghost != null) UpdateGhost(kb, mouse, overUi);
             else
             {
+                if (_catalogueDirty) { _catalogueDirty = false; SetTab(_tab); }
                 SetStatus("Pick something from the catalogue, or click something to move it.");
                 if (!overUi && mouse.leftButton.wasPressedThisFrame) TryPickUp(mouse);
             }
@@ -289,7 +296,9 @@ namespace BarOwner.UI
                             : kind == PlacementKind.Furniture || type == FurnitureType.Dartboard;
                         if (!listed) continue;
                         var t = type;
-                        AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Money.Format(FurnitureCatalog.PricePence(t))}</size>", () => StartBuying(t, null));
+                        int price = BuildManager.CurrentPrice(t);
+                        string cost = price == 0 ? "<color=#1d6b3a><b>FREE</b> (your first)</color>" : Money.Format(price);
+                        AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{cost}</size>", () => StartBuying(t, null));
                     }
                     break;
                 case Tab.Decor:
@@ -350,12 +359,31 @@ namespace BarOwner.UI
             MakeGhost(prefab);
         }
 
+        /// <summary>Boards and the dartboard are thin and flat on a wall: hard to click from above, so pick the one nearest the mouse.</summary>
+        private static Placeable WallMountNear(Vector3 floorPoint, float range)
+        {
+            Placeable best = null;
+            float bestDistance = range * range;
+            foreach (var p in Placeable.All)
+            {
+                if (p == null || !p.IsSpawned || p.IsDecor || p.Placement != PlacementKind.WallMount) continue;
+                Vector3 d = p.transform.position - floorPoint;
+                d.y = 0f;
+                if (d.sqrMagnitude < bestDistance) { bestDistance = d.sqrMagnitude; best = p; }
+            }
+            return best;
+        }
+
         private void TryPickUp(Mouse mouse)
         {
             Ray ray = buildCamera.ScreenPointToRay(mouse.position.ReadValue());
             int mask = buildCamera.cullingMask & ~((1 << GameLayers.PlayerIndex) | (1 << GameLayers.NpcIndex));
-            if (!Physics.Raycast(ray, out var hit, 80f, mask, QueryTriggerInteraction.Ignore)) return;
-            var placeable = hit.collider.GetComponentInParent<Placeable>();
+            Placeable placeable = MouseOnFloor(mouse, out Vector3 floorPoint) ? WallMountNear(floorPoint, 0.6f) : null;
+            if (placeable == null)
+            {
+                if (!Physics.Raycast(ray, out var hit, 80f, mask, QueryTriggerInteraction.Ignore)) return;
+                placeable = hit.collider.GetComponentInParent<Placeable>();
+            }
             if (placeable == null || !placeable.IsSpawned) return;
             var grab = placeable.GetComponent<Interaction.Grabbable>();
             if (grab != null && grab.IsHeld) { SetStatus("Someone's carrying that"); return; }
@@ -455,7 +483,7 @@ namespace BarOwner.UI
             SetGhostValid(_ghostValid);
 
             string what = _moving != null ? $"Moving the {_moving.DisplayName.ToLowerInvariant()}  ·  [X] sell for {Money.Format(_moving.PricePence / 2)}"
-                : _buyingFurniture.HasValue ? $"{FurnitureCatalog.Name(_buyingFurniture.Value)}  {Money.Format(FurnitureCatalog.PricePence(_buyingFurniture.Value))} each  ·  {FurnitureCatalog.Hint(_buyingFurniture.Value)}"
+                : _buyingFurniture.HasValue ? $"{FurnitureCatalog.Name(_buyingFurniture.Value)}  {(BuildManager.CurrentPrice(_buyingFurniture.Value) == 0 ? "FREE" : Money.Format(BuildManager.CurrentPrice(_buyingFurniture.Value)))}  ·  {FurnitureCatalog.Hint(_buyingFurniture.Value)}"
                 : $"{DecorCatalog.Name(_buyingDecor.Value)}  {Money.Format(DecorCatalog.PricePence(_buyingDecor.Value))}";
             if (_dragStart.HasValue) what = $"{RunLength(_dragStart.Value, point)} m of wall  ·  " + what;
             SetStatus(_ghostValid || _dragStart.HasValue ? what : $"<color=#ff8866>{reason}</color>  ·  {what}");

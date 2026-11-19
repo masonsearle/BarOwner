@@ -194,19 +194,5 @@ namespace BarOwner.EditorTools
             }
             SetRefs(board.gameObject.AddComponent<PriceBoard>(), "labels", labels.Cast<Object>().ToArray());
         }
-
-        /// <summary>Where the boards hang in a new pub's office.</summary>
-        private static BuildManager.FurnitureSave[] DefaultBoards() => new[]
-        {
-            Board(FurnitureType.StaffBoard, new Vector3(-6f, 0f, 8.89f), 180f),      // office north wall
-            Board(FurnitureType.OrderBoard, new Vector3(-8.89f, 0f, 4.9f), 90f),     // office west wall
-            Board(FurnitureType.EventsBoard, new Vector3(-8.89f, 0f, 6.8f), 90f),
-            Board(FurnitureType.CatalogueBoard, new Vector3(-5.05f, 0f, 3.11f), 0f), // office south wall
-            Board(FurnitureType.UpgradesBoard, new Vector3(-6.85f, 0f, 3.11f), 0f),
-            Board(FurnitureType.PriceBoard, new Vector3(-3.11f, 0f, 7f), 270f),      // office east wall
-        };
-
-        private static BuildManager.FurnitureSave Board(FurnitureType type, Vector3 position, float yaw) =>
-            new() { type = (int)type, position = position, yaw = yaw };
     }
 }

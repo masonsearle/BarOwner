@@ -100,6 +100,15 @@ namespace BarOwner.Day
         public void RequestOpenRpc()
         {
             if (_phase.Value != PubPhase.Closed) return;
+            // You can't run a pub without your noticeboards: hire, order and price from them.
+            var missing = Building.BuildManager.MissingBoards();
+            if (missing.Count > 0)
+            {
+                var names = new System.Collections.Generic.List<string>();
+                foreach (var t in missing) names.Add(Building.FurnitureCatalog.Name(t).ToLowerInvariant());
+                AnnounceRpc($"Put up your {string.Join(", ", names)} first (build mode [B], Loos/Office tab: the first of each is free)", 5f);
+                return;
+            }
             _minutes.Value = openHour * 60f;
             PubLedger.Instance?.ServerBeginDay();
             EventSchedule.Instance?.ServerOnDayStarted(_day.Value);

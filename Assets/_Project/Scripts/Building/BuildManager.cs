@@ -107,13 +107,13 @@ namespace BarOwner.Building
                 DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
                 return;
             }
-            int price = FurnitureCatalog.PricePence(type);
-            if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, position))
+            int price = CurrentPrice(type);
+            if (price > 0 && (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, position)))
             {
                 DayClock.Instance?.ServerAnnounce($"Can't afford a {FurnitureCatalog.Name(type).ToLowerInvariant()} ({Money.Format(price)})", 2.5f);
                 return;
             }
-            PubLedger.Instance?.ServerRecordDecorPurchase(price);
+            if (price > 0) PubLedger.Instance?.ServerRecordDecorPurchase(price);
             SpawnFurniture(type, position, rotation);
             QueueNavRebuild();
         }
@@ -315,6 +315,21 @@ namespace BarOwner.Building
                 if (p != null && p.IsSpawned && !p.IsDecor)
                     list.Add(new FurnitureSave { type = (int)p.Furniture, position = p.transform.position, yaw = p.transform.eulerAngles.y, finish = (int)p.Finish });
             return list.ToArray();
+        }
+
+        /// <summary>What it costs right now: your first of each noticeboard is free.</summary>
+        public static int CurrentPrice(FurnitureType type) =>
+            FurnitureCatalog.IsBoard(type) && !Placeable.Any(type) ? 0 : FurnitureCatalog.PricePence(type);
+
+        /// <summary>The boards you can't run the pub without: put these up before the first night.</summary>
+        public static readonly FurnitureType[] EssentialBoards = { FurnitureType.StaffBoard, FurnitureType.OrderBoard, FurnitureType.PriceBoard };
+
+        /// <summary>Which essential boards are still missing (empty = good to open).</summary>
+        public static List<FurnitureType> MissingBoards()
+        {
+            var missing = new List<FurnitureType>();
+            foreach (var t in EssentialBoards) if (!Placeable.Any(t)) missing.Add(t);
+            return missing;
         }
 
         private static int CountOf(FurnitureType type)

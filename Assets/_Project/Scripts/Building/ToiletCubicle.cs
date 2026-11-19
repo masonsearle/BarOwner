@@ -63,6 +63,7 @@ namespace BarOwner.Building
         private void OnMessChanged(float previous, float current)
         {
             if (messVisual != null) messVisual.SetActive(current >= DirtyAt);
+            if (previous < DirtyAt && current >= DirtyAt) UI.PubAlerts.Raise("A toilet needs cleaning: customers are noticing", UI.AlertKind.Warning);
         }
 
         /// <summary>SERVER: someone's used it.</summary>
