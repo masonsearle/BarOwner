@@ -111,7 +111,7 @@ namespace BarOwner.UI
                     var m = StaffManager.Instance;
                     if (m == null) break;
                     sb.Append(StaffManager.MaxStaff).Append('|');
-                    foreach (var s in m.Hired) sb.Append(s.Id).Append(s.Rota).Append(s.Morale).Append(',');
+                    foreach (var s in m.Hired) sb.Append(s.Id).Append(s.Rota).Append(s.Morale).Append(s.Xp).Append(',');
                     sb.Append('|');
                     foreach (var a in m.Applicants) sb.Append(a.Id).Append(',');
                     break;
@@ -170,7 +170,8 @@ namespace BarOwner.UI
                 var traits = StaffPersonalities.Of(s.Kind);
                 var row = Row(54);
                 string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : "<color=#ff6b5a>fed up</color>";
-                AddLabel(row, $"<b>{s.Name}</b>  <size=17>{StaffNames.RoleName(s.JobRole)} · {traits.Name} · {Money.Format(s.WagePence)}/shift · {mood}\n" +
+                int toNext = StaffLevels.ShiftsToNext(s.Xp);
+                AddLabel(row, $"<b>{s.Name}</b>  <size=17>{StaffNames.RoleName(s.JobRole)} · Lv{s.Level} {StaffLevels.Name(s.Level)}{(toNext > 0 ? $" ({toNext} to go)" : "")} · {traits.Name} · {Money.Format(s.WagePence)} · {mood}\n" +
                            $"Spd {s.Speed} Chm {s.Charm} Hon {s.Honesty} · wants {traits.MaxShifts} shifts · this week {s.WeekShifts}</size>", 560);
                 for (int d = 0; d < 7; d++)
                 {
@@ -193,7 +194,7 @@ namespace BarOwner.UI
                 string offDays = "";
                 for (int d = 0; d < 7; d++) if (a.PrefersOff(d)) offDays += (offDays.Length > 0 ? "/" : "") + StaffNames.Weekdays[d];
                 var row = Row(54);
-                AddLabel(row, $"<b>{a.Name}</b>  <size=17>{StaffNames.RoleName(a.JobRole)} · {traits.Name} · {Money.Format(a.WagePence)}/shift\n" +
+                AddLabel(row, $"<b>{a.Name}</b>  <size=17>{StaffNames.RoleName(a.JobRole)} · Lv{a.Level} {StaffLevels.Name(a.Level)} · {traits.Name} · {Money.Format(a.WagePence)}/shift\n" +
                            $"Spd {a.Speed} Chm {a.Charm} Hon {a.Honesty} · wants {traits.MaxShifts} shifts{(offDays.Length > 0 ? $" · prefers {offDays} off" : "")} · <i>{traits.Blurb}</i></size>", 1000);
                 int id = a.Id;
                 var hire = AddButton(row, full ? "Full" : "Hire", 120, () => m.RequestHireRpc(id), TabOn);

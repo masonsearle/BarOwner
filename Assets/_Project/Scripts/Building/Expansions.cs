@@ -9,6 +9,7 @@ namespace BarOwner.Building
         BeerGarden = 3,
         Kitchen = 4,
         Laptop = 5,
+        Trays = 6,
     }
 
     /// <summary>Price, reputation needed and prerequisites for each expansion.</summary>
@@ -16,7 +17,7 @@ namespace BarOwner.Building
     {
         public static readonly ExpansionId[] All =
         {
-            ExpansionId.Toilets, ExpansionId.Laptop, ExpansionId.Lounge, ExpansionId.GamesRoom, ExpansionId.BeerGarden, ExpansionId.Kitchen,
+            ExpansionId.Toilets, ExpansionId.Trays, ExpansionId.Laptop, ExpansionId.Lounge, ExpansionId.GamesRoom, ExpansionId.BeerGarden, ExpansionId.Kitchen,
         };
 
         public static string Name(ExpansionId id) => id switch
@@ -27,6 +28,7 @@ namespace BarOwner.Building
             ExpansionId.BeerGarden => "Beer garden",
             ExpansionId.Kitchen => "Kitchen",
             ExpansionId.Laptop => "Office laptop",
+            ExpansionId.Trays => "Glass trays",
             _ => id.ToString(),
         };
 
@@ -37,6 +39,7 @@ namespace BarOwner.Building
             ExpansionId.GamesRoom => "Pool and darts: big ambience boost, more tables",
             ExpansionId.BeerGarden => "Lots of outdoor seating",
             ExpansionId.Kitchen => "Ready for food (coming soon)",
+            ExpansionId.Trays => "Staff carry 3 more glasses at a time",
             ExpansionId.Laptop => "Run the pub from the office: staff, rota, prices, orders, accounts. +2 staff slots",
             _ => "",
         };
@@ -49,6 +52,7 @@ namespace BarOwner.Building
             ExpansionId.BeerGarden => 90000,
             ExpansionId.Kitchen => 120000,
             ExpansionId.Laptop => 25000,
+            ExpansionId.Trays => 8000,
             _ => 0,
         };
 
@@ -60,6 +64,7 @@ namespace BarOwner.Building
             ExpansionId.BeerGarden => 2.5f,
             ExpansionId.Kitchen => 3f,
             ExpansionId.Laptop => 1f,
+            ExpansionId.Trays => 0.5f,
             _ => 0f,
         };
 

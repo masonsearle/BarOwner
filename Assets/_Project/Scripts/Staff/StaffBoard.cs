@@ -86,11 +86,12 @@ namespace BarOwner.Staff
             string offDays = "";
             for (int d = 0; d < 7; d++) if (s.PrefersOff(d)) offDays += (offDays.Length > 0 ? "/" : "") + StaffNames.Weekdays[d];
             string prefs = $"{traits.Name} · wants {traits.MaxShifts} shifts{(offDays.Length > 0 ? $" · {offDays} off" : "")}";
+            string level = $"Lv{s.Level} {StaffLevels.Name(s.Level)}";
             if (applicant)
-                return $"<b>{s.Name}</b> ({role})  {Money.Format(s.WagePence)}/shift\n<size=20>{stats}</size>\n<size=18><i>{prefs}. {traits.Blurb}</i></size>";
+                return $"<b>{s.Name}</b> ({role}, {level})  {Money.Format(s.WagePence)}/shift\n<size=20>{stats}</size>\n<size=18><i>{prefs}. {traits.Blurb}</i></size>";
 
             string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : "<color=#ff6b5a>fed up</color>";
-            return $"<b>{s.Name}</b> <size=18>{role}</size>  {Money.Format(s.WagePence)}  <size=18>Mood: {mood}</size>\n" +
+            return $"<b>{s.Name}</b> <size=18>{role} · {level}</size>  {Money.Format(s.WagePence)}  <size=18>Mood: {mood}</size>\n" +
                    $"<size=18>Spd {s.Speed} · Chm {s.Charm} · Hon {s.Honesty} · {prefs} · {s.RotaCount} on rota</size>";
         }
     }

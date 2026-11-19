@@ -307,6 +307,22 @@ namespace BarOwner.EditorTools
             liquid.SetActive(false);
             glass.SetActive(false);
 
+            // A tray held out in front, for carrying several glasses (up to 6 shown).
+            var tray = Primitive(PrimitiveType.Cylinder, "CarriedTray", root.transform, new Vector3(0f, 1.0f, 0.42f),
+                new Vector3(0.42f, 0.01f, 0.42f), m.Metal, keepCollider: false);
+            var trayGlasses = new GameObject[6];
+            for (int i = 0; i < trayGlasses.Length; i++)
+            {
+                float angle = i * Mathf.PI * 2f / 5f;
+                Vector3 local = i == 5 ? Vector3.zero : new Vector3(Mathf.Cos(angle) * 0.12f, 0f, Mathf.Sin(angle) * 0.12f);
+                var g = Primitive(PrimitiveType.Cylinder, $"TrayGlass_{i}", root.transform, new Vector3(0f, 1.085f, 0.42f) + local,
+                    new Vector3(0.085f, 0.075f, 0.085f), m.Glass, keepCollider: false);
+                g.transform.SetParent(tray.transform, true);
+                g.SetActive(false);
+                trayGlasses[i] = g;
+            }
+            tray.SetActive(false);
+
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var nameCanvas = WorldCanvas("NameTag", root.transform, new Vector3(0f, 2.12f, 0f), new Vector2(400f, 50f), 0.004f);
             var nameTag = UiElement<Text>("Text", nameCanvas, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(400f, 50f));
@@ -332,6 +348,8 @@ namespace BarOwner.EditorTools
             SetRef(worker, "carriedGlass", glass);
             SetRef(worker, "carriedLiquid", liquid.transform);
             SetRef(worker, "carriedLiquidRenderer", liquid.GetComponent<Renderer>());
+            SetRef(worker, "carriedTray", tray);
+            SetRefs(worker, "trayGlasses", trayGlasses);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, StaffPrefabPath);
             Object.DestroyImmediate(root);

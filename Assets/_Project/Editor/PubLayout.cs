@@ -864,8 +864,8 @@ namespace BarOwner.EditorTools
             for (int i = 0; i < Expansions.All.Length; i++)
             {
                 var id = Expansions.All[i];
-                float v = 1.98f - i * 0.215f;
-                var swatch = FrameButton(east, builders, $"Job_{id}", 0.85f, v, 1.45f, 0.19f, m.Ceiling);
+                float v = 1.99f - i * 0.19f;
+                var swatch = FrameButton(east, builders, $"Job_{id}", 0.85f, v, 1.45f, 0.17f, m.Ceiling);
                 var label = FrameText(east, builders, $"Label_{id}", 0.85f, v, new Vector2(700f, 100f), 26, "", ink, align: TextAnchor.MiddleLeft, offset: 0.05f);
                 var so = new SerializedObject(swatch.AddComponent<ExpansionButton>());
                 so.FindProperty("id").intValue = (int)id;

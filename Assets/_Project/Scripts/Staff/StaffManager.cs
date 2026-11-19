@@ -62,6 +62,14 @@ namespace BarOwner.Staff
         public Vector3 SecurityPosition => securitySpot != null ? securitySpot.position : transform.position;
         public Vector3 DoorCheckPosition => doorCheckSpot != null ? doorCheckSpot.position : SecurityPosition + Vector3.left;
 
+        /// <summary>SERVER: is a porter working right now? (Bar staff then leave the glass-collecting to them.)</summary>
+        public bool ServerHasPorterOnShift()
+        {
+            foreach (var w in _workers)
+                if (w != null && w.IsSpawned && w.Role == StaffRole.Porter) return true;
+            return false;
+        }
+
         /// <summary>SERVER: a bouncer free to check IDs at the door, or null (customers walk straight in).</summary>
         public StaffWorker ServerFindDoorman()
         {
@@ -181,6 +189,10 @@ namespace BarOwner.Staff
                 }
 
                 data.WeekShifts++;
+                int levelBefore = data.Level;
+                if (data.Xp < ushort.MaxValue) data.Xp++;
+                if (data.Level > levelBefore)
+                    DayClock.Instance?.ServerAnnounce($"{data.Name} is now {StaffLevels.Name(data.Level)} (level {data.Level})!", 3.5f);
                 _hired[i] = data;
                 _workedToday.Add(data);
                 onShift++;

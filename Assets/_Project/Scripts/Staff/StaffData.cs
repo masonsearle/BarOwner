@@ -28,6 +28,9 @@ namespace BarOwner.Staff
         public byte PrefOff;     // days they'd rather not work (bit 0 = Monday)
         public byte Morale;      // 0..100
         public byte WeekShifts;  // shifts worked since Monday
+        public ushort Xp;        // shifts worked in total (experience)
+
+        public int Level => StaffLevels.LevelOf(Xp);
 
         public StaffRole JobRole => (StaffRole)Role;
         public StaffPersonality Kind => (StaffPersonality)Personality;
@@ -53,12 +56,13 @@ namespace BarOwner.Staff
             serializer.SerializeValue(ref PrefOff);
             serializer.SerializeValue(ref Morale);
             serializer.SerializeValue(ref WeekShifts);
+            serializer.SerializeValue(ref Xp);
         }
 
         public bool Equals(StaffData other) =>
             Id == other.Id && Name.Equals(other.Name) && Speed == other.Speed && Charm == other.Charm &&
             Honesty == other.Honesty && WagePence == other.WagePence && Rota == other.Rota && Role == other.Role &&
-            Personality == other.Personality && PrefOff == other.PrefOff && Morale == other.Morale && WeekShifts == other.WeekShifts;
+            Personality == other.Personality && PrefOff == other.PrefOff && Morale == other.Morale && WeekShifts == other.WeekShifts && Xp == other.Xp;
 
         public override bool Equals(object obj) => obj is StaffData other && Equals(other);
         public override int GetHashCode() => Id;
@@ -68,6 +72,7 @@ namespace BarOwner.Staff
     {
         Bartender = 0,
         Bouncer = 1,
+        Porter = 2,  // collects glasses, washes up, racks: never serves
     }
 
     public enum StaffPersonality : byte
@@ -111,9 +116,48 @@ namespace BarOwner.Staff
         public static PersonalityTraits Of(StaffPersonality p) => Table[(int)p];
     }
 
+    /// <summary>
+    /// Experience: every shift worked counts. Higher levels work a bit faster and carry more glasses
+    /// at once (trays from the builders' board add more on top).
+    /// </summary>
+    public static class StaffLevels
+    {
+        private static readonly int[] Thresholds = { 0, 3, 8, 15, 25 }; // shifts needed for level 1..5
+        private static readonly string[] Names = { "Trainee", "Junior", "Regular", "Experienced", "Veteran" };
+
+        public const int MaxLevel = 5;
+
+        public static int LevelOf(int xp)
+        {
+            int level = 1;
+            for (int i = 1; i < Thresholds.Length; i++) if (xp >= Thresholds[i]) level = i + 1;
+            return level;
+        }
+
+        public static string Name(int level) => Names[UnityEngine.Mathf.Clamp(level, 1, MaxLevel) - 1];
+
+        /// <summary>Shifts until the next level, or 0 at max.</summary>
+        public static int ShiftsToNext(int xp)
+        {
+            int level = LevelOf(xp);
+            return level >= MaxLevel ? 0 : Thresholds[level] - xp;
+        }
+
+        /// <summary>Glasses carried at once: 1 / 2 / 2 / 3 / 3, plus 3 with trays.</summary>
+        public static int GlassCapacity(int level, bool trays) => 1 + UnityEngine.Mathf.Clamp(level, 1, MaxLevel) / 2 + (trays ? 3 : 0);
+
+        /// <summary>Work speed bonus: +4% per level above 1.</summary>
+        public static float SpeedFactor(int level) => 1f + 0.04f * (UnityEngine.Mathf.Clamp(level, 1, MaxLevel) - 1);
+    }
+
     public static class StaffNames
     {
-        public static string RoleName(StaffRole role) => role == StaffRole.Bouncer ? "Bouncer" : "Bar staff";
+        public static string RoleName(StaffRole role) => role switch
+        {
+            StaffRole.Bouncer => "Bouncer",
+            StaffRole.Porter => "Porter",
+            _ => "Bar staff",
+        };
 
         public static readonly string[] Weekdays = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
 
@@ -143,7 +187,7 @@ namespace BarOwner.Staff
                 Charm = Stat(),
                 Honesty = Stat(),
                 Rota = 0b1111111,
-                Role = (byte)(rng.Next(3) == 0 ? StaffRole.Bouncer : StaffRole.Bartender),
+                Role = (byte)(rng.Next(10) switch { 0 or 1 => StaffRole.Bouncer, 2 or 3 or 4 => StaffRole.Porter, _ => StaffRole.Bartender }),
                 Personality = (byte)rng.Next(6),
                 Morale = (byte)rng.Next(60, 86),
             };
@@ -161,6 +205,10 @@ namespace BarOwner.Staff
             int points = data.Speed + data.Charm + data.Honesty - 3;
             data.WagePence = 2000 + points * 400 + rng.Next(-2, 3) * 100 + (data.JobRole == StaffRole.Bouncer ? 400 : 0)
                              + StaffPersonalities.Of(data.Kind).WageDelta;
+            // Some have worked in pubs before (and want paying for it).
+            if (rng.Next(2) == 0) data.Xp = (ushort)rng.Next(1, 22);
+            data.WagePence += (data.Level - 1) * 150;
+            if (data.JobRole == StaffRole.Porter) data.WagePence -= 200; // collecting glasses pays a bit less
             data.WagePence = Math.Max(1200, data.WagePence);
             return data;
         }
