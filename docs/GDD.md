@@ -44,7 +44,7 @@ A day of service lasts about 12–15 real minutes and is tunable.
 
 ## Level & progression: your pub and your land
 You've bought a small pub: the **bar room** (front door on the street, completely empty), the **office**
-behind it (desk, noticeboards, price board, safe) and the **cellar** down the stairs behind the staff door,
+behind it (desk and safe; bare walls) and the **cellar** down the stairs behind the staff door,
 plus a starting budget of **£2,000**. You build the bar, tables and everything else in build mode.
 
 Round the pub is **your land** (grass, x -1..17, z -6..15). It can't be used until you build on it: put up walls
@@ -56,7 +56,9 @@ into the rooms you build. Lay patio, decking or gravel on open land (Floors/Wall
 customer area: a beer garden, a smoking area.
 
 Upgrades on the upgrades board in the office: night cleaner (£40 + £12 a night), glass trays (£80), office laptop (£250).
-The noticeboards themselves can be moved to any wall in build mode.
+Before the first night you put up the staff noticeboard, brewery order board and price board (build mode, Loos/Office tab;
+the first of each board is free): the pub won't open without them. Boards can go on any wall and be moved later.
+Capacity comes from the customer floor area (1.6 m² a person): more room, more punters.
 
 Layout (x east, z north, street to the south): bar room x -9..-1, z -6..3; office x -9..-3, z 3..9; cellar stairs
 x -3..-1, z 3..9; cellar under the ground to the north (x -3..4, z 9..14). Keg and furniture deliveries are left
