@@ -23,7 +23,7 @@ namespace BarOwner.Staff
     [RequireComponent(typeof(NavMeshAgent))]
     public class StaffWorker : NetworkBehaviour, BarOwner.Interaction.ITalkable
     {
-        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning }
+        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder }
 
         [SerializeField] private Text nameTag;
         [SerializeField] private Text statusText;
@@ -72,6 +72,7 @@ namespace BarOwner.Staff
         /// <summary>How many glasses they can carry at once (experience + trays).</summary>
         private int GlassCapacity => StaffLevels.GlassCapacity(_data.Level, Building.ExpansionManager.IsUnlocked(Building.ExpansionId.Trays));
         private bool IsPorter => _data.JobRole == StaffRole.Porter;
+        private bool IsWaiter => _data.JobRole == StaffRole.Waiter;
         public StaffRole Role => _data.JobRole;
         public float PourRateMultiplier => Mathf.Lerp(0.75f, 1.4f, (_data.Speed - 1) / 4f) * MoraleFactor;
         public float CharmTipBonus => 0.08f * (_data.Charm - 3) - (_data.Morale < 35 ? 0.08f : 0f);
@@ -330,6 +331,19 @@ namespace BarOwner.Staff
                     if (Arrived(0.5f)) NetworkObject.Despawn();
                     break;
 
+                case Task.TakeOrder:
+                    if (!CustomerStillWaiting()) { DropTask(); break; }
+                    if (HorizontalDistance(_customer.transform.position) < 1.4f || Arrived(0.4f))
+                    {
+                        FaceTowards(_customer.transform.position - transform.position);
+                        _customer.ServerOrderTaken();
+                        _order = _customer.WantsDrink;
+                        _task = Task.FetchGlass;
+                        SetStatus($"One {Drinks.Name(_order)} for table service");
+                        MoveTo(_manager.GlassReturnPositionNear(transform.position));
+                    }
+                    break;
+
                 case Task.Cleaning:
                     if (_cleanTarget == null || !_cleanTarget.IsSpawned || !_cleanTarget.NeedsCleaning) { FinishCleaning(); break; }
                     if (HorizontalDistance(_cleanTarget.CleanPosition) > 1.1f && !Arrived(0.3f)) break;
@@ -345,6 +359,7 @@ namespace BarOwner.Staff
             if (_data.JobRole == StaffRole.Bouncer) { ThinkBouncer(); return; }
             if (IsPorter) { ThinkPorter(); return; }
             if (_data.JobRole == StaffRole.Cleaner) { ThinkCleaner(); return; }
+            if (IsWaiter) { ThinkWaiter(); return; }
 
             var sink = GlassSink.Instance;
             bool haveGlasses = sink == null || sink.Clean > 0;
@@ -389,6 +404,37 @@ namespace BarOwner.Staff
             if (sink != null && sink.Dirty > 0 && (!_manager.ServerHasPorterOnShift() || sink.Clean <= 2) && StartWashing(sink)) return;
 
             // 5) Nothing to do.
+            GoIdle();
+        }
+
+        // ---------------------------------------------------------------- waiters
+
+        /// <summary>Waiters: table service. Take orders at the tables, pour them, bring them over; collect empties between.</summary>
+        private void ThinkWaiter()
+        {
+            var sink = GlassSink.Instance;
+            bool haveGlasses = sink == null || sink.Clean > 0;
+            Customer best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var c in Customer.All)
+            {
+                if (c == null || !c.IsSpawned || !c.IsWaitingAtTable || _manager.IsCustomerClaimed(c)) continue;
+                var tap = TapFor(c.WantsDrink);
+                if (tap == null || !tap.HasBeer) continue;
+                float d = HorizontalDistance(c.transform.position);
+                if (d < bestDistance) { best = c; bestDistance = d; }
+            }
+            if (best != null && haveGlasses && _manager.TryClaimCustomer(best))
+            {
+                _customer = best;
+                _order = best.WantsDrink;
+                _task = Task.TakeOrder;
+                SetStatus("Coming over to take an order");
+                MoveTo(best.transform.position);
+                return;
+            }
+            if (TryCollectEmpty()) return;
+            if (TryRackCleanGlass()) return;
             GoIdle();
         }
 
@@ -615,7 +661,8 @@ namespace BarOwner.Staff
         {
             _task = Task.CarryToCustomer;
             SetStatus($"One {Drinks.Name(_order)}, coming up");
-            MoveTo(BarPiece.NearestStaffPoint(_customer.transform.position));
+            // Table service: walk it over to them; at the bar: across the counter.
+            MoveTo(_customer.IsWaitingAtTable ? _customer.transform.position : BarPiece.NearestStaffPoint(_customer.transform.position));
         }
 
         /// <summary>Our customer got served elsewhere or walked out: give the pint to someone else who wants one.</summary>
@@ -628,7 +675,7 @@ namespace BarOwner.Staff
             {
                 foreach (var c in Customer.All)
                 {
-                    if (!IsWaiting(c) || c.WantsDrink != _order || _manager.IsCustomerClaimed(c)) continue;
+                    if (!(IsWaiting(c) || (IsWaiter && IsTableOrder(c))) || c.WantsDrink != _order || _manager.IsCustomerClaimed(c)) continue;
                     if (!_manager.TryClaimCustomer(c)) continue;
                     _customer = c;
                     HeadToCustomerWithPint();
@@ -720,7 +767,9 @@ namespace BarOwner.Staff
         private static bool IsWaiting(Customer c) =>
             c != null && c.IsSpawned && c.State == CustomerState.Ordering && c.WantsDrink != DrinkType.None;
 
-        private bool CustomerStillWaiting() => IsWaiting(_customer);
+        private static bool IsTableOrder(Customer c) => c != null && c.IsSpawned && c.IsWaitingAtTable;
+
+        private bool CustomerStillWaiting() => IsWaiting(_customer) || IsTableOrder(_customer);
 
         private static BeerTap TapFor(DrinkType drink)
         {

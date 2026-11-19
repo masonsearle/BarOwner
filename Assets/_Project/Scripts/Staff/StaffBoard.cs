@@ -91,7 +91,8 @@ namespace BarOwner.Staff
                 return $"<b>{s.Name}</b> ({role}, {level})  {Money.Format(s.WagePence)}/shift\n<size=20>{stats}</size>\n<size=18><i>{prefs}. {traits.Blurb}</i></size>";
 
             string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : "<color=#ff6b5a>fed up</color>";
-            return $"<b>{s.Name}</b> <size=18>{role} · {level}</size>  {Money.Format(s.WagePence)}  <size=18>Mood: {mood}</size>\n" +
+            string asks = s.SickDays > 0 ? "  <color=#ff6b5a>OFF SICK</color>" : s.WantsRaise ? $"  <color=#ffc15a>wants {Money.Format(s.WantsPence)} (PAY)</color>" : "";
+            return $"<b>{s.Name}</b> <size=18>{role} · {level}</size>  {Money.Format(s.WagePence)}{asks}  <size=18>Mood: {mood}</size>\n" +
                    $"<size=18>Spd {s.Speed} · Chm {s.Charm} · Hon {s.Honesty} · {prefs} · {s.RotaCount} on rota</size>";
         }
     }

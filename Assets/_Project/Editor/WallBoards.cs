@@ -82,9 +82,12 @@ namespace BarOwner.EditorTools
                     StaffButtonSetup(b, StaffButton.Kind.Rota, r, d);
                     rota[r * 7 + d] = b.GetComponent<Renderer>();
                 }
-                fireButtons[r] = FrameButton(f, board, $"Fire_{r}", 1.42f, v, 0.2f, 0.1f, m.Customer);
+                fireButtons[r] = FrameButton(f, board, $"Fire_{r}", 1.42f, v + 0.06f, 0.2f, 0.1f, m.Customer);
                 StaffButtonSetup(fireButtons[r], StaffButton.Kind.Fire, r, 0);
-                FrameText(f, fireButtons[r].transform, "Label", 1.42f, v, new Vector2(120f, 50f), 30, "FIRE", Color.black, bold: true, offset: 0.05f);
+                FrameText(f, fireButtons[r].transform, "Label", 1.42f, v + 0.06f, new Vector2(120f, 50f), 30, "FIRE", Color.black, bold: true, offset: 0.05f);
+                var pay = FrameButton(f, board, $"Pay_{r}", 1.42f, v - 0.07f, 0.2f, 0.1f, m.HandleCider);
+                StaffButtonSetup(pay, StaffButton.Kind.PayRise, r, 0);
+                FrameText(f, pay.transform, "Label", 1.42f, v - 0.07f, new Vector2(120f, 50f), 30, "PAY", Color.black, bold: true, offset: 0.05f);
             }
             var sb = board.gameObject.AddComponent<StaffBoard>();
             SetRefs(sb, "applicantTexts", applicantTexts.Cast<Object>().ToArray());

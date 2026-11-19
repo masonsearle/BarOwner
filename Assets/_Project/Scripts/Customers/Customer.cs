@@ -29,6 +29,7 @@ namespace BarOwner.Customers
         CausingTrouble = 7,
         IdCheck = 8,
         UsingToilet = 9,
+        WaitingAtTable = 10, // table service: sat waiting for a waiter to take their order and bring it
     }
 
     /// <summary>Who someone came in with.</summary>
@@ -342,6 +343,22 @@ namespace BarOwner.Customers
                     if (_patience.Value <= 0f) StormOut();
                     break;
 
+                case CustomerState.WaitingAtTable:
+                    if (closing) { ReactRpc("Never came, did it. Night."); Leave(RegularsBook.VisitOutcome.Meh); break; }
+                    if (Arrived()) FaceTowards(_faceDirection);
+                    // Sitting down is comfier than queueing: they're more patient, more so once someone's taken the order.
+                    _patience.Value = Mathf.Max(0f, _patience.Value - _patienceRate * dt * (_orderTaken ? 0.35f : 0.6f) * TroubleStress());
+                    if (_patience.Value <= 0f)
+                    {
+                        ReactRpc("Sod it, I'll go to the bar myself.");
+                        _orderTaken = false;
+                        _wants.Value = DrinkType.None;
+                        _director.ServerReleaseEverything(this);
+                        _patience.Value = 0.7f;
+                        _state.Value = CustomerState.Arriving;
+                    }
+                    break;
+
                 case CustomerState.WalkingToSeat:
                     if (Arrived())
                     {
@@ -461,12 +478,46 @@ namespace BarOwner.Customers
 
         // ---------------------------------------------------------------- ordering
 
+        /// <summary>Regulars mostly have "the usual"; everyone leans towards their favourite.</summary>
+        private DrinkType PickDrink() =>
+            _usual.Value != DrinkType.None && Random.value < 0.8f ? _usual.Value
+            : Random.value < 0.55f ? Identity.Favourite
+            : CustomerTypes.PickDrink(_type.Value, Tonight);
+
+        /// <summary>Waiting to be served, at the bar or (table service) in their seat.</summary>
+        public bool WantsServing => (_state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable) && _wants.Value != DrinkType.None;
+        public bool IsWaitingAtTable => _state.Value == CustomerState.WaitingAtTable && _wants.Value != DrinkType.None;
+
+        private bool _orderTaken;
+        private bool _seated; // got a proper seat (not propping up the wall)
+
+        /// <summary>SERVER: a waiter's come over and taken the order.</summary>
+        public void ServerOrderTaken()
+        {
+            if (!IsServer || _state.Value != CustomerState.WaitingAtTable || _orderTaken) return;
+            _orderTaken = true;
+            _patience.Value = Mathf.Max(_patience.Value, 0.6f);
+            ReactRpc(IsRegular && _wants.Value == _usual.Value ? $"The usual, ta. ({Drinks.Name(_wants.Value)})" : $"Pint of {Drinks.Name(_wants.Value)}, please.");
+        }
+
+        /// <summary>Another round, ordered from their seat (when there's a waiter on).</summary>
+        private bool TryOrderAtTable()
+        {
+            DrinkType wants = PickDrink();
+            var ledger = PubLedger.Instance;
+            if (ledger != null && ledger.PriceRatio(wants) > EffectiveTolerance()) return false; // they'll go and grumble at the bar
+            _orderTaken = false;
+            _patience.Value = 1f;
+            _wants.Value = wants;
+            _state.Value = CustomerState.WaitingAtTable;
+            MoveTo(_seatPosition); // back to their seat if they'd wandered off
+            if (Random.value < 0.35f) ReactRpc(Random.value < 0.5f ? "Can we get another over here?" : "Same again when you're ready!");
+            return true;
+        }
+
         private void BeginOrdering()
         {
-            // Regulars mostly have "the usual"; everyone leans towards their favourite.
-            DrinkType wants = _usual.Value != DrinkType.None && Random.value < 0.8f ? _usual.Value
-                : Random.value < 0.55f ? Identity.Favourite
-                : CustomerTypes.PickDrink(_type.Value, Tonight);
+            DrinkType wants = PickDrink();
             var ledger = PubLedger.Instance;
             if (ledger != null && ledger.PriceRatio(wants) > EffectiveTolerance())
             {
@@ -525,6 +576,9 @@ namespace BarOwner.Customers
                                 && Random.value < 0.75f - 0.15f * _drinksHad + (IsRegular ? 0.15f : 0f) + (_groupId.Value != 0 ? 0.1f : 0f);
             if (fancyAnother)
             {
+                // Waiter on? Stay put and order from the table.
+                if (_seated && StaffManager.Instance != null && StaffManager.Instance.ServerHasWaiterOnShift() && TryOrderAtTable())
+                    return;
                 _director.ServerReleaseEverything(this);
                 _patience.Value = 1f;
                 _state.Value = CustomerState.Arriving; // back to the bar (or the queue)
@@ -975,7 +1029,7 @@ namespace BarOwner.Customers
         {
             if (!IsSpawned) return null;
             if (_state.Value == CustomerState.CausingTrouble) return "Chuck them out";
-            if (_state.Value != CustomerState.Ordering) return null;
+            if (!WantsServing) return null;
 
             var glass = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
             if (glass != null) return $"Serve {glass.Describe()}";
@@ -1011,7 +1065,7 @@ namespace BarOwner.Customers
         [Rpc(SendTo.Server)]
         private void ServeRpc(NetworkObjectReference glassRef, RpcParams rpcParams = default)
         {
-            if (_state.Value != CustomerState.Ordering || _wants.Value == DrinkType.None) return;
+            if (!WantsServing) return;
             if (!glassRef.TryGet(out NetworkObject glassObject)) return;
             var glass = glassObject.GetComponent<PintGlass>();
             if (glass == null) return;
@@ -1043,7 +1097,7 @@ namespace BarOwner.Customers
         /// <summary>SERVER: a member of staff hands over a pint they poured.</summary>
         public bool ServerServeByStaff(DrinkType drink, float fill, StaffWorker staff)
         {
-            if (!IsServer || _state.Value != CustomerState.Ordering || drink != _wants.Value) return false;
+            if (!IsServer || !WantsServing || drink != _wants.Value) return false;
             if (fill < 0.6f) { ReactRpc("That's barely half a pint!"); return false; }
             ServerCompleteServe(drink, fill, staff);
             return true;
@@ -1088,11 +1142,22 @@ namespace BarOwner.Customers
 
             _worstMoodAtServe = Mathf.Min(_worstMoodAtServe, shortPint ? _patience.Value * 0.6f : _patience.Value);
             _lastDrink = wanted;
+            bool atTable = _state.Value == CustomerState.WaitingAtTable;
             _wants.Value = DrinkType.None;
             _holding.Value = wanted;
+            _orderTaken = false;
             _director.ServerReleaseBarSpot(this);
 
-            if (_director.ServerTakeSeat(this, out Vector3 seat, out Vector3 face, out Vector3 glassDrop))
+            if (atTable)
+            {
+                // Table service: they stay in their seat and get on with it.
+                _state.Value = CustomerState.Drinking;
+                _drinkUntil = Time.time + Random.Range(drinkSeconds.x, drinkSeconds.y) * ThemeNights.DrinkTimeMultiplier(Tonight) * Traits.DrinkTime;
+                return;
+            }
+
+            _seated = _director.ServerTakeSeat(this, out Vector3 seat, out Vector3 face, out Vector3 glassDrop);
+            if (_seated)
             {
                 _faceDirection = face;
                 _glassDropPoint = glassDrop;
@@ -1152,7 +1217,7 @@ namespace BarOwner.Customers
                 RefreshVisuals();
             }
 
-            bool waiting = _state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering;
+            bool waiting = _state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable;
             if (waiting && patienceFill != null)
             {
                 float p = _patience.Value;
@@ -1180,7 +1245,7 @@ namespace BarOwner.Customers
         private void RefreshVisuals()
         {
             bool reacting = _reactionUntil > 0f;
-            bool ordering = _state.Value == CustomerState.Ordering && _wants.Value != DrinkType.None;
+            bool ordering = WantsServing;
 
             if (speechRoot != null) speechRoot.SetActive(reacting || ordering);
             if (!reacting && ordering && speech != null)
@@ -1192,7 +1257,7 @@ namespace BarOwner.Customers
             }
 
             if (patienceRoot != null)
-                patienceRoot.SetActive(_state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering);
+                patienceRoot.SetActive(_state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable);
 
             bool holding = _holding.Value != DrinkType.None;
             if (heldPint != null) heldPint.SetActive(holding);

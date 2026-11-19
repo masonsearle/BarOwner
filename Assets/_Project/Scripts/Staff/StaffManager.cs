@@ -70,6 +70,14 @@ namespace BarOwner.Staff
             return false;
         }
 
+        /// <summary>SERVER: is a waiter working right now? (Seated customers then order from their table.)</summary>
+        public bool ServerHasWaiterOnShift()
+        {
+            foreach (var w in _workers)
+                if (w != null && w.IsSpawned && w.Role == StaffRole.Waiter) return true;
+            return false;
+        }
+
         /// <summary>SERVER: a bouncer free to check IDs at the door, or null (customers walk straight in).</summary>
         public StaffWorker ServerFindDoorman()
         {
@@ -130,6 +138,27 @@ namespace BarOwner.Staff
             DayClock.Instance?.ServerAnnounce($"Hired {data.Name}! They start next shift.", 3f);
         }
 
+        /// <summary>Give someone the pay rise they asked for.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestPayRiseRpc(int staffId)
+        {
+            int index = IndexOf(_hired, staffId);
+            if (index < 0) return;
+            StaffData data = _hired[index];
+            if (!data.WantsRaise) return;
+            data.WagePence = data.WantsPence;
+            data.WantsPence = 0;
+            data.Morale = (byte)Mathf.Min(100, data.Morale + 12);
+            _hired[index] = data;
+            DayClock.Instance?.ServerAnnounce($"{data.Name}: \"Cheers boss!\" Now on {Money.Format(data.WagePence)} a shift.", 3f);
+        }
+
+        /// <summary>Personalities that rub each other up the wrong way when they're on together.</summary>
+        private static bool Clash(StaffPersonality a, StaffPersonality b) =>
+            (a == StaffPersonality.Moody && b == StaffPersonality.PartyAnimal) || (b == StaffPersonality.Moody && a == StaffPersonality.PartyAnimal)
+            || (a == StaffPersonality.OldHand && b == StaffPersonality.Student) || (b == StaffPersonality.OldHand && a == StaffPersonality.Student)
+            || (a == StaffPersonality.Grafter && b == StaffPersonality.PartyAnimal) || (b == StaffPersonality.Grafter && a == StaffPersonality.PartyAnimal);
+
         [Rpc(SendTo.Server)]
         public void RequestFireRpc(int staffId)
         {
@@ -184,9 +213,29 @@ namespace BarOwner.Staff
             {
                 StaffData data = _hired[i];
                 if (weekday == 0) data.WeekShifts = 0; // new week
+
+                // Off sick (counts down whether or not they were due in).
+                if (data.SickDays > 0)
+                {
+                    data.SickDays--;
+                    _hired[i] = data;
+                    if (data.WorksOn(weekday)) NoShowsToday++;
+                    continue;
+                }
                 if (!data.WorksOn(weekday)) { _hired[i] = data; continue; }
 
                 var traits = StaffPersonalities.Of(data.Kind);
+                // Proper illness now and then: off for a few days (party animals pick up everything going).
+                float sick = data.Kind == StaffPersonality.PartyAnimal ? 0.03f : data.Kind == StaffPersonality.Grafter ? 0.008f : 0.015f;
+                if (Random.value < sick)
+                {
+                    data.SickDays = (byte)Random.Range(1, 3); // today plus 1-2 more
+                    string[] bugs = { "flu", "a stomach bug", "a bad back", "tonsillitis", "food poisoning" };
+                    DayClock.Instance?.ServerAnnounce($"{data.Name} is off sick with {bugs[Random.Range(0, bugs.Length)]}: {data.SickDays + 1} days.", 4f);
+                    NoShowsToday++;
+                    _hired[i] = data;
+                    continue;
+                }
                 // Unhappy staff are far more likely to "be ill".
                 float noShow = traits.NoShow * Mathf.Lerp(3f, 0.5f, data.Morale / 100f);
                 if (data.Kind == StaffPersonality.PartyAnimal && (weekday == 0 || weekday == 6)) noShow *= 2f;
@@ -204,7 +253,11 @@ namespace BarOwner.Staff
                 int levelBefore = data.Level;
                 if (data.Xp < ushort.MaxValue) data.Xp++;
                 if (data.Level > levelBefore)
-                    DayClock.Instance?.ServerAnnounce($"{data.Name} is now {StaffLevels.Name(data.Level)} (level {data.Level})!", 3.5f);
+                {
+                    // Better at the job: they'll want paying for it.
+                    data.WantsPence = Mathf.Max(data.WantsPence, data.WagePence + 100 + 50 * data.Level);
+                    DayClock.Instance?.ServerAnnounce($"{data.Name} is now {StaffLevels.Name(data.Level)} (level {data.Level}) and wants a pay rise to {Money.Format(data.WantsPence)} a shift.", 4f);
+                }
                 _hired[i] = data;
                 _workedToday.Add(data);
                 onShift++;
@@ -217,6 +270,16 @@ namespace BarOwner.Staff
                 else SpawnWorker(data, i);
             }
             if (onShift > 0) DayClock.Instance?.ServerAnnounce($"{onShift} staff on shift today", 2.5f);
+
+            // Anyone on together who can't stand each other?
+            for (int a = 0; a < _workedToday.Count; a++)
+                for (int b = a + 1; b < _workedToday.Count; b++)
+                    if (Clash(_workedToday[a].Kind, _workedToday[b].Kind))
+                    {
+                        DayClock.Instance?.ServerAnnounce($"{_workedToday[a].Name} and {_workedToday[b].Name} are on together. They don't get on...", 3.5f);
+                        a = _workedToday.Count; // one warning's enough
+                        break;
+                    }
         }
 
         private void Update()
@@ -250,6 +313,10 @@ namespace BarOwner.Staff
                 }
                 else change = data.WorksOn(_todayWeekday) ? 0 : 6; // a no-show doesn't get the rest bonus
                 if (data.Kind == StaffPersonality.Moody) change += Random.Range(-6, 7);
+                if (worked && data.WantsRaise) change -= 3; // still waiting on that pay rise
+                if (worked)
+                    foreach (var other in _workedToday)
+                        if (other.Id != data.Id && Clash(data.Kind, other.Kind)) change -= 4; // a shift with someone they can't stand
 
                 int before = data.Morale;
                 data.Morale = (byte)Mathf.Clamp(data.Morale + change, 0, 100);

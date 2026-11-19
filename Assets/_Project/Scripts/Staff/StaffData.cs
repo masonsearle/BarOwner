@@ -29,6 +29,10 @@ namespace BarOwner.Staff
         public byte Morale;      // 0..100
         public byte WeekShifts;  // shifts worked since Monday
         public ushort Xp;        // shifts worked in total (experience)
+        public int WantsPence;   // the wage they've asked for (when it's more than they get: a pay rise request)
+        public byte SickDays;    // days left off sick
+
+        public bool WantsRaise => WantsPence > WagePence;
 
         public int Level => StaffLevels.LevelOf(Xp);
 
@@ -57,12 +61,15 @@ namespace BarOwner.Staff
             serializer.SerializeValue(ref Morale);
             serializer.SerializeValue(ref WeekShifts);
             serializer.SerializeValue(ref Xp);
+            serializer.SerializeValue(ref WantsPence);
+            serializer.SerializeValue(ref SickDays);
         }
 
         public bool Equals(StaffData other) =>
             Id == other.Id && Name.Equals(other.Name) && Speed == other.Speed && Charm == other.Charm &&
             Honesty == other.Honesty && WagePence == other.WagePence && Rota == other.Rota && Role == other.Role &&
-            Personality == other.Personality && PrefOff == other.PrefOff && Morale == other.Morale && WeekShifts == other.WeekShifts && Xp == other.Xp;
+            Personality == other.Personality && PrefOff == other.PrefOff && Morale == other.Morale && WeekShifts == other.WeekShifts && Xp == other.Xp &&
+            WantsPence == other.WantsPence && SickDays == other.SickDays;
 
         public override bool Equals(object obj) => obj is StaffData other && Equals(other);
         public override int GetHashCode() => Id;

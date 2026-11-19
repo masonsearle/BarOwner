@@ -171,7 +171,7 @@ namespace BarOwner.UI
                 var row = Row(54);
                 string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : "<color=#ff6b5a>fed up</color>";
                 int toNext = StaffLevels.ShiftsToNext(s.Xp);
-                AddLabel(row, $"<b>{s.Name}</b>  <size=17>{StaffNames.RoleName(s.JobRole)} · Lv{s.Level} {StaffLevels.Name(s.Level)}{(toNext > 0 ? $" ({toNext} to go)" : "")} · {traits.Name} · {Money.Format(s.WagePence)} · {mood}\n" +
+                AddLabel(row, $"<b>{s.Name}</b>  <size=17>{StaffNames.RoleName(s.JobRole)} · Lv{s.Level} {StaffLevels.Name(s.Level)}{(toNext > 0 ? $" ({toNext} to go)" : "")} · {traits.Name} · {Money.Format(s.WagePence)} · {mood}{(s.SickDays > 0 ? " · <color=#ff6b5a>off sick</color>" : s.WantsRaise ? " · <color=#ffc15a>wants a raise</color>" : "")}\n" +
                            $"Spd {s.Speed} Chm {s.Charm} Hon {s.Honesty} · wants {traits.MaxShifts} shifts · this week {s.WeekShifts}</size>", 560);
                 for (int d = 0; d < 7; d++)
                 {
@@ -180,6 +180,7 @@ namespace BarOwner.UI
                     AddButton(row, StaffNames.Weekdays[d], 64, () => m.RequestToggleRotaRpc(id, day), c);
                 }
                 int fireId = s.Id;
+                if (s.WantsRaise) AddButton(row, $"Pay {Money.Format(s.WantsPence)}", 130, () => m.RequestPayRiseRpc(fireId), DayOn);
                 AddButton(row, "Fire", 90, () => m.RequestFireRpc(fireId), Danger);
             }
 
