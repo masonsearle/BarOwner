@@ -98,9 +98,10 @@ namespace BarOwner.Building
             if (!BuildingAllowed || shop == null) return;
             var prefab = shop.PrefabFor(type);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
-            if (prefab == null || !BuildRules.CanPlace(prefab.GetComponent<BoxCollider>(), position, rotation, null, out string reason))
+            if (prefab == null) return;
+            if (!BuildRules.CanPlace(prefab.GetComponent<BoxCollider>(), position, rotation, null, out string reason))
             {
-                if (prefab != null) DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
+                DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
                 return;
             }
             int price = DecorCatalog.PricePence(type);
