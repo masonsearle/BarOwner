@@ -506,6 +506,13 @@ namespace BarOwner.Customers
             var traits = Traits;
             _drunk.Value = Mathf.Min(1f, _drunk.Value + traits.DrunkPerPint * Random.Range(0.8f, 1.2f));
 
+            // The more they've had, the more ends up on the floor.
+            if (_drunk.Value > 0.35f && Random.value < 0.35f * _drunk.Value)
+            {
+                Vector2 off = Random.insideUnitCircle * 0.5f;
+                _director.ServerSpawnSpill(transform.position + new Vector3(off.x, 0f, off.y));
+            }
+
             // Had a few and the rowdy sort? They might kick off.
             if (!closing && IsSloshed && Random.value < traits.Rowdiness * (_drunk.Value + 0.2f))
             {

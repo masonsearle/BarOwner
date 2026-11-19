@@ -13,23 +13,29 @@ namespace BarOwner.Building
         LegacyLand4 = 4,
         Laptop = 5,
         Trays = 6,
+        NightCleaner = 7,
     }
 
     /// <summary>Price, reputation needed and prerequisites for each upgrade.</summary>
     public static class Expansions
     {
-        public static readonly ExpansionId[] All = { ExpansionId.Trays, ExpansionId.Laptop };
+        public static readonly ExpansionId[] All = { ExpansionId.NightCleaner, ExpansionId.Trays, ExpansionId.Laptop };
+
+        /// <summary>What the night cleaner charges each night (once you've taken them on).</summary>
+        public const int NightCleanerFeePence = 1200;
 
         public static string Name(ExpansionId id) => id switch
         {
             ExpansionId.Laptop => "Office laptop",
             ExpansionId.Trays => "Glass trays",
+            ExpansionId.NightCleaner => "Night cleaner",
             _ => id.ToString(),
         };
 
         public static string Blurb(ExpansionId id) => id switch
         {
             ExpansionId.Trays => "Staff carry 3 more glasses at a time",
+            ExpansionId.NightCleaner => "After closing: washes up, racks every glass, mops spills, cleans the loos. £12 a night",
             ExpansionId.Laptop => "Run the pub from the office: staff, rota, prices, orders, accounts. +2 staff slots",
             _ => "",
         };
@@ -38,6 +44,7 @@ namespace BarOwner.Building
         {
             ExpansionId.Laptop => 25000,
             ExpansionId.Trays => 8000,
+            ExpansionId.NightCleaner => 4000,
             _ => 0,
         };
 

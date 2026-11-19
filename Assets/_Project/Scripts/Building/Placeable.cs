@@ -39,6 +39,7 @@ namespace BarOwner.Building
         CatalogueBoard = 28,
         UpgradesBoard = 29,
         PriceBoard = 30,
+        Glasswasher = 31,
     }
 
     /// <summary>Where something may go.</summary>
@@ -89,7 +90,7 @@ namespace BarOwner.Building
             FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable, FurnitureType.PicnicTable, FurnitureType.PoolTable, FurnitureType.Dartboard,
             FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.Window, FurnitureType.HalfWall,
             FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
-            FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink,
+            FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink, FurnitureType.Glasswasher,
             FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk,
             FurnitureType.StaffBoard, FurnitureType.OrderBoard, FurnitureType.EventsBoard, FurnitureType.PriceBoard,
             FurnitureType.CatalogueBoard, FurnitureType.UpgradesBoard,
@@ -100,7 +101,7 @@ namespace BarOwner.Building
             FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.Window or FurnitureType.HalfWall => PlacementKind.Structure,
             FurnitureType.BarCounter or FurnitureType.BackBar => PlacementKind.BarPiece,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
-                or FurnitureType.GlassRack or FurnitureType.GlassSink => PlacementKind.Fixture,
+                or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Glasswasher => PlacementKind.Fixture,
             FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk => PlacementKind.Facility,
             FurnitureType.Dartboard => PlacementKind.WallMount,
             _ when IsBoard(type) => PlacementKind.WallMount,
@@ -116,6 +117,7 @@ namespace BarOwner.Building
             FurnitureType.Till => Bar.BarFixtureKind.Till,
             FurnitureType.GlassRack => Bar.BarFixtureKind.GlassRack,
             FurnitureType.GlassSink => Bar.BarFixtureKind.Sink,
+            FurnitureType.Glasswasher => Bar.BarFixtureKind.Glasswasher,
             _ => Bar.BarFixtureKind.Tap,
         };
 
@@ -158,6 +160,7 @@ namespace BarOwner.Building
             FurnitureType.PicnicTable => "Picnic table",
             FurnitureType.Dartboard => "Dartboard",
             FurnitureType.Window => "Window",
+            FurnitureType.Glasswasher => "Glasswasher",
             FurnitureType.StaffBoard => "Staff noticeboard",
             FurnitureType.OrderBoard => "Brewery order board",
             FurnitureType.EventsBoard => "Theme nights board",
@@ -192,6 +195,7 @@ namespace BarOwner.Building
             FurnitureType.PicnicTable => 9000,
             FurnitureType.Dartboard => 12000,
             FurnitureType.Window => 6000,
+            FurnitureType.Glasswasher => 40000,
             FurnitureType.StaffBoard => 4000,
             FurnitureType.OrderBoard => 3000,
             FurnitureType.EventsBoard => 3000,
@@ -221,6 +225,7 @@ namespace BarOwner.Building
             FurnitureType.OfficeDesk => "the laptop lives here once you've bought it",
             FurnitureType.PoolTable => "4 spots round it to stand and watch; the lads love one",
             FurnitureType.PicnicTable => "4 seats: made for a beer garden",
+            FurnitureType.Glasswasher => "washes whatever's in the sink, 4 glasses every 12 s, straight onto the rack",
             FurnitureType.Dartboard => "hangs on a wall; keep 2.4 m clear in front for the oche (one per pub)",
             FurnitureType.StaffBoard or FurnitureType.OrderBoard or FurnitureType.EventsBoard or FurnitureType.CatalogueBoard
                 or FurnitureType.UpgradesBoard or FurnitureType.PriceBoard => "hangs on any wall inside; move it with the rest (you always keep one)",
@@ -422,6 +427,7 @@ namespace BarOwner.Building
                 if (ignore != null && hit.transform.IsChildOf(ignore.transform)) continue;
                 var other = hit.GetComponentInParent<Placeable>();
                 if (hit.isTrigger && (other == null || other.Footprint != hit)) continue;
+                if (hit.GetComponentInParent<Bar.Spill>() != null) continue; // a puddle doesn't stop you building
                 // Flat things (rugs) don't block.
                 if (other != null && other.Footprint != null && other.Footprint.size.y * other.transform.lossyScale.y < 0.1f) continue;
                 // Walls can meet and cross other walls (corners, T-junctions), just not sit exactly on one.

@@ -68,8 +68,9 @@ namespace BarOwner.EditorTools
             GameObject staffPrefab = BuildStaffPrefab(mats);
             GameObject[] decorPrefabs = BuildDecorPrefabs(mats);
             GameObject[] furniturePrefabs = BuildFurniturePrefabs(mats, glassPrefab);
+            _spillPrefab = BuildSpillPrefab(mats);
             NetworkPrefabsList prefabList = GetOrCreatePrefabList();
-            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
+            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
             {
                 if (prefabList.Contains(prefab)) continue;
                 prefabList.Add(new NetworkPrefab { Prefab = prefab });
@@ -96,6 +97,36 @@ namespace BarOwner.EditorTools
             AssetDatabase.SaveAssets();
 
             Debug.Log("[BarOwner] Pub built. Press Play and use the main menu.");
+        }
+
+        // ------------------------------------------------------------------ spills
+
+        private static GameObject _spillPrefab;
+
+        /// <summary>A beer puddle on the floor: hold [E] to mop it up.</summary>
+        private static GameObject BuildSpillPrefab(Palette m)
+        {
+            var root = new GameObject("Spill");
+            root.AddComponent<NetworkObject>();
+            var puddle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            puddle.name = "Puddle";
+            Object.DestroyImmediate(puddle.GetComponent<Collider>());
+            puddle.transform.SetParent(root.transform, false);
+            puddle.transform.localPosition = new Vector3(0f, 0.004f, 0f);
+            puddle.transform.localScale = new Vector3(0.8f, 0.003f, 0.6f);
+            puddle.GetComponent<Renderer>().sharedMaterial = m.Spilt;
+            var blob = Object.Instantiate(puddle, root.transform);
+            blob.name = "Splash";
+            blob.transform.localPosition = new Vector3(0.3f, 0.004f, 0.2f);
+            blob.transform.localScale = new Vector3(0.3f, 0.003f, 0.25f);
+            // Thin and low enough to walk over; there so you can look at it and hold [E].
+            var box = root.AddComponent<BoxCollider>();
+            box.center = new Vector3(0.05f, 0.01f, 0f);
+            box.size = new Vector3(0.85f, 0.02f, 0.65f);
+            root.AddComponent<Spill>();
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, $"{PrefabDir}/Spill.prefab");
+            Object.DestroyImmediate(root);
+            return prefab;
         }
 
         // ------------------------------------------------------------------ player
@@ -1098,6 +1129,8 @@ namespace BarOwner.EditorTools
             public readonly Material Asphalt = Make("Asphalt", new Color(0.16f, 0.16f, 0.18f));
             public readonly Material Grass = Make("Grass", new Color(0.24f, 0.42f, 0.18f));
             public readonly Material Patio = Make("Patio", new Color(0.66f, 0.62f, 0.55f));
+            public readonly Material Grime = Make("Grime", new Color(0.45f, 0.36f, 0.12f), smoothness: 0.7f);
+            public readonly Material Spilt = Make("SpiltBeer", new Color(0.75f, 0.52f, 0.12f), smoothness: 0.9f);
             public readonly Material PaintCream = Make("PaintCream", new Color(0.86f, 0.8f, 0.66f));
             public readonly Material RedPaper = Make("RedFlock", new Color(0.45f, 0.1f, 0.1f), smoothness: 0.1f);
             public readonly Material Decking = Make("Decking", new Color(0.5f, 0.36f, 0.22f), smoothness: 0.25f);

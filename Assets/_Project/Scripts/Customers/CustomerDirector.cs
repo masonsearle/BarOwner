@@ -478,6 +478,7 @@ namespace BarOwner.Customers
             ServerReleaseToilet(c);
             _toiletOccupants[best] = c;
             spot = best.UseSpot;
+            best.ServerAddMess(0.1f + 0.15f * c.Drunkenness); // every visit leaves its mark (more when they've had a few)
             return true;
         }
 
@@ -505,6 +506,19 @@ namespace BarOwner.Customers
         {
             ServerReleaseEverything(c);
             _active.Remove(c);
+        }
+
+        [SerializeField, Tooltip("A beer spill on the floor (drunk customers make these).")] private NetworkObject spillPrefab;
+        [SerializeField, Tooltip("Most spills lying about at once.")] private int maxSpills = 10;
+
+        /// <summary>SERVER: a customer's slopped their pint on the floor here.</summary>
+        public void ServerSpawnSpill(Vector3 position)
+        {
+            if (spillPrefab == null || Bar.Spill.All.Count >= maxSpills) return;
+            if (!UnityEngine.AI.NavMesh.SamplePosition(position, out var hit, 0.8f, UnityEngine.AI.NavMesh.AllAreas)) return;
+            var spill = Instantiate(spillPrefab, hit.position + Vector3.up * 0.005f, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+            spill.DontDestroyWithOwner = true;
+            spill.Spawn();
         }
 
         public void ServerSpawnEmptyGlass(Vector3 position)

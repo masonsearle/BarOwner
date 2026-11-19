@@ -95,10 +95,18 @@ namespace BarOwner.Bar
             _dirty.Value = 0;
         }
 
-        /// <summary>SERVER: overnight, the cleaner racks whatever was left in the sink and lying about.</summary>
+        /// <summary>
+        /// SERVER: after closing. With a night cleaner (an upgrade, paid nightly) everything's washed, racked,
+        /// mopped and scrubbed by morning; without one, whatever you left is still there tomorrow.
+        /// </summary>
         public void ServerOvernightTidy()
         {
             if (!IsServer) return;
+            if (!Building.ExpansionManager.IsUnlocked(Building.ExpansionId.NightCleaner)) return;
+            BarTill.Instance?.ServerTrySpend(Building.Expansions.NightCleanerFeePence, transform.position, allowOverdraft: true);
+            PubLedger.Instance?.ServerRecordBuildingWork(Building.Expansions.NightCleanerFeePence);
+            foreach (var spill in Spill.All.ToArray()) if (spill != null && spill.IsSpawned) spill.NetworkObject.Despawn();
+            foreach (var toilet in Building.ToiletCubicle.All) if (toilet != null && toilet.IsSpawned) toilet.ServerResetMess();
             int stillHeld = 0;
             foreach (var g in PintGlass.All.ToArray())
             {

@@ -1,18 +1,28 @@
 using System.Collections.Generic;
+using BarOwner.Interaction;
+using Unity.Netcode;
 using UnityEngine;
 
 namespace BarOwner.Building
 {
     /// <summary>
-    /// A toilet cubicle placed in build mode. Customers queue outside its door, use it, then wash
-    /// their hands at the nearest <see cref="HandBasin"/>. Only counts once its room is open.
+    /// A toilet cubicle placed in build mode. Customers queue outside its door, use it, then wash their
+    /// hands at the nearest <see cref="HandBasin"/>. Every use makes it a bit grubbier (more when they're
+    /// drunk); once it's dirty customers notice and moan, until someone holds [E] on it to clean it (or a
+    /// cleaner does). Only counts once its room is open.
     /// </summary>
-    public class ToiletCubicle : MonoBehaviour
+    public class ToiletCubicle : HoldToClean
     {
         public static readonly List<ToiletCubicle> All = new();
 
+        /// <summary>Mess at which it counts as dirty (customers notice, cleaners come).</summary>
+        public const float DirtyAt = 0.55f;
+
         [SerializeField, Tooltip("Where a customer stands inside; forward = facing out of the door.")] private Transform useSpot;
         [SerializeField, Tooltip("How far outside the door to wait (m).")] private float queueDistance = 1.3f;
+        [SerializeField, Tooltip("Shown once it's dirty.")] private GameObject messVisual;
+
+        private readonly NetworkVariable<float> _mess = new(0f);
 
         public Transform UseSpot => useSpot != null ? useSpot : transform;
 
@@ -22,8 +32,52 @@ namespace BarOwner.Building
         /// <summary>In an open part of the building (not boarded up).</summary>
         public bool Usable => PubZones.IsIndoorOpen(transform.position + Vector3.up);
 
-        private void OnEnable() => All.Add(this);
-        private void OnDisable() => All.Remove(this);
+        public float Mess => _mess.Value;
+        public bool IsDirty => _mess.Value >= DirtyAt;
+
+        public override bool NeedsCleaning => _mess.Value >= 0.2f;
+        protected override string CleanPrompt => IsDirty ? "Clean the toilet (it's minging)" : "Give the toilet a clean";
+        protected override string CleanInfo => "~Toilet (clean)";
+        public override Vector3 CleanPosition => UseSpot.position;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            All.Add(this);
+        }
+
+        protected override void OnDisable()
+        {
+            base.OnDisable();
+            All.Remove(this);
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            _mess.OnValueChanged += OnMessChanged;
+            OnMessChanged(0f, _mess.Value);
+        }
+
+        public override void OnNetworkDespawn() => _mess.OnValueChanged -= OnMessChanged;
+
+        private void OnMessChanged(float previous, float current)
+        {
+            if (messVisual != null) messVisual.SetActive(current >= DirtyAt);
+        }
+
+        /// <summary>SERVER: someone's used it.</summary>
+        public void ServerAddMess(float amount)
+        {
+            if (IsServer) _mess.Value = Mathf.Clamp01(_mess.Value + amount);
+        }
+
+        protected override void ServerCleaned() => _mess.Value = 0f;
+
+        /// <summary>SERVER: the overnight cleaner's been round.</summary>
+        public void ServerResetMess()
+        {
+            if (IsServer) _mess.Value = 0f;
+        }
 
         public static bool AnyUsable
         {
@@ -31,6 +85,17 @@ namespace BarOwner.Building
             {
                 foreach (var c in All) if (c != null && c.Usable) return true;
                 return false;
+            }
+        }
+
+        /// <summary>How many usable cubicles are dirty.</summary>
+        public static int DirtyCount
+        {
+            get
+            {
+                int n = 0;
+                foreach (var c in All) if (c != null && c.Usable && c.IsDirty) n++;
+                return n;
             }
         }
 

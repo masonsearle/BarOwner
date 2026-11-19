@@ -73,6 +73,8 @@ namespace BarOwner.Staff
         Bartender = 0,
         Bouncer = 1,
         Porter = 2,  // collects glasses, washes up, racks: never serves
+        Cleaner = 3, // mops spills and cleans the toilets; helps with glasses when there's nothing to clean
+        Waiter = 4,  // table service: takes orders at the tables and brings the drinks over
     }
 
     public enum StaffPersonality : byte
@@ -156,6 +158,8 @@ namespace BarOwner.Staff
         {
             StaffRole.Bouncer => "Bouncer",
             StaffRole.Porter => "Porter",
+            StaffRole.Cleaner => "Cleaner",
+            StaffRole.Waiter => "Waiter",
             _ => "Bar staff",
         };
 
@@ -187,7 +191,7 @@ namespace BarOwner.Staff
                 Charm = Stat(),
                 Honesty = Stat(),
                 Rota = 0b1111111,
-                Role = (byte)(rng.Next(10) switch { 0 or 1 => StaffRole.Bouncer, 2 or 3 or 4 => StaffRole.Porter, _ => StaffRole.Bartender }),
+                Role = (byte)(rng.Next(13) switch { 0 or 1 => StaffRole.Bouncer, 2 or 3 => StaffRole.Porter, 4 or 5 => StaffRole.Cleaner, 6 or 7 => StaffRole.Waiter, _ => StaffRole.Bartender }),
                 Personality = (byte)rng.Next(6),
                 Morale = (byte)rng.Next(60, 86),
             };
@@ -208,7 +212,7 @@ namespace BarOwner.Staff
             // Some have worked in pubs before (and want paying for it).
             if (rng.Next(2) == 0) data.Xp = (ushort)rng.Next(1, 22);
             data.WagePence += (data.Level - 1) * 150;
-            if (data.JobRole == StaffRole.Porter) data.WagePence -= 200; // collecting glasses pays a bit less
+            if (data.JobRole == StaffRole.Porter || data.JobRole == StaffRole.Cleaner) data.WagePence -= 200; // pays a bit less than the bar
             data.WagePence = Math.Max(1200, data.WagePence);
             return data;
         }

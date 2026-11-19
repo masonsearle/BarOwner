@@ -202,6 +202,28 @@ namespace BarOwner.EditorTools
                         root.AddComponent<NetworkObject>();
                         BuildSinkFixture(root, m, box);
                         break;
+                    case FurnitureType.Glasswasher:
+                    {
+                        // A stainless box on the bar with a door and a green "running" light.
+                        root.AddComponent<NetworkObject>();
+                        Primitive(PrimitiveType.Cube, "Body", root.transform, new Vector3(0f, 0.25f, 0f), new Vector3(0.6f, 0.5f, 0.55f), m.Metal, false);
+                        Primitive(PrimitiveType.Cube, "Door", root.transform, new Vector3(0f, 0.22f, -0.28f), new Vector3(0.52f, 0.36f, 0.02f), m.Dark, false);
+                        Primitive(PrimitiveType.Cube, "Handle", root.transform, new Vector3(0f, 0.43f, -0.3f), new Vector3(0.3f, 0.03f, 0.03f), m.Metal, false);
+                        var running = Primitive(PrimitiveType.Cube, "RunningLight", root.transform, new Vector3(0.22f, 0.46f, -0.285f), new Vector3(0.05f, 0.03f, 0.01f), m.HandleCider, false);
+                        running.SetActive(false);
+                        var gwLabel = WorldCanvas("Label", root.transform, new Vector3(0f, 0.65f, 0f), new Vector2(300f, 60f), 0.0025f);
+                        var gwText = UiElement<Text>("Text", gwLabel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 60f));
+                        gwText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                        gwText.fontSize = 30;
+                        gwText.alignment = TextAnchor.MiddleCenter;
+                        gwText.color = new Color(0.6f, 1f, 0.6f);
+                        box.center = new Vector3(0f, 0.25f, 0f); box.size = new Vector3(0.6f, 0.5f, 0.55f);
+                        AddFixture(root, BarFixtureKind.Glasswasher);
+                        var washer = root.AddComponent<GlasswasherFixture>();
+                        SetRef(washer, "runningLight", running);
+                        SetRef(washer, "label", gwText);
+                        break;
+                    }
                     default: // Bench
                         Fit("bench", new Vector3(1.4f, 0.45f, 0.4f), 0f, m.Wood);
                         box.center = new Vector3(0f, 0.225f, 0f); box.size = new Vector3(1.4f, 0.45f, 0.4f);
@@ -490,7 +512,15 @@ namespace BarOwner.EditorTools
 
             box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(w, h, d);
             box.isTrigger = true;
+            // Grime round the bowl once it's dirty (ToiletCubicle shows it).
+            var mess = new GameObject("Mess");
+            mess.transform.SetParent(root.transform, false);
+            Primitive(PrimitiveType.Cylinder, "Puddle", mess.transform, new Vector3(0.05f, 0.006f, 0.05f), new Vector3(0.6f, 0.004f, 0.5f), m.Grime, false);
+            Primitive(PrimitiveType.Cube, "Paper", mess.transform, new Vector3(-0.3f, 0.01f, -0.25f), new Vector3(0.15f, 0.01f, 0.1f), m.Ceiling, false);
+            mess.SetActive(false);
+            root.AddComponent<NetworkObject>(); // before the NetworkBehaviour
             var cubicle = root.AddComponent<ToiletCubicle>();
+            SetRef(cubicle, "messVisual", mess);
             SetRef(cubicle, "useSpot", Child(root, "UseSpot", new Vector3(0f, 0f, -0.2f), Quaternion.LookRotation(Vector3.back)));
             return parts.ToArray();
         }

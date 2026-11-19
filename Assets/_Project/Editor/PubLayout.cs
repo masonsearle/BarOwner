@@ -486,6 +486,7 @@ namespace BarOwner.EditorTools
             var so = new SerializedObject(director);
             so.FindProperty("customerPrefab").objectReferenceValue = customerPrefab.GetComponent<NetworkObject>();
             so.FindProperty("glassPrefab").objectReferenceValue = glassPrefab.GetComponent<NetworkObject>();
+            so.FindProperty("spillPrefab").objectReferenceValue = _spillPrefab != null ? _spillPrefab.GetComponent<NetworkObject>() : null;
             so.FindProperty("navMeshRoot").objectReferenceValue = room;
             so.FindProperty("entrance").objectReferenceValue = entrance;
             so.FindProperty("exit").objectReferenceValue = exit;

@@ -65,6 +65,9 @@ namespace BarOwner.Decor
                 if (PubZones.IsPublic(p) && !SinkFixture.OnAnyDrainer(p) && !BeerTap.OnAnyTray(p)) mess++;
             }
             score -= Mathf.Max(0, mess - messTolerance) * 0.75f;
+            // Beer on the floor and grim toilets: customers notice.
+            score -= Spill.All.Count * 0.5f;
+            score -= ToiletCubicle.DirtyCount * 1.5f;
 
             bool lightsOn = false;
             foreach (var l in barLights)

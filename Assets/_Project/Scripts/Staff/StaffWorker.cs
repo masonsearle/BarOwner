@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using BarOwner.Bar;
 using BarOwner.Building;
 using BarOwner.Customers;
@@ -22,7 +23,7 @@ namespace BarOwner.Staff
     [RequireComponent(typeof(NavMeshAgent))]
     public class StaffWorker : NetworkBehaviour, BarOwner.Interaction.ITalkable
     {
-        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome }
+        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning }
 
         [SerializeField] private Text nameTag;
         [SerializeField] private Text statusText;
@@ -328,6 +329,13 @@ namespace BarOwner.Staff
                 case Task.GoingHome:
                     if (Arrived(0.5f)) NetworkObject.Despawn();
                     break;
+
+                case Task.Cleaning:
+                    if (_cleanTarget == null || !_cleanTarget.IsSpawned || !_cleanTarget.NeedsCleaning) { FinishCleaning(); break; }
+                    if (HorizontalDistance(_cleanTarget.CleanPosition) > 1.1f && !Arrived(0.3f)) break;
+                    FaceTowards(_cleanTarget.transform.position - transform.position);
+                    if (_cleanTarget.ServerCleanStep(Time.deltaTime * MoraleFactor)) FinishCleaning();
+                    break;
             }
         }
 
@@ -336,6 +344,7 @@ namespace BarOwner.Staff
             _nextThinkAt = Time.time + 0.5f;
             if (_data.JobRole == StaffRole.Bouncer) { ThinkBouncer(); return; }
             if (IsPorter) { ThinkPorter(); return; }
+            if (_data.JobRole == StaffRole.Cleaner) { ThinkCleaner(); return; }
 
             var sink = GlassSink.Instance;
             bool haveGlasses = sink == null || sink.Clean > 0;
@@ -381,6 +390,51 @@ namespace BarOwner.Staff
 
             // 5) Nothing to do.
             GoIdle();
+        }
+
+        // ---------------------------------------------------------------- cleaners
+
+        private Interaction.HoldToClean _cleanTarget;
+        private static readonly HashSet<Interaction.HoldToClean> ClaimedMess = new();
+
+        /// <summary>Cleaners: spills first (people slip and moan), then grubby toilets, then help with the glasses.</summary>
+        private void ThinkCleaner()
+        {
+            if (TryStartCleaning()) return;
+            if (TryRackCleanGlass()) return;
+            if (TryCollectEmpty()) return;
+            GoIdle();
+        }
+
+        private bool TryStartCleaning()
+        {
+            Interaction.HoldToClean best = null;
+            float bestScore = float.MaxValue;
+            foreach (var mess in Interaction.HoldToClean.AllCleanable)
+            {
+                if (mess == null || !mess.IsSpawned || !mess.NeedsCleaning || ClaimedMess.Contains(mess)) continue;
+                // A toilet only once it's properly dirty; spills always.
+                if (mess is Building.ToiletCubicle toilet && (!toilet.Usable || toilet.Mess < 0.35f)) continue;
+                float score = HorizontalDistance(mess.CleanPosition) + (mess is Spill ? 0f : 6f);
+                if (score < bestScore) { best = mess; bestScore = score; }
+            }
+            if (best == null) return false;
+            ClaimedMess.Add(best);
+            _cleanTarget = best;
+            _task = Task.Cleaning;
+            SetStatus(best is Spill ? "Mopping up a spill" : "Cleaning the toilets");
+            MoveTo(best.CleanPosition);
+            return true;
+        }
+
+        private void FinishCleaning()
+        {
+            if (_cleanTarget != null) ClaimedMess.Remove(_cleanTarget);
+            ClaimedMess.RemoveWhere(m => m == null);
+            _cleanTarget = null;
+            SetStatus("");
+            _task = Task.None;
+            _nextThinkAt = Time.time + 0.3f;
         }
 
         /// <summary>Porters: keep the glasses moving. Rack clean ones, collect empties, wash up.</summary>
@@ -637,6 +691,7 @@ namespace BarOwner.Staff
         {
             if (_tap != null) _tap.ServerStopStaffPour(this);
             if (_task == Task.Washing) StopWashing();
+            if (_task == Task.Cleaning && _cleanTarget != null) { ClaimedMess.Remove(_cleanTarget); _cleanTarget = null; }
             ReturnGlassToStock();
             if (_manager != null)
             {

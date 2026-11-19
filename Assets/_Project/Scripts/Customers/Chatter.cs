@@ -140,6 +140,8 @@ namespace BarOwner.Customers
                 else if (c.WorstMood > 0.8f) good.Add("Service is quick, I'll give you that.");
             }
 
+            if (Building.ToiletCubicle.DirtyCount > 0) bad.Add("Have you seen the state of the gents? Someone wants to get a mop in there.");
+            if (Bar.Spill.All.Count >= 2) bad.Add("Floor's swimming in beer. My shoes are sticking to it.");
             if (c.Ambience < 0.25f) bad.Add("It's a bit grim in here. Could do with a bit of love.");
             else if (c.Ambience > 0.65f) good.Add("Lovely in here now. Proper cosy.");
 
