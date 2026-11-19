@@ -33,6 +33,12 @@ namespace BarOwner.Building
         PicnicTable = 22,
         Dartboard = 23,
         Window = 24,
+        StaffBoard = 25,
+        OrderBoard = 26,
+        EventsBoard = 27,
+        CatalogueBoard = 28,
+        UpgradesBoard = 29,
+        PriceBoard = 30,
     }
 
     /// <summary>Where something may go.</summary>
@@ -43,6 +49,36 @@ namespace BarOwner.Building
         BarPiece = 2,   // bar counters / back bars: anywhere indoors
         Fixture = 3,    // taps, till, rack, sink: on top of a bar piece
         Facility = 4,   // toilets, basins, office desk: anywhere indoors except behind the bar
+        WallMount = 5,  // noticeboards, price board, dartboard: hung on a wall inside
+    }
+
+    /// <summary>How a wall piece is finished (build mode's Floors &amp; walls tab).</summary>
+    public enum WallFinish : byte
+    {
+        Wallpaper = 0,   // the green pub wallpaper it comes in
+        Cream = 1,
+        RedPaper = 2,
+        Panelling = 3,
+        Brick = 4,
+        Tiles = 5,
+    }
+
+    public static class WallFinishes
+    {
+        public static readonly WallFinish[] All =
+            { WallFinish.Wallpaper, WallFinish.Cream, WallFinish.RedPaper, WallFinish.Panelling, WallFinish.Brick, WallFinish.Tiles };
+
+        public static string Name(WallFinish f) => f switch
+        {
+            WallFinish.Cream => "Cream paint",
+            WallFinish.RedPaper => "Red flock wallpaper",
+            WallFinish.Panelling => "Wood panelling",
+            WallFinish.Brick => "Bare brick",
+            WallFinish.Tiles => "White tiles",
+            _ => "Pub wallpaper",
+        };
+
+        public const int PricePerPiece = 1000; // per 1 m wall piece
     }
 
     public static class FurnitureCatalog
@@ -55,6 +91,8 @@ namespace BarOwner.Building
             FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
             FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink,
             FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk,
+            FurnitureType.StaffBoard, FurnitureType.OrderBoard, FurnitureType.EventsBoard, FurnitureType.PriceBoard,
+            FurnitureType.CatalogueBoard, FurnitureType.UpgradesBoard,
         };
 
         public static PlacementKind Placement(FurnitureType type) => type switch
@@ -64,6 +102,8 @@ namespace BarOwner.Building
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink => PlacementKind.Fixture,
             FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk => PlacementKind.Facility,
+            FurnitureType.Dartboard => PlacementKind.WallMount,
+            _ when IsBoard(type) => PlacementKind.WallMount,
             _ => PlacementKind.Furniture,
         };
 
@@ -78,6 +118,9 @@ namespace BarOwner.Building
             FurnitureType.GlassSink => Bar.BarFixtureKind.Sink,
             _ => Bar.BarFixtureKind.Tap,
         };
+
+        /// <summary>The noticeboards you run the pub from: you can move them, but always keep one of each.</summary>
+        public static bool IsBoard(FurnitureType type) => type >= FurnitureType.StaffBoard && type <= FurnitureType.PriceBoard;
 
         /// <summary>Doorways and windows are cut into a wall piece (and bricked back up when sold).</summary>
         public static bool CutsIntoWall(FurnitureType type) => type == FurnitureType.Doorway || type == FurnitureType.Window;
@@ -115,6 +158,12 @@ namespace BarOwner.Building
             FurnitureType.PicnicTable => "Picnic table",
             FurnitureType.Dartboard => "Dartboard",
             FurnitureType.Window => "Window",
+            FurnitureType.StaffBoard => "Staff noticeboard",
+            FurnitureType.OrderBoard => "Brewery order board",
+            FurnitureType.EventsBoard => "Theme nights board",
+            FurnitureType.CatalogueBoard => "Furniture catalogue",
+            FurnitureType.UpgradesBoard => "Upgrades board",
+            FurnitureType.PriceBoard => "Price board",
             _ => "Furniture",
         };
 
@@ -143,6 +192,12 @@ namespace BarOwner.Building
             FurnitureType.PicnicTable => 9000,
             FurnitureType.Dartboard => 12000,
             FurnitureType.Window => 6000,
+            FurnitureType.StaffBoard => 4000,
+            FurnitureType.OrderBoard => 3000,
+            FurnitureType.EventsBoard => 3000,
+            FurnitureType.CatalogueBoard => 3000,
+            FurnitureType.UpgradesBoard => 3000,
+            FurnitureType.PriceBoard => 2000,
             _ => 0,
         };
 
@@ -166,7 +221,9 @@ namespace BarOwner.Building
             FurnitureType.OfficeDesk => "the laptop lives here once you've bought it",
             FurnitureType.PoolTable => "4 spots round it to stand and watch; the lads love one",
             FurnitureType.PicnicTable => "4 seats: made for a beer garden",
-            FurnitureType.Dartboard => "back it against a wall and keep 2.4 m clear in front for the oche (one per pub)",
+            FurnitureType.Dartboard => "hangs on a wall; keep 2.4 m clear in front for the oche (one per pub)",
+            FurnitureType.StaffBoard or FurnitureType.OrderBoard or FurnitureType.EventsBoard or FurnitureType.CatalogueBoard
+                or FurnitureType.UpgradesBoard or FurnitureType.PriceBoard => "hangs on any wall inside; move it with the rest (you always keep one)",
             _ => "a surface for drinks",
         };
     }
@@ -188,8 +245,26 @@ namespace BarOwner.Building
         [SerializeField, Tooltip("Customers and staff path round it (off for doorways).")] private bool blocksNav = true;
         [SerializeField, Tooltip("Solid parts people path round when the footprint itself is walk-in (toilet cubicle partitions).")]
         private BoxCollider[] navBlockers;
+        [SerializeField, Tooltip("Renderers that take the wall finish (paint/wallpaper), for walls.")] private Renderer[] finishRenderers;
+        [SerializeField, Tooltip("Wall finish materials, indexed by WallFinish.")] private Material[] finishMaterials;
+
+        private readonly NetworkVariable<byte> _finish = new(0);
 
         public bool IsDecor => isDecor;
+        public bool TakesFinish => finishRenderers != null && finishRenderers.Length > 0;
+        public WallFinish Finish => (WallFinish)_finish.Value;
+
+        /// <summary>SERVER: paper/paint this wall piece.</summary>
+        public void ServerSetFinish(WallFinish finish)
+        {
+            if (IsServer && TakesFinish) _finish.Value = (byte)finish;
+        }
+
+        private void ApplyFinish(byte previous, byte current)
+        {
+            if (finishRenderers == null || finishMaterials == null || current >= finishMaterials.Length || finishMaterials[current] == null) return;
+            foreach (var r in finishRenderers) if (r != null) r.sharedMaterial = finishMaterials[current];
+        }
         public bool HasSeats => seats != null && seats.Length > 0;
         public bool BlocksNav => blocksNav;
         public BoxCollider[] NavBlockers => navBlockers;
@@ -229,12 +304,15 @@ namespace BarOwner.Building
         public override void OnNetworkSpawn()
         {
             All.Add(this);
+            _finish.OnValueChanged += ApplyFinish;
+            ApplyFinish(0, _finish.Value);
             SeatsChanged?.Invoke();
         }
 
         public override void OnNetworkDespawn()
         {
             All.Remove(this);
+            _finish.OnValueChanged -= ApplyFinish;
             SeatsChanged?.Invoke();
         }
 
@@ -305,6 +383,18 @@ namespace BarOwner.Building
                     break;
                 case PlacementKind.Fixture:
                     return true; // checked against its bar piece instead (see CanMount)
+                case PlacementKind.WallMount:
+                    if (!PubZones.IsIndoorOpen(position + rotation * Vector3.forward * 0.35f + Vector3.up * 1.5f))
+                    {
+                        reason = "Hangs on a wall inside the pub";
+                        return false;
+                    }
+                    if (!AgainstWall(position, rotation, ignore))
+                    {
+                        reason = "Point at a wall to hang it on";
+                        return false;
+                    }
+                    break;
                 default:
                     if (!PubZones.IsPublic(probe))
                     {
@@ -346,6 +436,78 @@ namespace BarOwner.Building
                 reason = other != null ? $"In the way of the {other.DisplayName.ToLowerInvariant()}" : "Something's in the way";
                 return false;
             }
+            return true;
+        }
+
+        private static readonly RaycastHit[] RayHits = new RaycastHit[16];
+        private static int SolidMask => ~((1 << Player.GameLayers.PlayerIndex) | (1 << Player.GameLayers.NpcIndex) | (1 << 2));
+
+        /// <summary>Would this hit count as a wall to hang things on (building walls and wall pieces, not furniture or glasses)?</summary>
+        private static bool IsWallHit(RaycastHit hit, GameObject ignore)
+        {
+            if (hit.collider == null || hit.collider.isTrigger) return false;
+            if (ignore != null && hit.transform.IsChildOf(ignore.transform)) return false;
+            if (Mathf.Abs(hit.normal.y) > 0.3f) return false;
+            var placeable = hit.collider.GetComponentInParent<Placeable>();
+            if (placeable != null && !placeable.IsStructure) return false;
+            if (hit.collider.GetComponentInParent<Interaction.Grabbable>() != null) return false;
+            return true;
+        }
+
+        /// <summary>Is there a wall right behind a wall-mounted piece here (its back to it, facing out)?</summary>
+        public static bool AgainstWall(Vector3 position, Quaternion rotation, GameObject ignore)
+        {
+            Vector3 forward = rotation * Vector3.forward;
+            Vector3 origin = position + Vector3.up * 1.5f + forward * 0.3f;
+            int n = Physics.RaycastNonAlloc(origin, -forward, RayHits, 0.45f, SolidMask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < n; i++)
+                if (IsWallHit(RayHits[i], ignore)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// The nearest wall face to this floor point (within a metre): where a wall-mounted piece would hang,
+        /// flat against it and facing out. Snaps along the wall to the grid unless <paramref name="free"/>.
+        /// </summary>
+        public static bool FindWallMount(Vector3 floorPoint, GameObject ignore, bool free, out Vector3 position, out Quaternion rotation)
+        {
+            position = floorPoint;
+            rotation = Quaternion.identity;
+            Vector3 origin = new(floorPoint.x, 1.5f, floorPoint.z);
+            float best = 1f;
+            bool found = false;
+            Vector3 point = default, normal = default;
+            for (int d = 0; d < 16; d++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, d * 22.5f, 0f) * Vector3.forward;
+                int n = Physics.RaycastNonAlloc(origin, dir, RayHits, best, SolidMask, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                {
+                    var hit = RayHits[i];
+                    if (hit.distance >= best || !IsWallHit(hit, ignore)) continue;
+                    best = hit.distance;
+                    point = hit.point;
+                    normal = hit.normal;
+                    found = true;
+                }
+            }
+            if (!found) return false;
+            Vector3 n2 = new Vector3(normal.x, 0f, normal.z).normalized;
+            // Square it up to the nearest 90 degrees (walls are on the grid) unless placing freely.
+            if (!free)
+            {
+                float yaw = Mathf.Round(Quaternion.LookRotation(n2).eulerAngles.y / 90f) * 90f;
+                n2 = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+            }
+            rotation = Quaternion.LookRotation(n2);
+            Vector3 p = new(point.x, 0f, point.z);
+            if (!free)
+            {
+                Vector3 along = Vector3.Cross(Vector3.up, n2);
+                float t = Vector3.Dot(p, along);
+                p += along * (Mathf.Round(t / Grid) * Grid - t);
+            }
+            position = p + n2 * 0.005f;
             return true;
         }
 

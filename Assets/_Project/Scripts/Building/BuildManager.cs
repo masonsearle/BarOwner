@@ -32,11 +32,12 @@ namespace BarOwner.Building
             public int type;
             public Vector3 position;
             public float yaw;
+            public int finish; // wall finish (walls only; 0 = the pub wallpaper)
         }
 
 
         /// <summary>Bumped when pieces that used to be fixed become placeable (old saves get the defaults added).</summary>
-        public const int LayoutVersion = 4;
+        public const int LayoutVersion = 5;
 
         private bool _layoutLoaded;
         private float _rebuildNavAt = -1f;
@@ -183,6 +184,11 @@ namespace BarOwner.Building
             if (placeable == null) return;
             var grab = obj.GetComponent<Interaction.Grabbable>();
             if (grab != null && grab.IsHeld) return;
+            if (!placeable.IsDecor && FurnitureCatalog.IsBoard(placeable.Furniture) && CountOf(placeable.Furniture) <= 1)
+            {
+                DayClock.Instance?.ServerAnnounce($"You need the {placeable.DisplayName.ToLowerInvariant()} to run the pub: move it instead", 2.5f);
+                return;
+            }
             int refund = Mathf.RoundToInt(placeable.PricePence * sellBack / 10f) * 10;
             // Selling a bit of bar sells whatever's on it too.
             var piece = obj.GetComponent<Bar.BarPiece>();
@@ -195,13 +201,14 @@ namespace BarOwner.Building
             string name = placeable.DisplayName;
             Vector3 where = obj.transform.position + Vector3.up;
             bool doorway = !placeable.IsDecor && FurnitureCatalog.CutsIntoWall(placeable.Furniture);
+            var finish = placeable.Finish;
             Vector3 position = obj.transform.position;
             Quaternion rotation = obj.transform.rotation;
             obj.Despawn();
             if (doorway)
             {
                 // Bricking a doorway or window up puts the wall piece back.
-                SpawnFurniture(FurnitureType.Wall, position, rotation);
+                SpawnFurniture(FurnitureType.Wall, position, rotation)?.ServerSetFinish(finish);
                 if (refund > 0) BarTill.Instance?.ServerDeposit(refund, where);
                 DayClock.Instance?.ServerAnnounce($"{name} bricked up", 1.5f);
                 QueueNavRebuild();
@@ -210,6 +217,32 @@ namespace BarOwner.Building
             if (refund > 0) BarTill.Instance?.ServerDeposit(refund, where);
             DayClock.Instance?.ServerAnnounce($"Sold the {name.ToLowerInvariant()} for {Money.Format(refund)}", 2f);
             QueueNavRebuild();
+        }
+
+        /// <summary>Lay a floor finish over a rectangle (None = take it up, free). Paid per half-metre cell.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestFloorRpc(Vector3 cornerA, Vector3 cornerB, FloorFinish finish)
+        {
+            if (!BuildingAllowed || RoomPainter.Instance == null) return;
+            int cost = RoomPainter.Instance.ServerSurfaceCost(cornerA, cornerB, finish, out int cells);
+            if (cells == 0)
+            {
+                DayClock.Instance?.ServerAnnounce(FloorFinishes.IsOutdoor(finish)
+                    ? "Outdoor surfaces go on your open land (outside any room)" : "Floor finishes go inside the pub", 2f);
+                return;
+            }
+            Vector3 where = (cornerA + cornerB) * 0.5f;
+            if (cost > 0)
+            {
+                if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(cost, where))
+                {
+                    DayClock.Instance?.ServerAnnounce($"Can't afford that much {FloorFinishes.Name(finish).ToLowerInvariant()} ({Money.Format(cost)})", 2.5f);
+                    return;
+                }
+                PubLedger.Instance?.ServerRecordBuildingWork(cost);
+            }
+            RoomPainter.Instance.ServerSurface(cornerA, cornerB, finish);
+            Placeable.RaiseSeatsChanged(); // outdoor areas make seats usable
         }
 
         /// <summary>Paint a rectangle of floor as customer area / staff only (or clear it). Free.</summary>
@@ -239,19 +272,37 @@ namespace BarOwner.Building
             PubLedger.Instance?.ServerRecordBuildingWork(price);
             Vector3 at = wall.transform.position;
             Quaternion rotation = wall.transform.rotation;
+            var finish = wall.Finish;
             wall.NetworkObject.Despawn();
-            SpawnFurniture(type, at, rotation);
+            SpawnFurniture(type, at, rotation)?.ServerSetFinish(finish); // keeps the wall's paper/paint
             QueueNavRebuild();
         }
 
         // ---------------------------------------------------------------- spawning / saving
 
-        private void SpawnFurniture(FurnitureType type, Vector3 position, Quaternion rotation)
+        private Placeable SpawnFurniture(FurnitureType type, Vector3 position, Quaternion rotation)
         {
             var prefab = (int)type < furniturePrefabs.Length ? furniturePrefabs[(int)type] : null;
-            if (prefab == null) return;
+            if (prefab == null) return null;
             var obj = Instantiate(prefab, position, rotation);
             obj.Spawn();
+            return obj.GetComponent<Placeable>();
+        }
+
+        /// <summary>Paper or paint a wall piece (doorways and windows too). Paid per piece.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestWallFinishRpc(NetworkObjectReference target, WallFinish finish)
+        {
+            if (!BuildingAllowed || !target.TryGet(out NetworkObject obj)) return;
+            var placeable = obj.GetComponent<Placeable>();
+            if (placeable == null || placeable.IsDecor || !placeable.TakesFinish || placeable.Finish == finish) return;
+            if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(WallFinishes.PricePerPiece, obj.transform.position + Vector3.up * 1.5f))
+            {
+                DayClock.Instance?.ServerAnnounce($"Can't afford {WallFinishes.Name(finish).ToLowerInvariant()} ({Money.Format(WallFinishes.PricePerPiece)} a metre)", 2f);
+                return;
+            }
+            PubLedger.Instance?.ServerRecordBuildingWork(WallFinishes.PricePerPiece);
+            placeable.ServerSetFinish(finish);
         }
 
         public NetworkObject FurniturePrefab(FurnitureType type) =>
@@ -262,8 +313,16 @@ namespace BarOwner.Building
             var list = new List<FurnitureSave>();
             foreach (var p in Placeable.All)
                 if (p != null && p.IsSpawned && !p.IsDecor)
-                    list.Add(new FurnitureSave { type = (int)p.Furniture, position = p.transform.position, yaw = p.transform.eulerAngles.y });
+                    list.Add(new FurnitureSave { type = (int)p.Furniture, position = p.transform.position, yaw = p.transform.eulerAngles.y, finish = (int)p.Finish });
             return list.ToArray();
+        }
+
+        private static int CountOf(FurnitureType type)
+        {
+            int n = 0;
+            foreach (var p in Placeable.All)
+                if (p != null && p.IsSpawned && !p.IsDecor && p.Furniture == type) n++;
+            return n;
         }
 
         /// <summary>The starting bar room (older saves keep only what's in here: see ServerImport).</summary>
@@ -291,7 +350,7 @@ namespace BarOwner.Building
                     if (type != FurnitureType.OfficeDesk) refund += FurnitureCatalog.PricePence(type);
                     continue;
                 }
-                SpawnFurniture(type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
+                SpawnFurniture(type, f.position, Quaternion.Euler(0f, f.yaw, 0f))?.ServerSetFinish((WallFinish)f.finish);
                 present.Add(type);
             }
 
@@ -315,6 +374,16 @@ namespace BarOwner.Building
                 {
                     BarTill.Instance?.ServerDeposit(refund, new Vector3(-5f, 1.5f, -2f));
                     DayClock.Instance?.ServerAnnounce($"The pub's been rebuilt round the bar room: {Money.Format(refund)} back for the furniture that was elsewhere", 6f);
+                }
+            }
+            // Saves from before the noticeboards were placeable: hang them where they used to be.
+            else if (layoutVersion < 5)
+            {
+                foreach (var f in defaultLayout ?? Array.Empty<FurnitureSave>())
+                {
+                    var type = (FurnitureType)f.type;
+                    if (FurnitureCatalog.IsBoard(type) && !present.Contains(type))
+                        SpawnFurniture(type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
                 }
             }
             QueueNavRebuild();

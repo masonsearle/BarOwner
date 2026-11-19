@@ -122,6 +122,14 @@ namespace BarOwner.EditorTools
                         box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(1f, h, 0.12f);
                         break;
                     }
+                    case FurnitureType.StaffBoard:
+                    case FurnitureType.OrderBoard:
+                    case FurnitureType.EventsBoard:
+                    case FurnitureType.CatalogueBoard:
+                    case FurnitureType.UpgradesBoard:
+                    case FurnitureType.PriceBoard:
+                        BuildWallBoard(type, root, m, box);
+                        break;
                     case FurnitureType.Dartboard:
                         root.AddComponent<NetworkObject>();
                         BuildDartboard(root, m, box);
@@ -210,10 +218,17 @@ namespace BarOwner.EditorTools
                 var placeable = root.AddComponent<Placeable>();
                 var so = new SerializedObject(placeable);
                 so.FindProperty("furnitureType").intValue = (int)type;
-                so.FindProperty("blocksNav").boolValue = type != FurnitureType.Doorway;
+                so.FindProperty("blocksNav").boolValue = type != FurnitureType.Doorway && FurnitureCatalog.Placement(type) != PlacementKind.WallMount;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 SetRefs(placeable, "seats", seats.Cast<Object>().ToArray());
                 if (navBlockers != null) SetRefs(placeable, "navBlockers", navBlockers.Cast<Object>().ToArray());
+                if (FurnitureCatalog.IsStructure(type))
+                {
+                    // The papered/painted parts of a wall piece, and what it can be finished in (indexed by WallFinish).
+                    var skins = root.GetComponentsInChildren<Renderer>().Where(r => r.sharedMaterial == m.Wallpaper).Cast<Object>().ToArray();
+                    SetRefs(placeable, "finishRenderers", skins);
+                    SetRefs(placeable, "finishMaterials", m.Wallpaper, m.PaintCream, m.RedPaper, m.WoodDark, m.Brick, m.Tiles);
+                }
 
                 result[(int)type] = PrefabUtility.SaveAsPrefabAsset(root, $"{FurnitureDir}/{type}.prefab");
                 Object.DestroyImmediate(root);
@@ -576,7 +591,9 @@ namespace BarOwner.EditorTools
 
             var painter = new GameObject("RoomPainter");
             painter.AddComponent<NetworkObject>();
-            painter.AddComponent<RoomPainter>();
+            var roomPainter = painter.AddComponent<RoomPainter>();
+            // Indexed by FloorFinish: None, Carpet, Boards, Tiles, Patio, Decking, Gravel.
+            SetRefs(roomPainter, "finishMaterials", null, m.Carpet, m.Floorboards, m.Tiles, m.Patio, m.Decking, m.Gravel);
             _ghostOk = m.GhostOk;
             _ghostBad = m.GhostBad;
             _ghostPlan = m.GhostPlan;
@@ -626,6 +643,7 @@ namespace BarOwner.EditorTools
             var fitOutTab = MakeButton("Loos/Office", panel.transform, new Vector2(-270f, 80f), new Vector2(110f, 40f), 18);
             var decorTab = MakeButton("Decor", panel.transform, new Vector2(-155f, 80f), new Vector2(110f, 40f), 20);
             var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-40f, 80f), new Vector2(110f, 40f), 20);
+            var floorsTab = MakeButton("Floors/Walls", panel.transform, new Vector2(75f, 80f), new Vector2(110f, 40f), 17);
             var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
             MakeText("Help", new Vector2(450f, 80f), new Vector2(580f, 40f), 13, TextAnchor.MiddleRight).text =
@@ -655,6 +673,7 @@ namespace BarOwner.EditorTools
             SetRef(mode, "barTab", barTab);
             SetRef(mode, "fitOutTab", fitOutTab);
             SetRef(mode, "roomsTab", roomsTab);
+            SetRef(mode, "floorsTab", floorsTab);
             SetRef(mode, "ghostOk", _ghostOk);
             SetRef(mode, "ghostBad", _ghostBad);
             SetRef(mode, "ghostPlan", _ghostPlan);

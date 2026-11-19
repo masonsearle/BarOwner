@@ -69,7 +69,8 @@ namespace BarOwner.Building
             if (Instance == null || IsBehindBar(p)) return false;
             foreach (var z in Instance.zones)
                 if (z.isPublic && IsOpen(z) && z.bounds.Contains(p)) return true;
-            return RoomBuilder.IsBuilt(p); // rooms built on the land start as customer area (paint to change)
+            if (RoomBuilder.IsBuilt(p)) return true; // rooms built on the land start as customer area (paint to change)
+            return RoomPainter.IsOutdoorArea(p);     // patio/decking/gravel laid on open land: outdoor customer area
         }
 
         /// <summary>The staff side of the bar: behind any counter (or in front of a back bar) you've built.</summary>

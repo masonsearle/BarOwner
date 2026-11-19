@@ -13,20 +13,67 @@ namespace BarOwner.Building
         Staff = 2,     // staff only: customers stay out, no customer furniture
     }
 
+    /// <summary>What a bit of floor is surfaced with (build mode's Floors tab).</summary>
+    public enum FloorFinish : byte
+    {
+        None = 0,
+        Carpet = 1,   // indoor
+        Boards = 2,   // indoor
+        Tiles = 3,    // indoor
+        Patio = 4,    // outdoor: makes open land an outdoor customer area
+        Decking = 5,  // outdoor
+        Gravel = 6,   // outdoor
+    }
+
+    public static class FloorFinishes
+    {
+        public static readonly FloorFinish[] All =
+        {
+            FloorFinish.Carpet, FloorFinish.Boards, FloorFinish.Tiles, FloorFinish.Patio, FloorFinish.Decking, FloorFinish.Gravel,
+        };
+
+        public static bool IsOutdoor(FloorFinish f) => f >= FloorFinish.Patio;
+
+        public static string Name(FloorFinish f) => f switch
+        {
+            FloorFinish.Carpet => "Pub carpet",
+            FloorFinish.Boards => "Floorboards",
+            FloorFinish.Tiles => "Tiles",
+            FloorFinish.Patio => "Patio slabs",
+            FloorFinish.Decking => "Decking",
+            FloorFinish.Gravel => "Gravel",
+            _ => "Bare",
+        };
+
+        /// <summary>Price per half-metre cell, in pence (4 cells to the square metre).</summary>
+        public static int PricePerCell(FloorFinish f) => f switch
+        {
+            FloorFinish.Carpet => 400,
+            FloorFinish.Boards => 500,
+            FloorFinish.Tiles => 500,
+            FloorFinish.Patio => 600,
+            FloorFinish.Decking => 600,
+            FloorFinish.Gravel => 200,
+            _ => 0,
+        };
+    }
+
     [Serializable]
     public struct RoomCell : INetworkSerializable, IEquatable<RoomCell>
     {
         public short X, Z;
         public RoomType Type;
+        public FloorFinish Floor;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref X);
             serializer.SerializeValue(ref Z);
             serializer.SerializeValue(ref Type);
+            serializer.SerializeValue(ref Floor);
         }
 
-        public bool Equals(RoomCell other) => X == other.X && Z == other.Z && Type == other.Type;
+        public bool Equals(RoomCell other) => X == other.X && Z == other.Z && Type == other.Type && Floor == other.Floor;
         public override bool Equals(object obj) => obj is RoomCell other && Equals(other);
         public override int GetHashCode() => (X << 16) ^ Z;
     }
@@ -45,8 +92,12 @@ namespace BarOwner.Building
         /// <summary>Raised on every machine when the paint changes (build mode redraws its overlay).</summary>
         public static event Action Changed;
 
+        [SerializeField, Tooltip("Floor finish materials, indexed by FloorFinish (index 0 unused).")] private Material[] finishMaterials;
+
         private NetworkList<RoomCell> _cells;
         private readonly Dictionary<int, RoomType> _lookup = new();
+        private readonly Dictionary<int, FloorFinish> _floors = new();
+        private MeshFilter[] _floorMeshes;
 
         private void Awake() => _cells = new NetworkList<RoomCell>();
 
@@ -76,6 +127,26 @@ namespace BarOwner.Building
             return Instance._lookup.TryGetValue(Key(CellX(p.x), CellZ(p.z)), out type);
         }
 
+        /// <summary>The floor finish laid at this point (None if bare).</summary>
+        public static FloorFinish FloorAt(Vector3 p)
+        {
+            if (Instance == null || Instance._floors.Count == 0) return FloorFinish.None;
+            return Instance._floors.TryGetValue(Key(CellX(p.x), CellZ(p.z)), out var f) ? f : FloorFinish.None;
+        }
+
+        /// <summary>Open land with an outdoor surface laid (patio, decking, gravel): an outdoor customer area.</summary>
+        public static bool IsOutdoorArea(Vector3 p) =>
+            FloorFinishes.IsOutdoor(FloorAt(p)) && PubZones.OnLand(p) && !PubZones.IsIndoorOpen(p);
+
+        /// <summary>Can this finish go on this cell? Indoor finishes inside, outdoor ones on open land.</summary>
+        public static bool CanSurface(int x, int z, FloorFinish finish)
+        {
+            Vector3 c = CellCentre(x, z) + Vector3.up * 0.5f;
+            if (PubZones.IsBehindBar(c) && FloorFinishes.IsOutdoor(finish)) return false;
+            if (finish == FloorFinish.None) return true;
+            return FloorFinishes.IsOutdoor(finish) ? PubZones.OnLand(c) && !PubZones.IsIndoorOpen(c) : PubZones.IsIndoorOpen(c);
+        }
+
         /// <summary>Can this cell be painted at all?</summary>
         public static bool Paintable(int x, int z)
         {
@@ -96,15 +167,59 @@ namespace BarOwner.Building
                 {
                     if (!Paintable(x, z)) continue;
                     int index = IndexOf(x, z);
-                    if (type == RoomType.Default)
-                    {
-                        if (index >= 0) _cells.RemoveAt(index);
-                    }
-                    else if (index >= 0)
-                    {
-                        if (_cells[index].Type != type) _cells[index] = new RoomCell { X = (short)x, Z = (short)z, Type = type };
-                    }
-                    else _cells.Add(new RoomCell { X = (short)x, Z = (short)z, Type = type });
+                    var floor = index >= 0 ? _cells[index].Floor : FloorFinish.None;
+                    SetCell(index, x, z, type, floor);
+                }
+        }
+
+        /// <summary>Write a cell (removing it when it's back to plain default).</summary>
+        private void SetCell(int index, int x, int z, RoomType type, FloorFinish floor)
+        {
+            var cell = new RoomCell { X = (short)x, Z = (short)z, Type = type, Floor = floor };
+            if (type == RoomType.Default && floor == FloorFinish.None)
+            {
+                if (index >= 0) _cells.RemoveAt(index);
+            }
+            else if (index >= 0)
+            {
+                if (!_cells[index].Equals(cell)) _cells[index] = cell;
+            }
+            else _cells.Add(cell);
+        }
+
+        /// <summary>SERVER: what laying this finish over a rectangle would cost (cells that change).</summary>
+        public int ServerSurfaceCost(Vector3 cornerA, Vector3 cornerB, FloorFinish finish, out int cells)
+        {
+            cells = 0;
+            int x0 = CellX(Mathf.Min(cornerA.x, cornerB.x)), x1 = CellX(Mathf.Max(cornerA.x, cornerB.x));
+            int z0 = CellZ(Mathf.Min(cornerA.z, cornerB.z)), z1 = CellZ(Mathf.Max(cornerA.z, cornerB.z));
+            if ((x1 - x0 + 1) * (z1 - z0 + 1) > 4000) return int.MaxValue;
+            for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++)
+                {
+                    if (!CanSurface(x, z, finish)) continue;
+                    int index = IndexOf(x, z);
+                    var current = index >= 0 ? _cells[index].Floor : FloorFinish.None;
+                    if (current == finish) continue;
+                    cells++;
+                }
+            return cells * FloorFinishes.PricePerCell(finish);
+        }
+
+        /// <summary>SERVER: lay a floor finish over a rectangle (None = take it up). Paid for by the caller.</summary>
+        public void ServerSurface(Vector3 cornerA, Vector3 cornerB, FloorFinish finish)
+        {
+            if (!IsServer) return;
+            int x0 = CellX(Mathf.Min(cornerA.x, cornerB.x)), x1 = CellX(Mathf.Max(cornerA.x, cornerB.x));
+            int z0 = CellZ(Mathf.Min(cornerA.z, cornerB.z)), z1 = CellZ(Mathf.Max(cornerA.z, cornerB.z));
+            if ((x1 - x0 + 1) * (z1 - z0 + 1) > 4000) return;
+            for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++)
+                {
+                    if (!CanSurface(x, z, finish)) continue;
+                    int index = IndexOf(x, z);
+                    var type = index >= 0 ? _cells[index].Type : RoomType.Default;
+                    SetCell(index, x, z, type, finish);
                 }
         }
 
@@ -135,8 +250,58 @@ namespace BarOwner.Building
         private void RebuildLookup()
         {
             _lookup.Clear();
-            foreach (var c in _cells) _lookup[Key(c.X, c.Z)] = c.Type;
+            _floors.Clear();
+            foreach (var c in _cells)
+            {
+                if (c.Type != RoomType.Default) _lookup[Key(c.X, c.Z)] = c.Type;
+                if (c.Floor != FloorFinish.None) _floors[Key(c.X, c.Z)] = c.Floor;
+            }
+            RebuildFloors();
             Changed?.Invoke();
+        }
+
+        /// <summary>One mesh per finish, a hair above the ground/floor, made of the laid cells.</summary>
+        private void RebuildFloors()
+        {
+            if (finishMaterials == null || finishMaterials.Length == 0) return;
+            if (_floorMeshes == null)
+            {
+                _floorMeshes = new MeshFilter[finishMaterials.Length];
+                for (int i = 1; i < finishMaterials.Length; i++)
+                {
+                    var go = new GameObject($"Floor_{(FloorFinish)i}", typeof(MeshFilter), typeof(MeshRenderer));
+                    go.transform.SetParent(transform, false);
+                    go.transform.position = Vector3.zero;
+                    go.transform.rotation = Quaternion.identity;
+                    go.GetComponent<MeshRenderer>().sharedMaterial = finishMaterials[i];
+                    _floorMeshes[i] = go.GetComponent<MeshFilter>();
+                    _floorMeshes[i].sharedMesh = new Mesh { name = go.name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+                }
+            }
+            for (int i = 1; i < _floorMeshes.Length; i++)
+            {
+                var verts = new List<Vector3>();
+                var uvs = new List<Vector2>();
+                var tris = new List<int>();
+                foreach (var pair in _floors)
+                {
+                    if ((int)pair.Value != i) continue;
+                    int x = pair.Key >> 16, z = (short)(pair.Key & 0xFFFF);
+                    float x0 = x * Cell, z0 = z * Cell, x1 = x0 + Cell, z1 = z0 + Cell;
+                    const float y = 0.016f;
+                    int n = verts.Count;
+                    verts.Add(new Vector3(x0, y, z0)); verts.Add(new Vector3(x0, y, z1)); verts.Add(new Vector3(x1, y, z1)); verts.Add(new Vector3(x1, y, z0));
+                    uvs.Add(new Vector2(x0, z0)); uvs.Add(new Vector2(x0, z1)); uvs.Add(new Vector2(x1, z1)); uvs.Add(new Vector2(x1, z0));
+                    tris.Add(n); tris.Add(n + 1); tris.Add(n + 2); tris.Add(n); tris.Add(n + 2); tris.Add(n + 3);
+                }
+                var mesh = _floorMeshes[i].sharedMesh;
+                mesh.Clear();
+                mesh.SetVertices(verts);
+                mesh.SetUVs(0, uvs);
+                mesh.SetTriangles(tris, 0);
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+            }
         }
     }
 }

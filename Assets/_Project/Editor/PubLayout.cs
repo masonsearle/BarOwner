@@ -150,6 +150,7 @@ namespace BarOwner.EditorTools
             // A new pub starts empty: just the bar room's east wall (placeable, so you can knock doorways
             // through to rooms you build) and the office desk. The bar, tables, toilets... are up to you.
             var defaults = new List<BuildManager.FurnitureSave>(BarRoomEastWall()) { OfficeDesk() };
+            defaults.AddRange(DefaultBoards());
             BuildBuildSystem(m, defaults, BarDefaults());
 
             Prop(furniture, "rugDoormat", new Vector3(-5f, 0.005f, -5.4f), 0f, new Vector3(1.2f, 0.02f, 0.7f), m.Dark, collider: false);
@@ -412,30 +413,6 @@ namespace BarOwner.EditorTools
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
-            // Price chalkboard in the office (east wall, by the door to the landing).
-            var priceWall = new WallFrame(new Vector3(-3.11f, 0f, 7f), Vector3.left); // office, east wall
-            var board = new GameObject("PriceBoard").transform;
-            FramePanel(priceWall, board, "Chalkboard", 0f, 1.62f, 1.0f, 0.8f, m.Dark, 0.01f);
-            FrameText(priceWall, board, "Title", 0f, 1.93f, new Vector2(400f, 60f), 40, "PRICES", new Color(0.95f, 0.95f, 0.9f), bold: true);
-            DrinkType[] drinks = { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider };
-            var labels = new Text[drinks.Length];
-            for (int i = 0; i < drinks.Length; i++)
-            {
-                float v = 1.74f - i * 0.2f;
-                labels[i] = FrameText(priceWall, board, $"Label_{drinks[i]}", -0.16f, v, new Vector2(270f, 60f), 30, "", new Color(0.95f, 0.95f, 0.9f), align: TextAnchor.MiddleLeft);
-                foreach (var (du, delta, symbol) in new[] { (0.26f, -10, "-"), (0.38f, 10, "+") })
-                {
-                    var button = FrameButton(priceWall, board, $"{(delta < 0 ? "Minus" : "Plus")}_{drinks[i]}", du, v, 0.09f, 0.09f, m.Ceiling);
-                    var pb = button.AddComponent<PriceButton>();
-                    var so = new SerializedObject(pb);
-                    so.FindProperty("drink").intValue = (int)drinks[i];
-                    so.FindProperty("deltaPence").intValue = delta;
-                    so.ApplyModifiedPropertiesWithoutUndo();
-                    FrameText(priceWall, board, "Symbol", du, v, new Vector2(40f, 40f), 36, symbol, Color.black, offset: 0.05f);
-                }
-            }
-            SetRefs(board.gameObject.AddComponent<PriceBoard>(), "labels", labels.Cast<Object>().ToArray());
-
             // OPEN/CLOSED sign and the light switch, on the front wall by the door.
             var frontWall = new WallFrame(new Vector3(-6.3f, 0f, -5.89f), Vector3.forward);
             var signBoard = FrameButton(frontWall, null, "OpenSign", 0f, 1.6f, 0.55f, 0.26f, m.Ceiling);
@@ -454,96 +431,9 @@ namespace BarOwner.EditorTools
 
         private static void BuildOfficeBoards(Palette m, GameObject[] decorPrefabs)
         {
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var ink = new Color(0.12f, 0.08f, 0.05f);
+            // The noticeboards themselves are placeable wall pieces now (WallBoards.cs, defaults in DefaultBoards).
 
-            // ---- North wall: staff noticeboard.
-            var north = new WallFrame(new Vector3(-6f, 0f, 8.89f), Vector3.back);
-            var staffBoard = new GameObject("StaffBoard").transform;
-            FramePanel(north, staffBoard, "Cork", 0f, 1.68f, 3.6f, 1.45f, m.Crate, 0.01f);
-            FrameText(north, staffBoard, "Title", 0f, 2.27f, new Vector2(1200f, 60f), 44, "STAFF NOTICEBOARD", ink, bold: true);
-            FrameText(north, staffBoard, "ApplicantsHeader", -0.95f, 2.12f, new Vector2(700f, 40f), 28, "WANTED: BAR STAFF (applicants today)", ink, align: TextAnchor.MiddleLeft);
-            FrameText(north, staffBoard, "StaffHeader", 0.75f, 2.12f, new Vector2(560f, 40f), 28, "YOUR STAFF & ROTA", ink, align: TextAnchor.MiddleLeft);
-
-            var applicantTexts = new Text[StaffManager.ApplicantsPerDay];
-            var hireButtons = new GameObject[StaffManager.ApplicantsPerDay];
-            var staffTexts = new Text[StaffManager.BoardRows];
-            var fireButtons = new GameObject[StaffManager.BoardRows];
-            var rota = new Renderer[StaffManager.BoardRows * 7];
-            var headers = new Text[7];
-            for (int i = 0; i < StaffManager.ApplicantsPerDay; i++)
-            {
-                float v = 1.88f - i * 0.38f;
-                applicantTexts[i] = FrameText(north, staffBoard, $"Applicant_{i}", -1.12f, v, new Vector2(320f, 180f), 22, "", ink, align: TextAnchor.MiddleLeft);
-                applicantTexts[i].horizontalOverflow = HorizontalWrapMode.Wrap;
-                hireButtons[i] = FrameButton(north, staffBoard, $"Hire_{i}", -0.5f, v, 0.24f, 0.12f, m.HandleCider);
-                StaffButtonSetup(hireButtons[i], StaffButton.Kind.Hire, i, 0);
-                FrameText(north, hireButtons[i].transform, "Label", -0.5f, v, new Vector2(120f, 50f), 30, "HIRE", Color.black, bold: true, offset: 0.05f);
-            }
-            for (int d = 0; d < 7; d++)
-                headers[d] = FrameText(north, staffBoard, $"Day_{d}", 0.55f + d * 0.09f, 2.0f, new Vector2(60f, 40f), 24, "", ink);
-            for (int r = 0; r < StaffManager.BoardRows; r++)
-            {
-                float v = 1.85f - r * 0.38f;
-                staffTexts[r] = FrameText(north, staffBoard, $"Staff_{r}", 0.07f, v, new Vector2(370f, 180f), 21, "", ink, align: TextAnchor.MiddleLeft);
-                staffTexts[r].horizontalOverflow = HorizontalWrapMode.Wrap;
-                for (int d = 0; d < 7; d++)
-                {
-                    var b = FrameButton(north, staffBoard, $"Rota_{r}_{d}", 0.55f + d * 0.09f, v, 0.075f, 0.08f, m.Liquid);
-                    StaffButtonSetup(b, StaffButton.Kind.Rota, r, d);
-                    rota[r * 7 + d] = b.GetComponent<Renderer>();
-                }
-                fireButtons[r] = FrameButton(north, staffBoard, $"Fire_{r}", 1.42f, v, 0.2f, 0.1f, m.Customer);
-                StaffButtonSetup(fireButtons[r], StaffButton.Kind.Fire, r, 0);
-                FrameText(north, fireButtons[r].transform, "Label", 1.42f, v, new Vector2(120f, 50f), 30, "FIRE", Color.black, bold: true, offset: 0.05f);
-            }
-            var sb = staffBoard.gameObject.AddComponent<StaffBoard>();
-            SetRefs(sb, "applicantTexts", applicantTexts.Cast<Object>().ToArray());
-            SetRefs(sb, "hireButtons", hireButtons.Cast<Object>().ToArray());
-            SetRefs(sb, "staffTexts", staffTexts.Cast<Object>().ToArray());
-            SetRefs(sb, "fireButtons", fireButtons.Cast<Object>().ToArray());
-            SetRefs(sb, "rotaButtons", rota.Cast<Object>().ToArray());
-            SetRefs(sb, "weekdayHeaders", headers.Cast<Object>().ToArray());
-
-            // ---- West wall: brewery orders + theme nights.
-            var west = new WallFrame(new Vector3(-8.89f, 0f, 6f), Vector3.right);
-            var orders = new GameObject("OrderBoard").transform;
-            FramePanel(west, orders, "Backing", -1.1f, 1.33f, 1.0f, 1.25f, m.WoodDark, 0.01f);
-            FrameText(west, orders, "Title", -1.1f, 1.85f, new Vector2(400f, 60f), 38, "BREWERY ORDERS", Color.white, bold: true);
-            DrinkType[] drinks = { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider };
-            for (int i = 0; i < drinks.Length; i++)
-            {
-                float v = 1.62f - i * 0.25f;
-                var button = FrameButton(west, orders, $"Order_{drinks[i]}", -1.1f, v, 0.85f, 0.2f, m.Ceiling);
-                var so = new SerializedObject(button.AddComponent<KegOrderButton>());
-                so.FindProperty("drink").intValue = (int)drinks[i];
-                so.ApplyModifiedPropertiesWithoutUndo();
-                FrameText(west, orders, "Label", -1.1f, v, new Vector2(380f, 80f), 34,
-                    $"{Drinks.Name(drinks[i])} keg  {Money.Format(KegSupplier.KegPricePence(drinks[i]))}", ink, offset: 0.05f);
-            }
-
-            {
-                var button = FrameButton(west, orders, "Order_Glasses", -1.1f, 0.85f, 0.85f, 0.2f, m.Ceiling);
-                button.AddComponent<GlassOrderButton>();
-                FrameText(west, orders, "Label", -1.1f, 0.85f, new Vector2(380f, 80f), 30, "Box of 6 glasses  £9.00", ink, offset: 0.05f);
-            }
-
-            var events = new GameObject("EventsBoard").transform;
-            FramePanel(west, events, "Backing", 0.8f, 1.55f, 1.6f, 1.45f, m.Dark, 0.01f);
-            FrameText(west, events, "Title", 0.8f, 2.15f, new Vector2(700f, 60f), 36, "THEME NIGHTS (weekly)", Color.white, bold: true);
-            for (int d = 0; d < 7; d++)
-            {
-                float v = 1.98f - d * 0.15f;
-                var button = FrameButton(west, events, $"Day_{d}", 0.8f, v, 1.45f, 0.12f, m.WoodDark);
-                var label = FrameText(west, events, $"Label_{d}", 0.8f, v, new Vector2(700f, 55f), 28, "", Color.white, align: TextAnchor.MiddleLeft, offset: 0.05f);
-                var so = new SerializedObject(button.AddComponent<EventBoardButton>());
-                so.FindProperty("weekday").intValue = d;
-                so.FindProperty("label").objectReferenceValue = label;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
-
-            // ---- East wall: furniture catalogue + the builders.
-            var east = new WallFrame(new Vector3(-6f, 0f, 3.11f), Vector3.forward); // the office's south wall
+            // Furniture deliveries (the catalogue board's orders) come to the pavement out front.
             var shopGo = new GameObject("DecorShop");
             shopGo.AddComponent<NetworkObject>();
             var shop = shopGo.AddComponent<DecorShop>();
@@ -552,37 +442,6 @@ namespace BarOwner.EditorTools
             drop.position = new Vector3(-2.2f, 0.3f, -7.3f); // furniture deliveries: on the pavement too
             SetRefs(shop, "prefabs", decorPrefabs.Select(p => (Object)p.GetComponent<NetworkObject>()).ToArray());
             SetRef(shop, "deliveryPoint", drop);
-
-            var catalogue = new GameObject("FurnitureCatalogue").transform;
-            FramePanel(east, catalogue, "Backing", -0.95f, 1.5f, 1.25f, 1.55f, m.Ceiling, 0.01f);
-            FrameText(east, catalogue, "Title", -0.95f, 2.18f, new Vector2(520f, 60f), 36, "FURNITURE CATALOGUE", ink, bold: true);
-            for (int i = 0; i < DecorCatalog.All.Length; i++)
-            {
-                var type = DecorCatalog.All[i];
-                float v = 2.0f - i * 0.17f;
-                var button = FrameButton(east, catalogue, $"Buy_{type}", -0.95f, v, 1.1f, 0.14f, m.Wood);
-                var so = new SerializedObject(button.AddComponent<DecorOrderButton>());
-                so.FindProperty("type").intValue = (int)type;
-                so.ApplyModifiedPropertiesWithoutUndo();
-                FrameText(east, catalogue, $"Label_{type}", -0.95f, v, new Vector2(500f, 60f), 28,
-                    $"{DecorCatalog.Name(type)}   {Money.Format(DecorCatalog.PricePence(type))}", ink, offset: 0.05f);
-            }
-
-            var builders = new GameObject("BuildersBoard").transform;
-            FramePanel(builders, east, "Backing", 0.85f, 1.5f, 1.55f, 1.55f, m.Hazard, 0.01f);
-            FrameText(east, builders, "Title", 0.85f, 2.18f, new Vector2(700f, 60f), 34, "UPGRADES", ink, bold: true);
-            for (int i = 0; i < Expansions.All.Length; i++)
-            {
-                var id = Expansions.All[i];
-                float v = 1.99f - i * 0.19f;
-                var swatch = FrameButton(east, builders, $"Job_{id}", 0.85f, v, 1.45f, 0.17f, m.Ceiling);
-                var label = FrameText(east, builders, $"Label_{id}", 0.85f, v, new Vector2(700f, 100f), 26, "", ink, align: TextAnchor.MiddleLeft, offset: 0.05f);
-                var so = new SerializedObject(swatch.AddComponent<ExpansionButton>());
-                so.FindProperty("id").intValue = (int)id;
-                so.FindProperty("label").objectReferenceValue = label;
-                so.FindProperty("swatch").objectReferenceValue = swatch.GetComponent<Renderer>();
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
         }
 
         private static void StaffButtonSetup(GameObject b, StaffButton.Kind kind, int row, int weekday)

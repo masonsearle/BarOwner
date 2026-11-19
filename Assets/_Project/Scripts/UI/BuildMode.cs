@@ -22,7 +22,7 @@ namespace BarOwner.UI
     /// </summary>
     public class BuildMode : MonoBehaviour
     {
-        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms }
+        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms, Floors }
 
         private static BuildMode _instance;
 
@@ -45,6 +45,7 @@ namespace BarOwner.UI
         [SerializeField, Tooltip("Toilets and office.")] private Button fitOutTab;
         [SerializeField] private Button decorTab;
         [SerializeField] private Button roomsTab;
+        [SerializeField, Tooltip("Floor finishes and outdoor surfaces.")] private Button floorsTab;
         [SerializeField] private Button closeButton;
         [SerializeField] private Text statusText;
 
@@ -85,6 +86,9 @@ namespace BarOwner.UI
 
         // Rooms tab.
         private RoomType? _paintType;
+        private FloorFinish _floorFinish = FloorFinish.Patio;
+        private WallFinish? _wallFinish;            // set = papering walls instead of laying floor
+        private readonly HashSet<ulong> _papered = new(); // wall pieces done this drag
         private GameObject _paintRect;
         private Texture2D _overlayTexture;
         private float _nextOverlayRefresh;
@@ -110,6 +114,7 @@ namespace BarOwner.UI
             fitOutTab.onClick.AddListener(() => SetTab(Tab.FitOut));
             decorTab.onClick.AddListener(() => SetTab(Tab.Decor));
             roomsTab.onClick.AddListener(() => SetTab(Tab.Rooms));
+            floorsTab.onClick.AddListener(() => SetTab(Tab.Floors));
             closeButton.onClick.AddListener(Exit);
             RoomPainter.Changed += MarkOverlayDirty;
             RoomBuilder.Changed += MarkOverlayDirty;
@@ -155,7 +160,7 @@ namespace BarOwner.UI
             MoveCamera(kb, mouse, overUi);
             RefreshOverlay();
 
-            if (_tab == Tab.Rooms) UpdatePainting(mouse, overUi);
+            if (_tab == Tab.Rooms || _tab == Tab.Floors) UpdatePainting(mouse, overUi);
             else if (_ghost != null) UpdateGhost(kb, mouse, overUi);
             else
             {
@@ -266,6 +271,7 @@ namespace BarOwner.UI
             fitOutTab.GetComponent<Image>().color = tab == Tab.FitOut ? TabOn : TabOff;
             decorTab.GetComponent<Image>().color = tab == Tab.Decor ? TabOn : TabOff;
             roomsTab.GetComponent<Image>().color = tab == Tab.Rooms ? TabOn : TabOff;
+            floorsTab.GetComponent<Image>().color = tab == Tab.Floors ? TabOn : TabOff;
 
             for (int i = catalogueContent.childCount - 1; i >= 0; i--) Destroy(catalogueContent.GetChild(i).gameObject);
             switch (tab)
@@ -279,8 +285,8 @@ namespace BarOwner.UI
                         var kind = FurnitureCatalog.Placement(type);
                         bool listed = tab == Tab.Walls ? kind == PlacementKind.Structure
                             : tab == Tab.Bar ? FurnitureCatalog.IsBarItem(type)
-                            : tab == Tab.FitOut ? kind == PlacementKind.Facility
-                            : kind == PlacementKind.Furniture;
+                            : tab == Tab.FitOut ? kind == PlacementKind.Facility || (kind == PlacementKind.WallMount && type != FurnitureType.Dartboard)
+                            : kind == PlacementKind.Furniture || type == FurnitureType.Dartboard;
                         if (!listed) continue;
                         var t = type;
                         AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Money.Format(FurnitureCatalog.PricePence(t))}</size>", () => StartBuying(t, null));
@@ -298,6 +304,22 @@ namespace BarOwner.UI
                     AddItem("<color=#5b3a9c><b>Staff only</b></color>\n<size=17>customers keep out</size>", () => _paintType = RoomType.Staff);
                     AddItem("Clear paint\n<size=17>back to default</size>", () => _paintType = RoomType.Default);
                     _paintType = RoomType.Customer;
+                    break;
+                case Tab.Floors:
+                    foreach (var f in FloorFinishes.All)
+                    {
+                        var finish = f;
+                        string where = FloorFinishes.IsOutdoor(finish) ? "outdoors: makes a customer area" : "inside";
+                        AddItem($"<b>{FloorFinishes.Name(finish)}</b>\n<size=17>{Money.Format(FloorFinishes.PricePerCell(finish) * 4)}/m² · {where}</size>", () => { _floorFinish = finish; _wallFinish = null; });
+                    }
+                    AddItem("Take up floor\n<size=17>back to bare (no refund)</size>", () => { _floorFinish = FloorFinish.None; _wallFinish = null; });
+                    foreach (var w in WallFinishes.All)
+                    {
+                        var wallFinish = w;
+                        AddItem($"<b>{WallFinishes.Name(wallFinish)}</b>\n<size=17>walls · {Money.Format(WallFinishes.PricePerPiece)}/m</size>", () => _wallFinish = wallFinish);
+                    }
+                    _floorFinish = FloorFinish.Patio;
+                    _wallFinish = null;
                     break;
             }
         }
@@ -396,6 +418,24 @@ namespace BarOwner.UI
                     _ghost.transform.SetPositionAndRotation(point, rotation);
                 }
                 _ghostValid = host != null;
+            }
+            else if (_placement == PlacementKind.WallMount)
+            {
+                // Noticeboards, the price board and the dartboard hang flat on the nearest wall, facing out.
+                var movingGo = _moving != null ? _moving.gameObject : null;
+                if (BuildRules.FindWallMount(point, movingGo, free, out Vector3 onWall, out Quaternion facing))
+                {
+                    point = onWall;
+                    rotation = facing;
+                    yaw = _yaw = facing.eulerAngles.y;
+                    _ghost.transform.SetPositionAndRotation(point, rotation);
+                    _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, movingGo, out reason, _placement);
+                }
+                else
+                {
+                    _ghostValid = false;
+                    reason = "Move it up to a wall to hang it";
+                }
             }
             else if (doorway)
             {
@@ -532,13 +572,30 @@ namespace BarOwner.UI
 
         private void UpdatePainting(Mouse mouse, bool overUi)
         {
+            bool floors = _tab == Tab.Floors;
+            if (floors && _wallFinish.HasValue) { UpdateWallPapering(mouse, overUi); return; }
             string name = _paintType switch
             {
                 RoomType.Customer => "customer area",
                 RoomType.Staff => "staff only",
                 _ => "clear paint",
             };
-            SetStatus($"Drag a rectangle on the floor to paint it <b>{name}</b>. Green = customers, purple = staff, orange = behind the bar.");
+            if (floors)
+            {
+                string what = _floorFinish == FloorFinish.None ? "take the floor up (back to bare)" : $"lay <b>{FloorFinishes.Name(_floorFinish).ToLowerInvariant()}</b>";
+                string rule = _floorFinish == FloorFinish.None ? "" : FloorFinishes.IsOutdoor(_floorFinish)
+                    ? " Outdoor surfaces go on open land (outside your rooms) and turn it into an outdoor customer area: picnic tables, a beer garden..."
+                    : " Indoor finishes go inside the pub or rooms you've built.";
+                string cost = "";
+                if (_dragStart.HasValue && MouseOnFloor(mouse, out Vector3 now))
+                {
+                    Vector3 s = SnapCellCorner(now), d = _dragStart.Value;
+                    int cells = Mathf.RoundToInt(Mathf.Abs(s.x - d.x) / RoomPainter.Cell) * Mathf.RoundToInt(Mathf.Abs(s.z - d.z) / RoomPainter.Cell);
+                    cost = $"  ·  up to {Money.Format(cells * FloorFinishes.PricePerCell(_floorFinish))}";
+                }
+                SetStatus($"Drag a rectangle to {what}.{rule}{cost}");
+            }
+            else SetStatus($"Drag a rectangle on the floor to paint it <b>{name}</b>. Green = customers, purple = staff, orange = behind the bar.");
 
             if (mouse.rightButton.wasPressedThisFrame) { CancelPaint(); return; }
             if (!MouseOnFloor(mouse, out Vector3 point)) return;
@@ -556,9 +613,26 @@ namespace BarOwner.UI
                 Vector3 max = Vector3.Max(a, b) - new Vector3(0.01f, 0f, 0.01f);
                 if (max.x < min.x) max.x = min.x;
                 if (max.z < min.z) max.z = min.z;
-                BuildManager.Instance?.RequestPaintRpc(min, max, _paintType ?? RoomType.Customer);
+                if (floors) BuildManager.Instance?.RequestFloorRpc(min, max, _floorFinish);
+                else BuildManager.Instance?.RequestPaintRpc(min, max, _paintType ?? RoomType.Customer);
                 CancelPaint();
             }
+        }
+
+        /// <summary>Click (or drag across) wall pieces to paper/paint them.</summary>
+        private void UpdateWallPapering(Mouse mouse, bool overUi)
+        {
+            SetStatus($"Click or drag across walls to finish them in <b>{WallFinishes.Name(_wallFinish.Value).ToLowerInvariant()}</b> ({Money.Format(WallFinishes.PricePerPiece)} a metre). Works on the walls you've built, doorways and windows.");
+            if (mouse.rightButton.wasPressedThisFrame) { _wallFinish = null; return; }
+            if (!mouse.leftButton.isPressed) { _papered.Clear(); return; }
+            if (overUi) return;
+            Ray ray = buildCamera.ScreenPointToRay(mouse.position.ReadValue());
+            int mask = buildCamera.cullingMask & ~((1 << GameLayers.PlayerIndex) | (1 << GameLayers.NpcIndex));
+            if (!Physics.Raycast(ray, out var hit, 80f, mask, QueryTriggerInteraction.Collide)) return;
+            var piece = hit.collider.GetComponentInParent<Placeable>();
+            if (piece == null || !piece.IsSpawned || !piece.TakesFinish || piece.Finish == _wallFinish.Value) return;
+            if (!_papered.Add(piece.NetworkObjectId)) return;
+            BuildManager.Instance?.RequestWallFinishRpc(piece.NetworkObject, _wallFinish.Value);
         }
 
         private static Vector3 SnapCellCorner(Vector3 p) =>
@@ -583,7 +657,7 @@ namespace BarOwner.UI
         {
             if (_paintRect != null) Destroy(_paintRect);
             _paintRect = null;
-            if (_tab == Tab.Rooms) _dragStart = null;
+            if (_tab == Tab.Rooms || _tab == Tab.Floors) _dragStart = null;
         }
 
         /// <summary>Colours every half-metre cell by what it is: customer area, staff only, or behind the bar.</summary>

@@ -16,6 +16,10 @@ namespace BarOwner.Interaction
 
         private readonly NetworkVariable<bool> _on = new(true);
 
+        /// <summary>Are the pub's lights on (the main switch)? Lights made at runtime (built rooms) follow it.</summary>
+        public static bool PubLightsOn { get; private set; } = true;
+        public static event System.Action<bool> Toggled;
+
         public override void OnNetworkSpawn()
         {
             _on.OnValueChanged += OnChanged;
@@ -39,6 +43,8 @@ namespace BarOwner.Interaction
             foreach (var l in lights)
                 if (l != null) l.enabled = on;
             if (toggleVisual != null) toggleVisual.localRotation = Quaternion.Euler(on ? -20f : 20f, 0f, 0f);
+            PubLightsOn = on;
+            Toggled?.Invoke(on);
         }
     }
 }

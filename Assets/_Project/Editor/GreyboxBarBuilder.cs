@@ -1097,6 +1097,11 @@ namespace BarOwner.EditorTools
             public readonly Material Pavement = Make("Pavement", new Color(0.5f, 0.5f, 0.52f));
             public readonly Material Asphalt = Make("Asphalt", new Color(0.16f, 0.16f, 0.18f));
             public readonly Material Grass = Make("Grass", new Color(0.24f, 0.42f, 0.18f));
+            public readonly Material Patio = Make("Patio", new Color(0.66f, 0.62f, 0.55f));
+            public readonly Material PaintCream = Make("PaintCream", new Color(0.86f, 0.8f, 0.66f));
+            public readonly Material RedPaper = Make("RedFlock", new Color(0.45f, 0.1f, 0.1f), smoothness: 0.1f);
+            public readonly Material Decking = Make("Decking", new Color(0.5f, 0.36f, 0.22f), smoothness: 0.25f);
+            public readonly Material Gravel = Make("Gravel", new Color(0.6f, 0.58f, 0.54f), smoothness: 0.05f);
             public readonly Material WindowGlass = MakeTransparent("WindowGlass", new Color(0.55f, 0.65f, 0.75f, 0.25f));
             public readonly Material GhostOk = MakeTransparent("GhostOk", new Color(0.35f, 1f, 0.45f, 0.45f));
             public readonly Material GhostBad = MakeTransparent("GhostBad", new Color(1f, 0.3f, 0.25f, 0.45f));

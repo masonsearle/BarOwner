@@ -41,6 +41,7 @@ namespace BarOwner.Building
         private void Awake()
         {
             Instance = this;
+            Interaction.LightSwitch.Toggled += OnLightsToggled;
             _w = Mathf.RoundToInt((gridMax.x - gridMin.x) / Cell);
             _h = Mathf.RoundToInt((gridMax.y - gridMin.y) / Cell);
             _built = new bool[_w * _h];
@@ -53,6 +54,14 @@ namespace BarOwner.Building
         private void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            Interaction.LightSwitch.Toggled -= OnLightsToggled;
+        }
+
+        /// <summary>Built rooms' lights follow the pub's main light switch.</summary>
+        private void OnLightsToggled(bool on)
+        {
+            foreach (var go in _lights)
+                if (go != null && go.TryGetComponent(out Light l)) l.enabled = on;
         }
 
         /// <summary>Is this point inside a room built on the land?</summary>
@@ -273,6 +282,7 @@ namespace BarOwner.Building
                     light.intensity = 2.2f;
                     light.range = Mathf.Clamp(Mathf.Sqrt(area / count) * 1.6f, 4f, 9f);
                     light.shadows = LightShadows.None;
+                    light.enabled = Interaction.LightSwitch.PubLightsOn;
                     _lights.Add(go);
                 }
             }
