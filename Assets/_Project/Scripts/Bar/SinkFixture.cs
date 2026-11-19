@@ -135,6 +135,20 @@ namespace BarOwner.Bar
 
         private static readonly List<PintGlass> OnDrainer = new();
 
+        /// <summary>Is this point on this sink's drainer?</summary>
+        public bool IsOnDrainer(Vector3 p)
+        {
+            Vector3 local = transform.InverseTransformPoint(p);
+            return local.x > 0.03f && local.x < 0.52f && Mathf.Abs(local.z) < 0.22f && local.y > -0.05f && local.y < 0.3f;
+        }
+
+        /// <summary>On any sink's drainer: a washed glass waiting for the rack, not a customer's empty.</summary>
+        public static bool OnAnyDrainer(Vector3 p)
+        {
+            foreach (var s in All) if (s != null && s.IsSpawned && s.IsOnDrainer(p)) return true;
+            return false;
+        }
+
         /// <summary>Glasses sitting on this drainer (not being carried).</summary>
         private void CollectDrainerGlasses()
         {
@@ -142,9 +156,7 @@ namespace BarOwner.Bar
             foreach (var g in PintGlass.All)
             {
                 if (g == null || !g.IsSpawned || g.Grabbable == null || g.Grabbable.IsHeld) continue;
-                Vector3 local = transform.InverseTransformPoint(g.transform.position);
-                if (local.x > 0.03f && local.x < 0.52f && Mathf.Abs(local.z) < 0.22f && local.y > -0.05f && local.y < 0.3f)
-                    OnDrainer.Add(g);
+                if (IsOnDrainer(g.transform.position)) OnDrainer.Add(g);
             }
         }
 

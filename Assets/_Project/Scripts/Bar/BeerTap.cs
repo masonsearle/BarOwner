@@ -19,6 +19,14 @@ namespace BarOwner.Bar
         /// <summary>Every spawned tap (staff look up the one for a drink).</summary>
         public static readonly System.Collections.Generic.List<BeerTap> All = new();
 
+        /// <summary>Sitting on a tap's drip tray (waiting to be poured), not a customer's empty.</summary>
+        public static bool OnAnyTray(Vector3 p)
+        {
+            foreach (var t in All)
+                if (t != null && (t.TrayPoint - p).sqrMagnitude < 0.12f * 0.12f) return true;
+            return false;
+        }
+
         /// <summary>Where a glass stands on the drip tray under the spout (same spot staff use).</summary>
         public Vector3 TrayPoint => trayGlass != null ? trayGlass.transform.position
             : (spout != null ? spout.position : transform.position) + Vector3.down * 0.3f;

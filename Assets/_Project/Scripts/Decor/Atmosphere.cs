@@ -60,7 +60,9 @@ namespace BarOwner.Decor
             foreach (var glass in PintGlass.All)
             {
                 if (glass == null || !glass.IsSpawned || !glass.IsEmpty || glass.Grabbable.IsHeld) continue;
-                if (PubZones.IsPublic(glass.transform.position)) mess++;
+                Vector3 p = glass.transform.position;
+                // Washed glasses on a drainer or one waiting on a drip tray aren't mess (the bar top is customer area).
+                if (PubZones.IsPublic(p) && !SinkFixture.OnAnyDrainer(p) && !BeerTap.OnAnyTray(p)) mess++;
             }
             score -= Mathf.Max(0, mess - messTolerance) * 0.75f;
 

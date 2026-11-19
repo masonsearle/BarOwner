@@ -402,7 +402,7 @@ namespace BarOwner.Staff
             foreach (var g in PintGlass.All)
             {
                 if (g == null || !g.IsSpawned || !g.IsEmpty || g.Grabbable.IsHeld) continue;
-                if (!PubZones.IsPublic(g.transform.position)) continue; // only the customer side
+                if (!IsCustomerEmpty(g.transform.position)) continue; // only the customer side
                 if (_manager.IsGlassClaimed(g)) continue;
                 float d = HorizontalDistance(g.transform.position);
                 if (d < bestDistance) { best = g; bestDistance = d; }
@@ -419,9 +419,16 @@ namespace BarOwner.Staff
         {
             int n = 0;
             foreach (var g in PintGlass.All)
-                if (g != null && g.IsSpawned && g.IsEmpty && !g.Grabbable.IsHeld && PubZones.IsPublic(g.transform.position)) n++;
+                if (g != null && g.IsSpawned && g.IsEmpty && !g.Grabbable.IsHeld && IsCustomerEmpty(g.transform.position)) n++;
             return n;
         }
+
+        /// <summary>
+        /// An empty out on the customer side, to collect and wash. Not glasses on a drainer (washed, waiting for
+        /// the rack) or a drip tray (waiting to be poured): the bar top they sit on counts as customer area.
+        /// </summary>
+        private static bool IsCustomerEmpty(Vector3 p) =>
+            PubZones.IsPublic(p) && !SinkFixture.OnAnyDrainer(p) && !BeerTap.OnAnyTray(p);
 
         private void HeadToSinkWithEmpties()
         {
@@ -473,7 +480,11 @@ namespace BarOwner.Staff
             foreach (var g in PintGlass.All)
             {
                 if (g == null || !g.IsSpawned || !g.IsEmpty || g.IsDirty || g.Grabbable.IsHeld) continue;
-                if (PubZones.IsPublic(g.transform.position)) continue; // customer side = collect as an empty instead
+                Vector3 p = g.transform.position;
+                if (BeerTap.OnAnyTray(p)) continue; // someone's about to pour into it
+                // Customer side = collect as an empty instead. (A drainer counts as behind the bar even though
+                // the bar top it sits on is in the customer area.)
+                if (PubZones.IsPublic(p) && !SinkFixture.OnAnyDrainer(p)) continue;
                 if (_manager.IsGlassClaimed(g) || !_manager.TryClaimGlass(g)) continue;
                 _empty = g;
                 _task = Task.WalkToClean;
