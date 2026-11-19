@@ -11,7 +11,7 @@ GameObject:
   - component: {fileID: 1430065380186856971}
   - component: {fileID: 4532533577606853632}
   - component: {fileID: 1630812512684991694}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Eyes
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -101,7 +101,7 @@ GameObject:
   - component: {fileID: 1967249847983303523}
   - component: {fileID: 3562194916713902828}
   - component: {fileID: 3768244884962163803}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: CarriedGlass
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -196,7 +196,7 @@ GameObject:
   - component: {fileID: 616733842009057345}
   - component: {fileID: 1561712213728014557}
   - component: {fileID: 2088508304001992578}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: StaffWorker
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -310,7 +310,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3195682422
+  GlobalObjectIdHash: 3076784444
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -383,7 +383,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BarOwner.Staff.StaffWorker
   ShowTopMostFoldoutHeaderGroup: 1
   nameTag: {fileID: 1720334086236044252}
-  statusText: {fileID: 909112254130551405}
+  statusText: {fileID: 4692743629766700604}
   carriedGlass: {fileID: 715407447661915905}
   carriedLiquid: {fileID: 806419709714133198}
   carriedLiquidRenderer: {fileID: 8562663256721873609}
@@ -397,7 +397,7 @@ MonoBehaviour:
   - {fileID: 6410583957610258745}
   handOverReach: 2.4
   pintShelfLife: 12
---- !u!1 &2186826713080218429
+--- !u!1 &2616966080425190843
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -405,24 +405,24 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 6706319030763382076}
-  - component: {fileID: 3189597757443765852}
-  - component: {fileID: 909112254130551405}
-  - component: {fileID: 8775202890478465659}
-  m_Layer: 0
+  - component: {fileID: 7781916667066245907}
+  - component: {fileID: 6518131750397442050}
+  - component: {fileID: 4692743629766700604}
+  - component: {fileID: 2327777645277868812}
+  m_Layer: 9
   m_Name: Text
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!224 &6706319030763382076
+--- !u!224 &7781916667066245907
 RectTransform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2186826713080218429}
+  m_GameObject: {fileID: 2616966080425190843}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
@@ -435,21 +435,21 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 600, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!222 &3189597757443765852
+--- !u!222 &6518131750397442050
 CanvasRenderer:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2186826713080218429}
+  m_GameObject: {fileID: 2616966080425190843}
   m_CullTransparentMesh: 1
---- !u!114 &909112254130551405
+--- !u!114 &4692743629766700604
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2186826713080218429}
+  m_GameObject: {fileID: 2616966080425190843}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
@@ -477,13 +477,13 @@ MonoBehaviour:
     m_VerticalOverflow: 0
     m_LineSpacing: 1
   m_Text: 
---- !u!114 &8775202890478465659
+--- !u!114 &2327777645277868812
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2186826713080218429}
+  m_GameObject: {fileID: 2616966080425190843}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e19747de3f5aca642ab2be37e372fb86, type: 3}
@@ -503,7 +503,7 @@ GameObject:
   - component: {fileID: 135650726009626881}
   - component: {fileID: 6694108383646861449}
   - component: {fileID: 2972328433979384633}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Head
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -593,7 +593,7 @@ GameObject:
   - component: {fileID: 6045714608468404842}
   - component: {fileID: 4279731980083632899}
   - component: {fileID: 8126865603638033468}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: CarriedTray
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -689,7 +689,7 @@ GameObject:
   - component: {fileID: 2201170514024637367}
   - component: {fileID: 9127340986071939651}
   - component: {fileID: 6762890988409065618}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: TrayGlass_2
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -779,7 +779,7 @@ GameObject:
   - component: {fileID: 806419709714133198}
   - component: {fileID: 3865290675901372068}
   - component: {fileID: 8562663256721873609}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Liquid
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -869,7 +869,7 @@ GameObject:
   - component: {fileID: 5080319881673486657}
   - component: {fileID: 6117933582471740167}
   - component: {fileID: 1659590870523161603}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Body
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -959,7 +959,7 @@ GameObject:
   - component: {fileID: 1819678415791002743}
   - component: {fileID: 2863046836518375906}
   - component: {fileID: 6844097002400228082}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: NameTag
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1032,7 +1032,7 @@ GameObject:
   - component: {fileID: 3196899776221298363}
   - component: {fileID: 1401074490949913501}
   - component: {fileID: 5271946063415582587}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Status
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1051,7 +1051,7 @@ RectTransform:
   m_LocalScale: {x: 0.0035, y: 0.0035, z: 0.0035}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 6706319030763382076}
+  - {fileID: 7781916667066245907}
   m_Father: {fileID: 3918943880091307811}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -1105,7 +1105,7 @@ GameObject:
   - component: {fileID: 260215966068587210}
   - component: {fileID: 3584802576848932180}
   - component: {fileID: 3911440770961176513}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: TrayGlass_5
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1196,7 +1196,7 @@ GameObject:
   - component: {fileID: 4194934754199370308}
   - component: {fileID: 1720334086236044252}
   - component: {fileID: 1736557702208887578}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Text
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1290,7 +1290,7 @@ GameObject:
   - component: {fileID: 4207050743267238146}
   - component: {fileID: 1531858569781832096}
   - component: {fileID: 6927260055414983654}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: TrayGlass_3
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1380,7 +1380,7 @@ GameObject:
   - component: {fileID: 1218429898421132809}
   - component: {fileID: 8063003546094134559}
   - component: {fileID: 4523354628410627542}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: TrayGlass_4
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1470,7 +1470,7 @@ GameObject:
   - component: {fileID: 3491003280226146629}
   - component: {fileID: 1816507216164826724}
   - component: {fileID: 8350088356475455062}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: Apron
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1560,7 +1560,7 @@ GameObject:
   - component: {fileID: 755706592120085808}
   - component: {fileID: 8392680109132502774}
   - component: {fileID: 2755540477804574749}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: TrayGlass_1
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -1650,7 +1650,7 @@ GameObject:
   - component: {fileID: 5015431109216648726}
   - component: {fileID: 7831148463703363206}
   - component: {fileID: 5498459205734390162}
-  m_Layer: 0
+  m_Layer: 9
   m_Name: TrayGlass_0
   m_TagString: Untagged
   m_Icon: {fileID: 0}
