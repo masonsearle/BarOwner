@@ -22,7 +22,7 @@ namespace BarOwner.UI
     /// </summary>
     public class BuildMode : MonoBehaviour
     {
-        private enum Tab { Furniture, Walls, Bar, Decor, Rooms }
+        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms }
 
         private static BuildMode _instance;
 
@@ -42,6 +42,7 @@ namespace BarOwner.UI
         [SerializeField] private Button furnitureTab;
         [SerializeField] private Button wallsTab;
         [SerializeField] private Button barTab;
+        [SerializeField, Tooltip("Toilets and office.")] private Button fitOutTab;
         [SerializeField] private Button decorTab;
         [SerializeField] private Button roomsTab;
         [SerializeField] private Button closeButton;
@@ -106,6 +107,7 @@ namespace BarOwner.UI
             furnitureTab.onClick.AddListener(() => SetTab(Tab.Furniture));
             wallsTab.onClick.AddListener(() => SetTab(Tab.Walls));
             barTab.onClick.AddListener(() => SetTab(Tab.Bar));
+            fitOutTab.onClick.AddListener(() => SetTab(Tab.FitOut));
             decorTab.onClick.AddListener(() => SetTab(Tab.Decor));
             roomsTab.onClick.AddListener(() => SetTab(Tab.Rooms));
             closeButton.onClick.AddListener(Exit);
@@ -259,6 +261,7 @@ namespace BarOwner.UI
             furnitureTab.GetComponent<Image>().color = tab == Tab.Furniture ? TabOn : TabOff;
             wallsTab.GetComponent<Image>().color = tab == Tab.Walls ? TabOn : TabOff;
             barTab.GetComponent<Image>().color = tab == Tab.Bar ? TabOn : TabOff;
+            fitOutTab.GetComponent<Image>().color = tab == Tab.FitOut ? TabOn : TabOff;
             decorTab.GetComponent<Image>().color = tab == Tab.Decor ? TabOn : TabOff;
             roomsTab.GetComponent<Image>().color = tab == Tab.Rooms ? TabOn : TabOff;
 
@@ -268,11 +271,13 @@ namespace BarOwner.UI
                 case Tab.Furniture:
                 case Tab.Walls:
                 case Tab.Bar:
+                case Tab.FitOut:
                     foreach (var type in FurnitureCatalog.All)
                     {
                         var kind = FurnitureCatalog.Placement(type);
                         bool listed = tab == Tab.Walls ? kind == PlacementKind.Structure
                             : tab == Tab.Bar ? FurnitureCatalog.IsBarItem(type)
+                            : tab == Tab.FitOut ? kind == PlacementKind.Facility
                             : kind == PlacementKind.Furniture;
                         if (!listed) continue;
                         var t = type;

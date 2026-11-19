@@ -26,6 +26,9 @@ namespace BarOwner.Building
         Till = 15,
         GlassRack = 16,
         GlassSink = 17,
+        ToiletCubicle = 18,
+        HandBasin = 19,
+        OfficeDesk = 20,
     }
 
     /// <summary>Where something may go.</summary>
@@ -35,6 +38,7 @@ namespace BarOwner.Building
         Structure = 1,  // walls: indoors, not behind the bar
         BarPiece = 2,   // bar counters / back bars: anywhere indoors
         Fixture = 3,    // taps, till, rack, sink: on top of a bar piece
+        Facility = 4,   // toilets, basins, office desk: anywhere indoors except behind the bar
     }
 
     public static class FurnitureCatalog
@@ -46,6 +50,7 @@ namespace BarOwner.Building
             FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.HalfWall,
             FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
             FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink,
+            FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk,
         };
 
         public static PlacementKind Placement(FurnitureType type) => type switch
@@ -54,6 +59,7 @@ namespace BarOwner.Building
             FurnitureType.BarCounter or FurnitureType.BackBar => PlacementKind.BarPiece,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink => PlacementKind.Fixture,
+            FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk => PlacementKind.Facility,
             _ => PlacementKind.Furniture,
         };
 
@@ -92,6 +98,9 @@ namespace BarOwner.Building
             FurnitureType.Till => "Till",
             FurnitureType.GlassRack => "Glass rack",
             FurnitureType.GlassSink => "Glass-washing sink",
+            FurnitureType.ToiletCubicle => "Toilet cubicle",
+            FurnitureType.HandBasin => "Hand basin + mirror",
+            FurnitureType.OfficeDesk => "Office desk",
             _ => "Furniture",
         };
 
@@ -113,6 +122,9 @@ namespace BarOwner.Building
             FurnitureType.Till => 6000,
             FurnitureType.GlassRack => 4000,
             FurnitureType.GlassSink => 10000,
+            FurnitureType.ToiletCubicle => 25000,
+            FurnitureType.HandBasin => 8000,
+            FurnitureType.OfficeDesk => 12000,
             _ => 0,
         };
 
@@ -130,6 +142,9 @@ namespace BarOwner.Building
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider => "goes on a bar counter; fed from the cellar line",
             FurnitureType.Till => "goes on a bar counter",
             FurnitureType.GlassRack or FurnitureType.GlassSink => "goes on a bar counter or back bar",
+            FurnitureType.ToiletCubicle => "customers queue outside the door; back it against a wall",
+            FurnitureType.HandBasin => "where customers wash their hands after the loo; back it against a wall",
+            FurnitureType.OfficeDesk => "the laptop lives here once you've bought it",
             _ => "a surface for drinks",
         };
     }
@@ -149,10 +164,13 @@ namespace BarOwner.Building
         [SerializeField] private FurnitureType furnitureType;
         [SerializeField, Tooltip("Where customers sit; forward = the way they face.")] private Transform[] seats;
         [SerializeField, Tooltip("Customers and staff path round it (off for doorways).")] private bool blocksNav = true;
+        [SerializeField, Tooltip("Solid parts people path round when the footprint itself is walk-in (toilet cubicle partitions).")]
+        private BoxCollider[] navBlockers;
 
         public bool IsDecor => isDecor;
         public bool HasSeats => seats != null && seats.Length > 0;
         public bool BlocksNav => blocksNav;
+        public BoxCollider[] NavBlockers => navBlockers;
         public bool IsStructure => !isDecor && FurnitureCatalog.IsStructure(furnitureType);
         public PlacementKind Placement => isDecor ? PlacementKind.Furniture : FurnitureCatalog.Placement(furnitureType);
         public FurnitureType Furniture => furnitureType;
@@ -248,6 +266,13 @@ namespace BarOwner.Building
                         return false;
                     }
                     break;
+                case PlacementKind.Facility:
+                    if (!PubZones.IsIndoorOpen(probe) || PubZones.IsBehindBar(probe))
+                    {
+                        reason = "Goes inside the pub (not behind the bar)";
+                        return false;
+                    }
+                    break;
                 case PlacementKind.Fixture:
                     return true; // checked against its bar piece instead (see CanMount)
                 default:
@@ -269,13 +294,15 @@ namespace BarOwner.Building
             Vector3 half = new(Mathf.Max(0.01f, size.x * 0.5f - endTrim), Mathf.Max(0.01f, size.y * 0.5f - 0.06f), Mathf.Max(0.01f, size.z * 0.5f - 0.02f));
             Vector3 center = position + rotation * Vector3.Scale(footprint.center, footprint.transform.lossyScale) + Vector3.up * 0.04f;
             int mask = ~((1 << Player.GameLayers.PlayerIndex) | (1 << Player.GameLayers.NpcIndex) | (1 << 2)); // not people, not Ignore Raycast
-            int count = Physics.OverlapBoxNonAlloc(center, half, Hits, rotation, mask, QueryTriggerInteraction.Ignore);
+            // Triggers count only when they're a walk-in footprint (toilet cubicles), so nothing gets built inside one.
+            int count = Physics.OverlapBoxNonAlloc(center, half, Hits, rotation, mask, QueryTriggerInteraction.Collide);
             for (int i = 0; i < count; i++)
             {
                 var hit = Hits[i];
                 if (ignore != null && hit.transform.IsChildOf(ignore.transform)) continue;
-                // Flat things (rugs) don't block.
                 var other = hit.GetComponentInParent<Placeable>();
+                if (hit.isTrigger && (other == null || other.Footprint != hit)) continue;
+                // Flat things (rugs) don't block.
                 if (other != null && other.Footprint != null && other.Footprint.size.y * other.transform.lossyScale.y < 0.1f) continue;
                 // Walls can meet and cross other walls (corners, T-junctions), just not sit exactly on one.
                 if (kind == PlacementKind.Structure && other != null && other.IsStructure)

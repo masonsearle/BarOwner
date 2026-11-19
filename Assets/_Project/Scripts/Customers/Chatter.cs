@@ -129,7 +129,7 @@ namespace BarOwner.Customers
             string drink = Drinks.Name(c.Drink);
 
             if (c.Troublemakers > 0) bad.Add("Can someone sort that idiot out? Ruining it for everyone.");
-            if (!ExpansionManager.IsUnlocked(ExpansionId.Toilets)) bad.Add("No toilets?! I've had to go in the alley.");
+            if (!Building.ToiletCubicle.AnyUsable) bad.Add("No toilets?! I've had to go in the alley.");
 
             if (c.PriceRatio > c.Tolerance * 0.95f) bad.Add($"The {drink}'s getting a bit steep, if I'm honest.");
             else if (c.PriceRatio < c.Tolerance * 0.75f) good.Add($"Cheapest {drink} round here. Don't tell anyone.");

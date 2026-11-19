@@ -247,6 +247,7 @@ namespace BarOwner.EditorTools
                     });
             }
             defaults.AddRange(BarDefaults());
+            defaults.AddRange(FitOutDefaults());
             BuildBuildSystem(m, defaults);
             foreach (var t in LoungeTables) PubTable(furniture, t, m, ExpansionId.Lounge);
 
@@ -363,14 +364,6 @@ namespace BarOwner.EditorTools
             return go;
         }
 
-        /// <summary>A cubicle door, swung open into the room (no collider, so nobody gets stuck on it).</summary>
-        private static GameObject CubicleDoor(Transform parent, string name, float hingeX, Palette m)
-        {
-            var door = Block(name, parent, new Vector3(hingeX - 0.02f, 0.95f, 7.3f - 0.38f), new Vector3(0.04f, 1.8f, 0.76f), m.Cubicle);
-            Object.DestroyImmediate(door.GetComponent<Collider>());
-            return door;
-        }
-
         /// <summary>A round pub table with four chairs (or high table + stools). Returns the group.</summary>
         private static GameObject PubTable(Transform parent, Vector3 centre, Palette m, ExpansionId? expansion, bool high = false)
         {
@@ -394,25 +387,7 @@ namespace BarOwner.EditorTools
         {
             var back = Group("BackOfHouse", room);
 
-            // Toilets: two cubicles (toilets against the back wall, facing out) + sinks and mirror on the west wall.
-            // Kenney models face -Z at yaw 0 (see PubTable), so "facing direction d" = LookRotation(d) + 180.
-            var toilets = new List<GameObject>
-            {
-                Prop(back, "toilet", new Vector3(-8.3f, 0f, 8.5f), 0f, new Vector3(0.45f, 0.8f, 0.7f), m.Ceiling, collider: true),
-                Prop(back, "toilet", new Vector3(-6.8f, 0f, 8.5f), 0f, new Vector3(0.45f, 0.8f, 0.7f), m.Ceiling, collider: true),
-                Block("Cubicle_Wall", back, new Vector3(-7.6f, 1f, 8.15f), new Vector3(0.05f, 2f, 1.7f), m.Cubicle),
-                // Cubicle fronts at z 7.3, with a doorway into each.
-                Block("Cubicle_Front_0", back, new Vector3(-8.85f, 1f, 7.3f), new Vector3(0.3f, 2f, 0.05f), m.Cubicle),
-                Block("Cubicle_Front_1", back, new Vector3(-7.75f, 1f, 7.3f), new Vector3(0.3f, 2f, 0.05f), m.Cubicle),
-                Block("Cubicle_Front_2", back, new Vector3(-7.425f, 1f, 7.3f), new Vector3(0.35f, 2f, 0.05f), m.Cubicle),
-                Block("Cubicle_Front_3", back, new Vector3(-6.225f, 1f, 7.3f), new Vector3(0.45f, 2f, 0.05f), m.Cubicle),
-                CubicleDoor(back, "Cubicle_Door_0", -7.9f, m),
-                CubicleDoor(back, "Cubicle_Door_1", -6.45f, m),
-                Prop(back, "bathroomSink", new Vector3(-8.7f, 0f, 5.6f), 270f, new Vector3(0.55f, 0.9f, 0.45f), m.Ceiling, collider: true),
-                Prop(back, "bathroomSink", new Vector3(-8.7f, 0f, 4.6f), 270f, new Vector3(0.55f, 0.9f, 0.45f), m.Ceiling, collider: true),
-                Prop(back, "bathroomMirror", new Vector3(-8.94f, 1.35f, 5.1f), 270f, new Vector3(1.4f, 0.7f, 0.06f), m.Mirror, collider: false),
-            };
-            Unlocked(ExpansionId.Toilets, toilets.ToArray());
+            // Toilet cubicles and basins are placeable now (build mode, Loos/Office tab): see FitOutDefaults.
 
             // Kitchen units (ready for food later).
             var kitchen = new List<GameObject>();
@@ -424,15 +399,7 @@ namespace BarOwner.EditorTools
             kitchen.Add(Block("PrepTable", back, new Vector3(-3.6f, 0.45f, 6.6f), new Vector3(1.6f, 0.9f, 0.8f), m.Metal));
             Unlocked(ExpansionId.Kitchen, kitchen.ToArray());
 
-            // Office (starts tiny and cluttered).
-            Prop(back, "desk", new Vector3(3f, 0f, 6.7f), 0f, new Vector3(1.4f, 0.75f, 0.7f), m.WoodDark, collider: true);
-            Prop(back, "chairDesk", new Vector3(3f, 0f, 6.1f), 180f, new Vector3(0.55f, 1f, 0.55f), m.Dark, collider: false);
-            Prop(back, "computerScreen", new Vector3(3f, 0.75f, 6.9f), 0f, new Vector3(0.5f, 0.4f, 0.15f), m.Dark, collider: false);
-            // The office laptop (an upgrade): run the pub from here.
-            var laptop = Prop(back, "laptop", new Vector3(2.6f, 0.76f, 6.55f), 0f, new Vector3(0.36f, 0.25f, 0.26f), m.Dark, collider: true);
-            laptop.name = "Laptop";
-            laptop.AddComponent<LaptopTerminal>();
-            Unlocked(ExpansionId.Laptop, laptop);
+            // Office: the desk (with the laptop, once bought) is placeable now; the safe stays put.
             Block("Safe", back, new Vector3(4.5f, 0.35f, 8.5f), new Vector3(0.6f, 0.7f, 0.6f), m.Metal);
 
             // Store room: boxes and shelving.
@@ -629,6 +596,23 @@ namespace BarOwner.EditorTools
             list.Add(F(FurnitureType.GlassRack, new Vector3(-6.5f, backTop, 2.67f), 180f));
             list.Add(F(FurnitureType.GlassSink, new Vector3(-5.5f, backTop, 2.67f), 180f));
             return list;
+        }
+
+        /// <summary>
+        /// The toilets (two cubicles against the north wall of the toilet room, two basins on its west wall)
+        /// and the office desk, as placeable pieces. The toilets only count once that room's been bought.
+        /// </summary>
+        private static IEnumerable<BuildManager.FurnitureSave> FitOutDefaults()
+        {
+            BuildManager.FurnitureSave F(FurnitureType t, Vector3 p, float yaw) => new() { type = (int)t, position = p, yaw = yaw };
+            return new[]
+            {
+                F(FurnitureType.ToiletCubicle, new Vector3(-8.25f, 0f, 8.1f), 0f),
+                F(FurnitureType.ToiletCubicle, new Vector3(-7.0f, 0f, 8.1f), 0f),
+                F(FurnitureType.HandBasin, new Vector3(-8.65f, 0f, 5.5f), 270f),
+                F(FurnitureType.HandBasin, new Vector3(-8.65f, 0f, 4.5f), 270f),
+                F(FurnitureType.OfficeDesk, new Vector3(3f, 0f, 6.7f), 0f),
+            };
         }
 
         /// <summary>The pub's glass stock and till (logic only: what you see is placed in build mode).</summary>
@@ -937,13 +921,6 @@ namespace BarOwner.EditorTools
             SetRefs(director, "barSpots", barSpots.Cast<Object>().ToArray());
             SetRefs(director, "queueSpots", queueSpots.Cast<Object>().ToArray());
             SetRefs(director, "seats", seats.Cast<Object>().ToArray());
-            SetRefs(director, "toilets",
-                Marker("Toilet_0", new Vector3(-8.3f, 0f, 7.75f), Quaternion.Euler(0f, 180f, 0f)),
-                Marker("Toilet_1", new Vector3(-6.8f, 0f, 7.75f), Quaternion.Euler(0f, 180f, 0f)));
-            SetRef(director, "toiletQueue", Marker("ToiletQueue", new Vector3(-7.0f, 0f, 4.2f), Quaternion.identity));
-            SetRefs(director, "handSinks",
-                Marker("HandSink_0", new Vector3(-8.1f, 0f, 5.6f), Quaternion.Euler(0f, 270f, 0f)),
-                Marker("HandSink_1", new Vector3(-8.1f, 0f, 4.6f), Quaternion.Euler(0f, 270f, 0f)));
         }
 
         private static void BuildStaffManager(GameObject staffPrefab)

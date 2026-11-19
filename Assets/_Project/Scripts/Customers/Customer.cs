@@ -629,7 +629,7 @@ namespace BarOwner.Customers
             _toiletPhase = 0;
             _toilet = null;
             if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? "Back in a sec, need the loo." : "Breaking the seal...");
-            MoveTo(_director.ToiletQueuePosition);
+            MoveTo(_director.ToiletQueuePosition(transform.position));
         }
 
         private void UpdateToiletTrip(DayClock clock)
@@ -663,7 +663,7 @@ namespace BarOwner.Customers
                     if (Time.time < _toiletUntil) break;
                     _director.ServerReleaseToilet(this);
                     _toiletPhase = 3;
-                    MoveTo(_director.HandSinkPosition());
+                    MoveTo(_director.HandSinkPosition(transform.position));
                     break;
                 case 3: // washing hands (mostly)
                     if (!Arrived()) break;

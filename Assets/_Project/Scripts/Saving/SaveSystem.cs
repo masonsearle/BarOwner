@@ -183,6 +183,7 @@ namespace BarOwner.Saving
                 regulars = RegularsBook.Instance != null ? RegularsBook.Instance.Export() : Array.Empty<RegularsBook.Regular>(),
                 glassesOwned = GlassSink.Instance != null ? GlassSink.Instance.Owned : 0,
                 hasFurniture = BuildManager.Instance != null,
+                layoutVersion = BuildManager.LayoutVersion,
                 rooms = RoomPainter.Instance != null ? RoomPainter.Instance.ServerExport() : Array.Empty<RoomCell>(),
                 furniture = BuildManager.Instance != null ? BuildManager.Instance.ServerExport() : Array.Empty<BuildManager.FurnitureSave>(),
                 history = ledger != null ? ledger.ServerGetHistory() : Array.Empty<DaySummary>(),
@@ -279,7 +280,7 @@ namespace BarOwner.Saving
             ExpansionManager.Instance?.ServerSetUnlockedMask(data.expansions);
             RegularsBook.Instance?.Import(data.regulars);
             GlassSink.Instance?.ServerSetOwned(data.glassesOwned);
-            if (data.hasFurniture) BuildManager.Instance?.ServerImport(data.furniture); // older saves keep the default layout
+            if (data.hasFurniture) BuildManager.Instance?.ServerImport(data.furniture, data.layoutVersion); // older saves keep the default layout
             RoomPainter.Instance?.ServerImport(data.rooms);
             PubLedger.Instance?.ServerSetHistory(data.history);
             EventSchedule.Instance?.ServerSetPackedSchedule(data.eventSchedule);
@@ -315,6 +316,7 @@ namespace BarOwner.Saving
             public RegularsBook.Regular[] regulars;
             public int glassesOwned;
             public bool hasFurniture;
+            public int layoutVersion; // what the furniture list already knows about (older saves get new pieces added)
             public RoomCell[] rooms;
             public BuildManager.FurnitureSave[] furniture;
             public DaySummary[] history;

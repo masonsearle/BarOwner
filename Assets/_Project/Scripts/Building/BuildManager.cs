@@ -31,6 +31,9 @@ namespace BarOwner.Building
             public float yaw;
         }
 
+        /// <summary>Bumped when pieces that used to be fixed become placeable (old saves get the defaults added).</summary>
+        public const int LayoutVersion = 1;
+
         private bool _layoutLoaded;
         private float _rebuildNavAt = -1f;
 
@@ -255,23 +258,31 @@ namespace BarOwner.Building
         }
 
         /// <summary>SERVER (loading a save): replace the default layout with the saved one.</summary>
-        public void ServerImport(FurnitureSave[] saved)
+        public void ServerImport(FurnitureSave[] saved, int layoutVersion)
         {
             if (!IsServer) return;
             _layoutLoaded = true;
             foreach (var p in Placeable.All.ToArray())
                 if (p != null && p.IsSpawned && !p.IsDecor) p.NetworkObject.Despawn();
-            bool hasBar = false;
+            var present = new HashSet<FurnitureType>();
             foreach (var f in saved ?? Array.Empty<FurnitureSave>())
             {
                 SpawnFurniture((FurnitureType)f.type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
-                if ((FurnitureType)f.type == FurnitureType.BarCounter) hasBar = true;
+                present.Add((FurnitureType)f.type);
             }
-            // Saves from before the bar was placeable: give them the standard bar.
-            if (!hasBar)
-                foreach (var f in defaultLayout ?? Array.Empty<FurnitureSave>())
-                    if (FurnitureCatalog.IsBarItem((FurnitureType)f.type))
-                        SpawnFurniture((FurnitureType)f.type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
+            // Saves from before these were placeable: give them the standard bar / toilets / office desk.
+            bool migrate = layoutVersion < LayoutVersion;
+            bool needBar = migrate && !present.Contains(FurnitureType.BarCounter);
+            bool needToilets = migrate && !present.Contains(FurnitureType.ToiletCubicle) && !present.Contains(FurnitureType.HandBasin);
+            bool needDesk = migrate && !present.Contains(FurnitureType.OfficeDesk);
+            foreach (var f in defaultLayout ?? Array.Empty<FurnitureSave>())
+            {
+                var type = (FurnitureType)f.type;
+                bool add = (needBar && FurnitureCatalog.IsBarItem(type))
+                           || (needToilets && (type == FurnitureType.ToiletCubicle || type == FurnitureType.HandBasin))
+                           || (needDesk && type == FurnitureType.OfficeDesk);
+                if (add) SpawnFurniture(type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
+            }
             QueueNavRebuild();
         }
     }

@@ -36,6 +36,7 @@ namespace BarOwner.EditorTools
                 var root = new GameObject(type.ToString());
                 var box = root.AddComponent<BoxCollider>();
                 var seats = new List<Transform>();
+                BoxCollider[] navBlockers = null;
 
                 // Root forward = the way someone sitting on it faces. Kenney models face the other way, hence 180.
                 Transform Seat(Vector3 local)
@@ -107,6 +108,15 @@ namespace BarOwner.EditorTools
                     case FurnitureType.BarCounter:
                         BuildBarCounter(root, m, box);
                         break;
+                    case FurnitureType.ToiletCubicle:
+                        navBlockers = BuildToiletCubicle(root, m, box);
+                        break;
+                    case FurnitureType.HandBasin:
+                        BuildHandBasin(root, m, box);
+                        break;
+                    case FurnitureType.OfficeDesk:
+                        BuildOfficeDesk(root, m, box);
+                        break;
                     case FurnitureType.BackBar:
                         BuildBackBar(root, m, box);
                         break;
@@ -149,6 +159,7 @@ namespace BarOwner.EditorTools
                 so.FindProperty("blocksNav").boolValue = type != FurnitureType.Doorway;
                 so.ApplyModifiedPropertiesWithoutUndo();
                 SetRefs(placeable, "seats", seats.Cast<Object>().ToArray());
+                if (navBlockers != null) SetRefs(placeable, "navBlockers", navBlockers.Cast<Object>().ToArray());
 
                 result[(int)type] = PrefabUtility.SaveAsPrefabAsset(root, $"{FurnitureDir}/{type}.prefab");
                 Object.DestroyImmediate(root);
@@ -232,7 +243,9 @@ namespace BarOwner.EditorTools
             trayLiquid.SetActive(false);
             trayGlass.SetActive(false);
 
-            box.center = new Vector3(0f, 0.25f, -0.05f); box.size = new Vector3(0.3f, 0.5f, 0.3f);
+            // Collider round the post only: the drip tray in front must stay clear, or a glass put down
+            // there gets shoved straight back out by the physics.
+            box.center = new Vector3(0f, 0.25f, 0.02f); box.size = new Vector3(0.2f, 0.5f, 0.14f);
             AddFixture(root, BarFixtureKind.Tap);
             var beerTap = root.AddComponent<BeerTap>();
             var so = new SerializedObject(beerTap);
@@ -302,6 +315,65 @@ namespace BarOwner.EditorTools
             SetRefs(sink, "drainerSpots", spots.Cast<Object>().ToArray());
             SetRef(sink, "sprayVisual", spray);
             SetRef(sink, "label", text);
+        }
+
+        // ------------------------------------------------------------------ toilets and office (B3)
+
+        /// <summary>
+        /// A walk-in toilet cubicle, 1.25 m x 1.5 m. Toilet at the back (+Z), door gap at the front (-Z).
+        /// The root collider is a trigger footprint so customers can walk in; the partitions are solid.
+        /// </summary>
+        private static BoxCollider[] BuildToiletCubicle(GameObject root, Palette m, BoxCollider box)
+        {
+            const float w = 1.25f, d = 1.5f, h = 2f, t = 0.05f, gap = 0.8f;
+            var parts = new List<BoxCollider>
+            {
+                Block("Side_L", root.transform, new Vector3(-w / 2f + t / 2f, h / 2f, 0f), new Vector3(t, h, d), m.Cubicle).GetComponent<BoxCollider>(),
+                Block("Side_R", root.transform, new Vector3(w / 2f - t / 2f, h / 2f, 0f), new Vector3(t, h, d), m.Cubicle).GetComponent<BoxCollider>(),
+                Block("Back", root.transform, new Vector3(0f, h / 2f, d / 2f - t / 2f), new Vector3(w, h, t), m.Cubicle).GetComponent<BoxCollider>(),
+            };
+            float panel = (w - gap) / 2f;
+            foreach (float side in new[] { -1f, 1f })
+                parts.Add(Block(side < 0 ? "Front_L" : "Front_R", root.transform, new Vector3(side * (w / 2f - panel / 2f), h / 2f, -d / 2f + t / 2f),
+                    new Vector3(panel, h, t), m.Cubicle).GetComponent<BoxCollider>());
+            // The door hangs open against the right-hand partition (no collider, so nobody snags on it).
+            Primitive(PrimitiveType.Cube, "Door", root.transform, new Vector3(gap / 2f + 0.03f, 0.95f, -d / 2f + 0.4f), new Vector3(0.04f, 1.8f, 0.76f), m.Cubicle, false);
+            // Kenney models face -Z at yaw 0: the toilet faces out of the door.
+            Prop(root.transform, "toilet", new Vector3(0f, 0f, 0.36f), 0f, new Vector3(0.45f, 0.8f, 0.7f), m.Ceiling, collider: false);
+
+            box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(w, h, d);
+            box.isTrigger = true;
+            var cubicle = root.AddComponent<ToiletCubicle>();
+            SetRef(cubicle, "useSpot", Child(root, "UseSpot", new Vector3(0f, 0f, -0.2f), Quaternion.LookRotation(Vector3.back)));
+            return parts.ToArray();
+        }
+
+        /// <summary>A hand basin with a mirror above; its back (+Z) goes against a wall, customers stand at -Z.</summary>
+        private static void BuildHandBasin(GameObject root, Palette m, BoxCollider box)
+        {
+            Prop(root.transform, "bathroomSink", Vector3.zero, 0f, new Vector3(0.55f, 0.9f, 0.45f), m.Ceiling, collider: false);
+            Prop(root.transform, "bathroomMirror", new Vector3(0f, 1.3f, 0.2f), 0f, new Vector3(0.6f, 0.7f, 0.04f), m.Mirror, collider: false);
+            box.center = new Vector3(0f, 0.45f, 0f); box.size = new Vector3(0.55f, 0.9f, 0.45f);
+            var basin = root.AddComponent<HandBasin>();
+            SetRef(basin, "standSpot", Child(root, "StandSpot", new Vector3(0f, 0f, -0.6f), Quaternion.identity));
+        }
+
+        /// <summary>The office desk: monitor, chair, and the laptop (shown once the Laptop upgrade is bought).</summary>
+        private static void BuildOfficeDesk(GameObject root, Palette m, BoxCollider box)
+        {
+            Prop(root.transform, "desk", Vector3.zero, 0f, new Vector3(1.4f, 0.75f, 0.7f), m.WoodDark, collider: false);
+            Prop(root.transform, "chairDesk", new Vector3(0f, 0f, -0.6f), 180f, new Vector3(0.55f, 1f, 0.55f), m.Dark, collider: false);
+            Prop(root.transform, "computerScreen", new Vector3(0f, 0.75f, 0.2f), 0f, new Vector3(0.5f, 0.4f, 0.15f), m.Dark, collider: false);
+            var laptop = Prop(root.transform, "laptop", new Vector3(-0.4f, 0.76f, -0.15f), 0f, new Vector3(0.36f, 0.25f, 0.26f), m.Dark, collider: true);
+            laptop.name = "Laptop";
+            laptop.AddComponent<LaptopTerminal>();
+            box.center = new Vector3(0f, 0.375f, 0f); box.size = new Vector3(1.4f, 0.75f, 0.7f);
+            var area = root.AddComponent<ExpansionArea>();
+            var so = new SerializedObject(area);
+            so.FindProperty("id").intValue = (int)ExpansionId.Laptop;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            SetRefs(area, "whileLocked", new Object[0]);
+            SetRefs(area, "onceUnlocked", laptop);
         }
 
         /// <summary>Decor items can be moved/sold in build mode too.</summary>
@@ -411,11 +483,12 @@ namespace BarOwner.EditorTools
             }
 
             MakeText("Title", new Vector2(-800f, 80f), new Vector2(280f, 44f), 30, TextAnchor.MiddleLeft).text = "<b>BUILD MODE</b>";
-            var furnitureTab = MakeButton("Furniture", panel.transform, new Vector2(-600f, 80f), new Vector2(124f, 40f), 21);
-            var wallsTab = MakeButton("Walls", panel.transform, new Vector2(-470f, 80f), new Vector2(124f, 40f), 21);
-            var barTab = MakeButton("Bar", panel.transform, new Vector2(-340f, 80f), new Vector2(124f, 40f), 21);
-            var decorTab = MakeButton("Decor", panel.transform, new Vector2(-210f, 80f), new Vector2(124f, 40f), 21);
-            var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-80f, 80f), new Vector2(124f, 40f), 21);
+            var furnitureTab = MakeButton("Furniture", panel.transform, new Vector2(-615f, 80f), new Vector2(110f, 40f), 20);
+            var wallsTab = MakeButton("Walls", panel.transform, new Vector2(-500f, 80f), new Vector2(110f, 40f), 20);
+            var barTab = MakeButton("Bar", panel.transform, new Vector2(-385f, 80f), new Vector2(110f, 40f), 20);
+            var fitOutTab = MakeButton("Loos/Office", panel.transform, new Vector2(-270f, 80f), new Vector2(110f, 40f), 18);
+            var decorTab = MakeButton("Decor", panel.transform, new Vector2(-155f, 80f), new Vector2(110f, 40f), 20);
+            var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-40f, 80f), new Vector2(110f, 40f), 20);
             var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
             MakeText("Help", new Vector2(390f, 80f), new Vector2(700f, 40f), 15, TextAnchor.MiddleRight).text =
@@ -443,6 +516,7 @@ namespace BarOwner.EditorTools
             SetRef(mode, "roomOverlay", _roomOverlay);
             SetRef(mode, "wallsTab", wallsTab);
             SetRef(mode, "barTab", barTab);
+            SetRef(mode, "fitOutTab", fitOutTab);
             SetRef(mode, "roomsTab", roomsTab);
             SetRef(mode, "ghostOk", _ghostOk);
             SetRef(mode, "ghostBad", _ghostBad);

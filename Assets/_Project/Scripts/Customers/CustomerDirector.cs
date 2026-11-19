@@ -40,11 +40,6 @@ namespace BarOwner.Customers
         [SerializeField, Tooltip("NavMesh build area (covers the whole site incl. cellar and garden).")]
         private Bounds navBounds = new(new Vector3(3f, 0f, 2.5f), new Vector3(34f, 14f, 32f));
 
-        [Header("Toilets")]
-        [SerializeField, Tooltip("Where to stand in each cubicle; forward = facing out.")] private Transform[] toilets;
-        [SerializeField, Tooltip("Where to wait when the cubicles are busy.")] private Transform toiletQueue;
-        [SerializeField, Tooltip("Hand-washing spots at the sinks.")] private Transform[] handSinks;
-
         [Header("Crowd")]
         [SerializeField] private int maxCustomers = 12;
         [SerializeField, Tooltip("Seconds between arrivals when it's quiet.")] private float quietInterval = 24f;
@@ -63,7 +58,7 @@ namespace BarOwner.Customers
         }
         private readonly List<SeatSlot> _seats = new();
         private bool _seatsDirty = true;
-        private Customer[] _toiletOccupants;
+        private readonly Dictionary<Building.ToiletCubicle, Customer> _toiletOccupants = new();
         private float _nextSpawnAt;
         private bool _wasAccepting;
         private int _nextGroupId = 1;
@@ -81,7 +76,6 @@ namespace BarOwner.Customers
 
 
             Building.Placeable.SeatsChanged += MarkSeatsDirty;
-            _toiletOccupants = new Customer[toilets != null ? toilets.Length : 0];
             BuildNavMesh();
         }
 
@@ -136,7 +130,24 @@ namespace BarOwner.Customers
             // Chairs, stools, sofas and benches aren't: customers walk up to their seats.
             foreach (var p in Placeable.All)
             {
-                if (p == null || !p.IsSpawned || p.HasSeats || !p.BlocksNav || p.Footprint == null) continue;
+                if (p == null || !p.IsSpawned) continue;
+                // Walk-in pieces (toilet cubicles): only their partitions are in the way.
+                if (p.NavBlockers != null && p.NavBlockers.Length > 0)
+                {
+                    foreach (var blocker in p.NavBlockers)
+                    {
+                        if (blocker == null) continue;
+                        sources.Add(new NavMeshBuildSource
+                        {
+                            shape = NavMeshBuildSourceShape.Box,
+                            size = Vector3.Scale(blocker.size, blocker.transform.lossyScale),
+                            transform = Matrix4x4.TRS(blocker.transform.TransformPoint(blocker.center), blocker.transform.rotation, Vector3.one),
+                            area = 1,
+                        });
+                    }
+                    continue;
+                }
+                if (p.HasSeats || !p.BlocksNav || p.Footprint == null) continue;
                 Vector3 size = Vector3.Scale(p.Footprint.size, p.transform.lossyScale);
                 if (size.y < 0.1f) continue; // rugs
                 sources.Add(new NavMeshBuildSource
@@ -432,32 +443,52 @@ namespace BarOwner.Customers
 
         // ---------------------------------------------------------------- toilets
 
-        public bool HasToilets => toilets != null && toilets.Length > 0 && ExpansionManager.IsUnlocked(ExpansionId.Toilets);
-        public Vector3 ToiletQueuePosition => toiletQueue != null ? toiletQueue.position : ExitPosition;
+        // Cubicles and basins are placed in build mode (Building.ToiletCubicle / HandBasin).
+        public bool HasToilets => Building.ToiletCubicle.AnyUsable;
 
-        public Vector3 HandSinkPosition() =>
-            handSinks != null && handSinks.Length > 0 ? handSinks[Random.Range(0, handSinks.Length)].position : ToiletQueuePosition;
+        /// <summary>Outside the door of the nearest cubicle.</summary>
+        public Vector3 ToiletQueuePosition(Vector3 from)
+        {
+            var cubicle = Building.ToiletCubicle.NearestUsable(from);
+            return cubicle != null ? cubicle.QueuePoint : ExitPosition;
+        }
 
-        /// <summary>SERVER: grab a free cubicle. False = all engaged, wait in the queue.</summary>
+        /// <summary>The nearest hand basin (or just outside the cubicles if there's none).</summary>
+        public Vector3 HandSinkPosition(Vector3 from)
+        {
+            var basin = Building.HandBasin.NearestUsable(from);
+            return basin != null ? basin.StandSpot.position : ToiletQueuePosition(from);
+        }
+
+        /// <summary>SERVER: grab the nearest free cubicle. False = all engaged, wait in the queue.</summary>
         public bool ServerTryTakeToilet(Customer c, out Transform spot)
         {
             spot = null;
             if (!HasToilets) return false;
-            for (int i = 0; i < _toiletOccupants.Length; i++)
+            Building.ToiletCubicle best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var cubicle in Building.ToiletCubicle.All)
             {
-                if (_toiletOccupants[i] != null && _toiletOccupants[i].IsSpawned) continue;
-                _toiletOccupants[i] = c;
-                spot = toilets[i];
-                return true;
+                if (cubicle == null || !cubicle.Usable) continue;
+                if (_toiletOccupants.TryGetValue(cubicle, out var occupant) && occupant != null && occupant.IsSpawned && occupant != c) continue;
+                float d = (cubicle.transform.position - c.transform.position).sqrMagnitude;
+                if (d < bestDistance) { best = cubicle; bestDistance = d; }
             }
-            return false;
+            if (best == null) return false;
+            ServerReleaseToilet(c);
+            _toiletOccupants[best] = c;
+            spot = best.UseSpot;
+            return true;
         }
+
+        private static readonly List<Building.ToiletCubicle> ToiletScratch = new();
 
         public void ServerReleaseToilet(Customer c)
         {
-            if (_toiletOccupants == null) return;
-            for (int i = 0; i < _toiletOccupants.Length; i++)
-                if (_toiletOccupants[i] == c) _toiletOccupants[i] = null;
+            ToiletScratch.Clear();
+            foreach (var pair in _toiletOccupants)
+                if (pair.Key == null || pair.Value == c || pair.Value == null) ToiletScratch.Add(pair.Key);
+            foreach (var key in ToiletScratch) _toiletOccupants.Remove(key);
         }
 
         /// <summary>Free every place this customer held (bar spot, queue slot, seat, cubicle).</summary>
