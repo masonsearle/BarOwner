@@ -19,7 +19,7 @@ namespace BarOwner.Economy
         /// <summary>Fires on every client when money moves: (amount, negative = spent; world position).</summary>
         public static event Action<int, Vector3> MoneyReceived;
 
-        [SerializeField] private int startingPence = 15000;
+        [SerializeField] private int startingPence = 200000; // the starting budget: build the bar, tables etc. from scratch
 
         private readonly NetworkVariable<int> _pence = new(0);
 

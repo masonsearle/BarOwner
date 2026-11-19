@@ -31,7 +31,7 @@ namespace BarOwner.Games
     }
 
     /// <summary>
-    /// The dartboard in the games room. Stand behind the oche, look at the board and press E to throw:
+    /// The dartboard (placed in build mode, one per pub). Stand behind the oche, look at the board and press E to throw:
     /// the dart goes roughly where you're looking (with a bit of wobble). Three darts a turn, proper
     /// dartboard scoring (trebles, doubles, bull), and the best turn of the night goes on the chalkboard.
     /// Customers play too when nobody else is using it.
@@ -69,7 +69,7 @@ namespace BarOwner.Games
 
         public Vector3 OchePosition => oche != null ? oche.position : transform.position - transform.forward * 2.3f;
         public Vector3 FacePosition => face != null ? face.position : transform.position;
-        public static bool Available => Instance != null && Instance.IsSpawned && ExpansionManager.IsUnlocked(ExpansionId.LandCorner);
+        public static bool Available => Instance != null && Instance.IsSpawned && PubZones.IsPublic(Instance.OchePosition + Vector3.up);
 
         private void Awake() => _hits = new NetworkList<DartHit>();
 

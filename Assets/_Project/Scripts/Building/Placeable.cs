@@ -31,6 +31,7 @@ namespace BarOwner.Building
         OfficeDesk = 20,
         PoolTable = 21,
         PicnicTable = 22,
+        Dartboard = 23,
     }
 
     /// <summary>Where something may go.</summary>
@@ -48,7 +49,7 @@ namespace BarOwner.Building
         public static readonly FurnitureType[] All =
         {
             FurnitureType.Table, FurnitureType.Chair, FurnitureType.Stool, FurnitureType.HighTable,
-            FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable, FurnitureType.PicnicTable, FurnitureType.PoolTable,
+            FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable, FurnitureType.PicnicTable, FurnitureType.PoolTable, FurnitureType.Dartboard,
             FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.HalfWall,
             FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
             FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink,
@@ -105,6 +106,7 @@ namespace BarOwner.Building
             FurnitureType.OfficeDesk => "Office desk",
             FurnitureType.PoolTable => "Pool table",
             FurnitureType.PicnicTable => "Picnic table",
+            FurnitureType.Dartboard => "Dartboard",
             _ => "Furniture",
         };
 
@@ -131,6 +133,7 @@ namespace BarOwner.Building
             FurnitureType.OfficeDesk => 12000,
             FurnitureType.PoolTable => 50000,
             FurnitureType.PicnicTable => 9000,
+            FurnitureType.Dartboard => 12000,
             _ => 0,
         };
 
@@ -152,7 +155,8 @@ namespace BarOwner.Building
             FurnitureType.HandBasin => "where customers wash their hands after the loo; back it against a wall",
             FurnitureType.OfficeDesk => "the laptop lives here once you've bought it",
             FurnitureType.PoolTable => "4 spots round it to stand and watch; the lads love one",
-            FurnitureType.PicnicTable => "4 seats: made for the beer garden",
+            FurnitureType.PicnicTable => "4 seats: made for a beer garden",
+            FurnitureType.Dartboard => "back it against a wall and keep 2.4 m clear in front for the oche (one per pub)",
             _ => "a surface for drinks",
         };
     }

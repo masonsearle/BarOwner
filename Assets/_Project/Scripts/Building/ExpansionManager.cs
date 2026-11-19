@@ -31,6 +31,7 @@ namespace BarOwner.Building
             Instance = this;
             _unlocked.OnValueChanged += OnUnlockedChanged;
             ApplyAll();
+            Changed?.Invoke(); // a joining client gets the land state it's been sent (walls between owned plots down)
         }
 
         public override void OnNetworkDespawn()

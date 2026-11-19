@@ -108,6 +108,10 @@ namespace BarOwner.EditorTools
                     case FurnitureType.BarCounter:
                         BuildBarCounter(root, m, box);
                         break;
+                    case FurnitureType.Dartboard:
+                        root.AddComponent<NetworkObject>();
+                        BuildDartboard(root, m, box);
+                        break;
                     case FurnitureType.PoolTable:
                     {
                         // Customers stand round it to watch (seats facing the table); the table itself is in the way.
@@ -353,6 +357,78 @@ namespace BarOwner.EditorTools
             SetRef(sink, "label", text);
         }
 
+        // ------------------------------------------------------------------ darts
+
+        /// <summary>
+        /// A dartboard on a backboard with the score chalkboard beside it. Root forward = the way the board
+        /// faces (into the room); back it against a wall. The oche is marked 2.37 m in front.
+        /// </summary>
+        private static void BuildDartboard(GameObject root, Palette m, BoxCollider box)
+        {
+            const float boardHeight = 1.73f;
+            Primitive(PrimitiveType.Cube, "Backboard", root.transform, new Vector3(0f, 1.6f, 0.03f), new Vector3(1.9f, 1.1f, 0.04f), m.WoodDark, false);
+            Primitive(PrimitiveType.Cube, "Surround", root.transform, new Vector3(0.45f, boardHeight, 0.055f), new Vector3(0.62f, 0.62f, 0.01f), m.Dark, false);
+
+            var boardRoot = new GameObject("Board").transform;
+            boardRoot.SetParent(root.transform, false);
+            boardRoot.localPosition = new Vector3(0.45f, boardHeight, 0.06f);
+            // Concentric discs, biggest first, each a hair further out.
+            var discs = new (float radius, Material mat)[]
+            {
+                (0.225f, m.Dark), (0.170f, m.Customer), (0.162f, m.Ceiling), (0.107f, m.Felt), (0.099f, m.Ceiling), (0.016f, m.Felt), (0.00635f, m.Customer),
+            };
+            for (int i = 0; i < discs.Length; i++)
+            {
+                var d = Primitive(PrimitiveType.Cylinder, $"Disc_{i}", boardRoot, new Vector3(0f, 0f, 0.004f * i),
+                    new Vector3(discs[i].radius * 2f, 0.004f, discs[i].radius * 2f), discs[i].mat, false);
+                d.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            }
+            for (int s = 0; s < 10; s++)
+            {
+                var spoke = Primitive(PrimitiveType.Cube, $"Wire_{s}", boardRoot, new Vector3(0f, 0f, 0.03f), new Vector3(0.003f, 0.34f, 0.002f), m.Metal, false);
+                spoke.transform.localRotation = Quaternion.Euler(0f, 0f, 9f + s * 18f);
+            }
+            var face = Child(boardRoot.gameObject, "Face", Vector3.zero, Quaternion.identity);
+
+            // Three darts (moved into place by the board when thrown).
+            var darts = new Object[3];
+            for (int i = 0; i < darts.Length; i++)
+            {
+                var dart = new GameObject($"Dart_{i}");
+                dart.transform.SetParent(root.transform, false);
+                Primitive(PrimitiveType.Cylinder, "Barrel", dart.transform, new Vector3(0f, 0f, 0.04f), new Vector3(0.012f, 0.04f, 0.012f), m.Metal, false)
+                    .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                Primitive(PrimitiveType.Cube, "Flight", dart.transform, new Vector3(0f, 0f, 0.1f), new Vector3(0.04f, 0.002f, 0.04f), i == 0 ? m.Customer : i == 1 ? m.Hazard : m.Felt, false);
+                dart.SetActive(false);
+                darts[i] = dart;
+            }
+
+            // Score chalkboard beside the board.
+            Primitive(PrimitiveType.Cube, "Chalkboard", root.transform, new Vector3(-0.45f, 1.6f, 0.055f), new Vector3(0.85f, 0.6f, 0.01f), m.Dark, false);
+            var canvas = WorldCanvas("DartsScores", root.transform, new Vector3(-0.45f, 1.6f, 0.062f), new Vector2(820f, 560f), 0.001f);
+            var bill = canvas.GetComponent<Billboard>();
+            if (bill != null) Object.DestroyImmediate(bill);
+            canvas.localRotation = Quaternion.Euler(0f, 180f, 0f); // readable from in front
+            var text = UiElement<Text>("Text", canvas, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(780f, 540f));
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 34;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color(0.95f, 0.95f, 0.9f);
+            text.supportRichText = true;
+            text.text = "DARTS";
+
+            // The oche: a line on the floor 2.37 m out, facing the board.
+            var oche = Child(root, "Oche", new Vector3(0.45f, 0f, 2.37f), Quaternion.Euler(0f, 180f, 0f));
+            Primitive(PrimitiveType.Cube, "OcheLine", root.transform, new Vector3(0.45f, 0.006f, 2.37f), new Vector3(0.6f, 0.01f, 0.05f), m.Hazard, false);
+
+            box.center = new Vector3(0f, 1.6f, 0.04f); box.size = new Vector3(1.9f, 1.1f, 0.08f);
+            var board = root.AddComponent<Games.DartBoard>();
+            SetRef(board, "face", face);
+            SetRef(board, "oche", oche);
+            SetRefs(board, "dartVisuals", darts);
+            SetRef(board, "scoreText", text);
+        }
+
         // ------------------------------------------------------------------ toilets and office (B3)
 
         /// <summary>
@@ -424,23 +500,33 @@ namespace BarOwner.EditorTools
         // ------------------------------------------------------------------ in the scene
 
         /// <summary>The build manager (server), the overhead camera and the floor grid.</summary>
-        private static void BuildBuildSystem(Palette m, IEnumerable<BuildManager.FurnitureSave> defaultLayout)
+        private static void BuildBuildSystem(Palette m, IEnumerable<BuildManager.FurnitureSave> defaultLayout,
+            IEnumerable<BuildManager.FurnitureSave> classicLayout, BuildManager.FurnitureSave legacyDartboard)
         {
             var go = new GameObject("BuildManager");
             go.AddComponent<NetworkObject>();
             var manager = go.AddComponent<BuildManager>();
             SetRefs(manager, "furniturePrefabs", _furniturePrefabs.Select(p => (Object)p.GetComponent<NetworkObject>()).ToArray());
             var so = new SerializedObject(manager);
-            var list = so.FindProperty("defaultLayout");
-            var layout = defaultLayout.ToArray();
-            list.arraySize = layout.Length;
-            for (int i = 0; i < layout.Length; i++)
+            void WriteLayout(string field, IEnumerable<BuildManager.FurnitureSave> pieces)
             {
-                var e = list.GetArrayElementAtIndex(i);
-                e.FindPropertyRelative("type").intValue = layout[i].type;
-                e.FindPropertyRelative("position").vector3Value = layout[i].position;
-                e.FindPropertyRelative("yaw").floatValue = layout[i].yaw;
+                var list = so.FindProperty(field);
+                var layout = pieces.ToArray();
+                list.arraySize = layout.Length;
+                for (int i = 0; i < layout.Length; i++)
+                {
+                    var e = list.GetArrayElementAtIndex(i);
+                    e.FindPropertyRelative("type").intValue = layout[i].type;
+                    e.FindPropertyRelative("position").vector3Value = layout[i].position;
+                    e.FindPropertyRelative("yaw").floatValue = layout[i].yaw;
+                }
             }
+            WriteLayout("defaultLayout", defaultLayout);
+            WriteLayout("classicLayout", classicLayout);
+            var dart = so.FindProperty("legacyDartboard");
+            dart.FindPropertyRelative("type").intValue = legacyDartboard.type;
+            dart.FindPropertyRelative("position").vector3Value = legacyDartboard.position;
+            dart.FindPropertyRelative("yaw").floatValue = legacyDartboard.yaw;
             var legacy = LegacyRoomFurniture().ToArray();
             var legacyList = so.FindProperty("legacyRoomFurniture");
             legacyList.arraySize = legacy.Length;

@@ -166,7 +166,7 @@ namespace BarOwner.Customers
                     bad.Add("Shame you don't do food. I'd come for lunch.");
                     break;
                 default:
-                    if (!ExpansionManager.IsUnlocked(ExpansionId.BeerGarden) || !Building.Placeable.Any(FurnitureType.PicnicTable)) bad.Add("A beer garden would be nice for the summer.");
+                    if (!Building.Placeable.Any(FurnitureType.PicnicTable)) bad.Add("A beer garden would be nice for the summer.");
                     else good.Add("Love the beer garden.");
                     break;
             }

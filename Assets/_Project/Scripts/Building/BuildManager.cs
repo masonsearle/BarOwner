@@ -20,7 +20,11 @@ namespace BarOwner.Building
         public static BuildManager Instance { get; private set; }
 
         [SerializeField, Tooltip("Furniture prefabs, indexed by FurnitureType.")] private NetworkObject[] furniturePrefabs;
-        [SerializeField, Tooltip("What a brand-new pub starts with.")] private FurnitureSave[] defaultLayout;
+        [SerializeField, Tooltip("What a brand-new pub starts with (just the office desk: you build the rest).")] private FurnitureSave[] defaultLayout;
+        [SerializeField, Tooltip("The old ready-made pub (bar, toilets, desk): pieces older saves are missing get added from here.")]
+        private FurnitureSave[] classicLayout;
+        [SerializeField, Tooltip("Where the corner unit's dartboard used to hang (older saves that own it get it as a placed dartboard).")]
+        private FurnitureSave legacyDartboard;
         [SerializeField, Tooltip("Share of the price you get back when selling.")] private float sellBack = 0.5f;
 
         [SerializeField, Tooltip("Furniture that came built-in with the old fixed rooms: saves from before land plots get it as placeable pieces.")]
@@ -42,7 +46,7 @@ namespace BarOwner.Building
         }
 
         /// <summary>Bumped when pieces that used to be fixed become placeable (old saves get the defaults added).</summary>
-        public const int LayoutVersion = 2;
+        public const int LayoutVersion = 3;
 
         private bool _layoutLoaded;
         private float _rebuildNavAt = -1f;
@@ -88,6 +92,11 @@ namespace BarOwner.Building
         {
             if (!BuildingAllowed || (int)type >= furniturePrefabs.Length || furniturePrefabs[(int)type] == null) return;
             if (type == FurnitureType.Doorway) { ServerCutDoorway(position); return; }
+            if (type == FurnitureType.Dartboard && Placeable.Any(FurnitureType.Dartboard))
+            {
+                DayClock.Instance?.ServerAnnounce("One dartboard's plenty (move the one you've got)", 2f);
+                return;
+            }
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             var placement = FurnitureCatalog.Placement(type);
             if (placement == PlacementKind.Fixture)
@@ -285,7 +294,7 @@ namespace BarOwner.Building
             bool needBar = migrate && !present.Contains(FurnitureType.BarCounter);
             bool needToilets = migrate && !present.Contains(FurnitureType.ToiletCubicle) && !present.Contains(FurnitureType.HandBasin);
             bool needDesk = migrate && !present.Contains(FurnitureType.OfficeDesk);
-            foreach (var f in defaultLayout ?? Array.Empty<FurnitureSave>())
+            foreach (var f in classicLayout ?? Array.Empty<FurnitureSave>())
             {
                 var type = (FurnitureType)f.type;
                 bool add = (needBar && FurnitureCatalog.IsBarItem(type))
@@ -298,6 +307,9 @@ namespace BarOwner.Building
                 foreach (var l in legacyRoomFurniture ?? Array.Empty<LegacyPiece>())
                     if (ExpansionManager.IsUnlocked((ExpansionId)l.expansion))
                         SpawnFurniture((FurnitureType)l.piece.type, l.piece.position, Quaternion.Euler(0f, l.piece.yaw, 0f));
+            // Saves from before the dartboard was placeable: the corner unit came with one.
+            if (layoutVersion < 3 && ExpansionManager.IsUnlocked(ExpansionId.LandCorner) && !present.Contains(FurnitureType.Dartboard))
+                SpawnFurniture(FurnitureType.Dartboard, legacyDartboard.position, Quaternion.Euler(0f, legacyDartboard.yaw, 0f));
             QueueNavRebuild();
         }
     }
