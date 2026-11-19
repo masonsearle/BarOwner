@@ -108,6 +108,20 @@ namespace BarOwner.EditorTools
                     case FurnitureType.BarCounter:
                         BuildBarCounter(root, m, box);
                         break;
+                    case FurnitureType.Window:
+                    {
+                        // A 1 m wall piece with a window in it: sill, header, side posts and a pane of glass.
+                        const float h = 3.15f, sill = 0.9f, top = 2.3f;
+                        Primitive(PrimitiveType.Cube, "Below", root.transform, new Vector3(0f, sill / 2f, 0f), new Vector3(1f, sill, 0.12f), m.Wallpaper, false);
+                        Primitive(PrimitiveType.Cube, "Above", root.transform, new Vector3(0f, (top + h) / 2f, 0f), new Vector3(1f, h - top, 0.12f), m.Wallpaper, false);
+                        foreach (float x in new[] { -0.45f, 0.45f })
+                            Primitive(PrimitiveType.Cube, "Post", root.transform, new Vector3(x, (sill + top) / 2f, 0f), new Vector3(0.1f, top - sill, 0.12f), m.Wallpaper, false);
+                        Primitive(PrimitiveType.Cube, "Sill", root.transform, new Vector3(0f, sill + 0.02f, 0f), new Vector3(0.86f, 0.04f, 0.2f), m.WoodDark, false);
+                        Primitive(PrimitiveType.Cube, "Pane", root.transform, new Vector3(0f, (sill + top) / 2f, 0f), new Vector3(0.8f, top - sill, 0.02f), m.WindowGlass, false);
+                        Primitive(PrimitiveType.Cube, "Skirting", root.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.12f, 0.15f), m.WoodDark, false);
+                        box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(1f, h, 0.12f);
+                        break;
+                    }
                     case FurnitureType.Dartboard:
                         root.AddComponent<NetworkObject>();
                         BuildDartboard(root, m, box);
@@ -475,7 +489,6 @@ namespace BarOwner.EditorTools
         {
             Prop(root.transform, "desk", Vector3.zero, 0f, new Vector3(1.4f, 0.75f, 0.7f), m.WoodDark, collider: false);
             Prop(root.transform, "chairDesk", new Vector3(0f, 0f, -0.6f), 180f, new Vector3(0.55f, 1f, 0.55f), m.Dark, collider: false);
-            Prop(root.transform, "computerScreen", new Vector3(0f, 0.75f, 0.2f), 0f, new Vector3(0.5f, 0.4f, 0.15f), m.Dark, collider: false);
             var laptop = Prop(root.transform, "laptop", new Vector3(-0.4f, 0.76f, -0.15f), 0f, new Vector3(0.36f, 0.25f, 0.26f), m.Dark, collider: true);
             laptop.name = "Laptop";
             laptop.AddComponent<LaptopTerminal>();
@@ -501,7 +514,7 @@ namespace BarOwner.EditorTools
 
         /// <summary>The build manager (server), the overhead camera and the floor grid.</summary>
         private static void BuildBuildSystem(Palette m, IEnumerable<BuildManager.FurnitureSave> defaultLayout,
-            IEnumerable<BuildManager.FurnitureSave> classicLayout, BuildManager.FurnitureSave legacyDartboard)
+            IEnumerable<BuildManager.FurnitureSave> classicLayout)
         {
             var go = new GameObject("BuildManager");
             go.AddComponent<NetworkObject>();
@@ -523,22 +536,6 @@ namespace BarOwner.EditorTools
             }
             WriteLayout("defaultLayout", defaultLayout);
             WriteLayout("classicLayout", classicLayout);
-            var dart = so.FindProperty("legacyDartboard");
-            dart.FindPropertyRelative("type").intValue = legacyDartboard.type;
-            dart.FindPropertyRelative("position").vector3Value = legacyDartboard.position;
-            dart.FindPropertyRelative("yaw").floatValue = legacyDartboard.yaw;
-            var legacy = LegacyRoomFurniture().ToArray();
-            var legacyList = so.FindProperty("legacyRoomFurniture");
-            legacyList.arraySize = legacy.Length;
-            for (int i = 0; i < legacy.Length; i++)
-            {
-                var e = legacyList.GetArrayElementAtIndex(i);
-                e.FindPropertyRelative("expansion").intValue = legacy[i].expansion;
-                var piece = e.FindPropertyRelative("piece");
-                piece.FindPropertyRelative("type").intValue = legacy[i].piece.type;
-                piece.FindPropertyRelative("position").vector3Value = legacy[i].piece.position;
-                piece.FindPropertyRelative("yaw").floatValue = legacy[i].piece.yaw;
-            }
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var camGo = new GameObject("BuildCamera");
@@ -623,7 +620,6 @@ namespace BarOwner.EditorTools
             var fitOutTab = MakeButton("Loos/Office", panel.transform, new Vector2(-270f, 80f), new Vector2(110f, 40f), 18);
             var decorTab = MakeButton("Decor", panel.transform, new Vector2(-155f, 80f), new Vector2(110f, 40f), 20);
             var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-40f, 80f), new Vector2(110f, 40f), 20);
-            var landTab = MakeButton("Land", panel.transform, new Vector2(75f, 80f), new Vector2(110f, 40f), 20);
             var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
             MakeText("Help", new Vector2(450f, 80f), new Vector2(580f, 40f), 13, TextAnchor.MiddleRight).text =
@@ -653,7 +649,6 @@ namespace BarOwner.EditorTools
             SetRef(mode, "barTab", barTab);
             SetRef(mode, "fitOutTab", fitOutTab);
             SetRef(mode, "roomsTab", roomsTab);
-            SetRef(mode, "landTab", landTab);
             SetRef(mode, "ghostOk", _ghostOk);
             SetRef(mode, "ghostBad", _ghostBad);
             SetRef(mode, "ghostPlan", _ghostPlan);

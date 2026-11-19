@@ -22,7 +22,7 @@ namespace BarOwner.UI
     /// </summary>
     public class BuildMode : MonoBehaviour
     {
-        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms, Land }
+        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms }
 
         private static BuildMode _instance;
 
@@ -45,7 +45,6 @@ namespace BarOwner.UI
         [SerializeField, Tooltip("Toilets and office.")] private Button fitOutTab;
         [SerializeField] private Button decorTab;
         [SerializeField] private Button roomsTab;
-        [SerializeField, Tooltip("Buy plots of land.")] private Button landTab;
         [SerializeField] private Button closeButton;
         [SerializeField] private Text statusText;
 
@@ -111,16 +110,15 @@ namespace BarOwner.UI
             fitOutTab.onClick.AddListener(() => SetTab(Tab.FitOut));
             decorTab.onClick.AddListener(() => SetTab(Tab.Decor));
             roomsTab.onClick.AddListener(() => SetTab(Tab.Rooms));
-            landTab.onClick.AddListener(() => SetTab(Tab.Land));
             closeButton.onClick.AddListener(Exit);
             RoomPainter.Changed += MarkOverlayDirty;
-            ExpansionManager.Changed += OnLandChanged;
+            RoomBuilder.Changed += MarkOverlayDirty;
         }
 
         private void OnDestroy()
         {
             RoomPainter.Changed -= MarkOverlayDirty;
-            ExpansionManager.Changed -= OnLandChanged;
+            RoomBuilder.Changed -= MarkOverlayDirty;
             if (_instance == this) _instance = null;
         }
 
@@ -130,12 +128,6 @@ namespace BarOwner.UI
         }
 
         private void MarkOverlayDirty() => _overlayDirty = true;
-
-        private void OnLandChanged()
-        {
-            _overlayDirty = true;
-            if (_active && _tab == Tab.Land) SetTab(Tab.Land); // refresh the prices/status on the buttons
-        }
 
         // ---------------------------------------------------------------- enter / leave
 
@@ -164,7 +156,6 @@ namespace BarOwner.UI
             RefreshOverlay();
 
             if (_tab == Tab.Rooms) UpdatePainting(mouse, overUi);
-            else if (_tab == Tab.Land) UpdateLand(mouse, overUi);
             else if (_ghost != null) UpdateGhost(kb, mouse, overUi);
             else
             {
@@ -275,7 +266,6 @@ namespace BarOwner.UI
             fitOutTab.GetComponent<Image>().color = tab == Tab.FitOut ? TabOn : TabOff;
             decorTab.GetComponent<Image>().color = tab == Tab.Decor ? TabOn : TabOff;
             roomsTab.GetComponent<Image>().color = tab == Tab.Rooms ? TabOn : TabOff;
-            landTab.GetComponent<Image>().color = tab == Tab.Land ? TabOn : TabOff;
 
             for (int i = catalogueContent.childCount - 1; i >= 0; i--) Destroy(catalogueContent.GetChild(i).gameObject);
             switch (tab)
@@ -308,13 +298,6 @@ namespace BarOwner.UI
                     AddItem("<color=#5b3a9c><b>Staff only</b></color>\n<size=17>customers keep out</size>", () => _paintType = RoomType.Staff);
                     AddItem("Clear paint\n<size=17>back to default</size>", () => _paintType = RoomType.Default);
                     _paintType = RoomType.Customer;
-                    break;
-                case Tab.Land:
-                    foreach (var id in Expansions.Land)
-                    {
-                        var plot = id;
-                        AddItem(LandLabel(plot), () => ClickLand(plot, fromButton: true));
-                    }
                     break;
             }
         }
@@ -358,8 +341,8 @@ namespace BarOwner.UI
             _moving = placeable;
             _placement = placeable.Placement;
             _structure = _placement == PlacementKind.Structure || _placement == PlacementKind.BarPiece;
-            if (placeable.Furniture == FurnitureType.Doorway && !placeable.IsDecor)
-                PlayerHUD.ShowLocalMessage("Doorways stay put: press X to brick it back up into a wall", 2.5f);
+            if (!placeable.IsDecor && FurnitureCatalog.CutsIntoWall(placeable.Furniture))
+                PlayerHUD.ShowLocalMessage("Doorways and windows stay put: press X to brick it back up into a wall", 2.5f);
             _footprint = placeable.Footprint;
             _yaw = placeable.transform.eulerAngles.y;
             MakeGhost(placeable.gameObject);
@@ -398,7 +381,8 @@ namespace BarOwner.UI
             _ghost.transform.SetPositionAndRotation(point, rotation);
 
             string reason;
-            bool doorway = (_buyingFurniture == FurnitureType.Doorway) || (_moving != null && !_moving.IsDecor && _moving.Furniture == FurnitureType.Doorway);
+            bool doorway = (_buyingFurniture.HasValue && FurnitureCatalog.CutsIntoWall(_buyingFurniture.Value))
+                           || (_moving != null && !_moving.IsDecor && FurnitureCatalog.CutsIntoWall(_moving.Furniture));
             if (_placement == PlacementKind.Fixture)
             {
                 // Taps, till, rack and sink snap onto the bar piece under the mouse.
@@ -415,7 +399,7 @@ namespace BarOwner.UI
             }
             else if (doorway)
             {
-                // A doorway is cut into a wall piece you've already built: snap onto the nearest one.
+                // A doorway or window is cut into a wall piece: snap onto the nearest one.
                 var wall = BuildRules.FindWallAt(point, 0.6f);
                 if (wall != null)
                 {
@@ -425,7 +409,7 @@ namespace BarOwner.UI
                     _ghost.transform.SetPositionAndRotation(point, rotation);
                 }
                 _ghostValid = _moving == null && wall != null;
-                reason = _moving != null ? "Doorways stay put: [X] to brick it back up" : "Doorways go into a wall: point at a wall piece you've built";
+                reason = _moving != null ? "Doorways and windows stay put: [X] to brick it back up" : "This goes into a wall: point at a wall piece";
             }
             else _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, _moving != null ? _moving.gameObject : null, out reason, _placement);
             SetGhostValid(_ghostValid);
@@ -544,55 +528,6 @@ namespace BarOwner.UI
             _dragStart = null;
         }
 
-        // ---------------------------------------------------------------- land
-
-        private ExpansionId? _landSelected;
-
-        private static string LandLabel(ExpansionId id)
-        {
-            var manager = ExpansionManager.Instance;
-            string status = ExpansionManager.IsUnlocked(id) ? "<color=#1d6b3a>yours</color>"
-                : manager == null ? "" : manager.BlockReason(id) is string why ? $"<color=#8a2a1a>{why}</color>" : "for sale";
-            return $"<b>{Expansions.Name(id)}</b>\n<size=16>{Money.Format(Expansions.PricePence(id))} · {status}</size>";
-        }
-
-        private void UpdateLand(Mouse mouse, bool overUi)
-        {
-            ExpansionId? hover = null;
-            if (!overUi && MouseOnFloor(mouse, out Vector3 point)) hover = PubZones.LandAt(point + Vector3.up);
-            var shown = hover ?? _landSelected;
-            if (shown.HasValue)
-            {
-                var id = shown.Value;
-                string state = ExpansionManager.IsUnlocked(id) ? "Yours."
-                    : ExpansionManager.Instance?.BlockReason(id) is string why ? $"<color=#ff8866>Can't buy yet: {why}</color>"
-                    : _landSelected == id ? $"<color=#ffd75e>Click again to buy it for {Money.Format(Expansions.PricePence(id))}</color>"
-                    : $"For sale: {Money.Format(Expansions.PricePence(id))}. Click to select it";
-                SetStatus($"<b>{Expansions.Name(id)}</b>  ·  {Expansions.Blurb(id)}  ·  {state}");
-            }
-            else SetStatus("Buy land to grow the pub: amber plots are for sale, red ones aren't yet, green is yours. Bought land comes empty: build on it.");
-
-            if (mouse.rightButton.wasPressedThisFrame && _landSelected.HasValue) { _landSelected = null; _overlayDirty = true; }
-            if (!overUi && mouse.leftButton.wasPressedThisFrame && hover.HasValue) ClickLand(hover.Value, fromButton: false);
-        }
-
-        /// <summary>First click selects a plot (and shows it); clicking the selected plot again buys it.</summary>
-        private void ClickLand(ExpansionId id, bool fromButton)
-        {
-            if (ExpansionManager.IsUnlocked(id)) return;
-            if (_landSelected == id)
-            {
-                ExpansionManager.Instance?.RequestBuyRpc(id);
-                _landSelected = null;
-            }
-            else
-            {
-                _landSelected = id;
-                if (fromButton && PubZones.LandBounds(id, out var bounds)) _focus = new Vector3(bounds.center.x, 0f, bounds.center.z);
-            }
-            _overlayDirty = true;
-        }
-
         // ---------------------------------------------------------------- rooms (painting)
 
         private void UpdatePainting(Mouse mouse, bool overUi)
@@ -669,33 +604,20 @@ namespace BarOwner.UI
             }
 
             bool rooms = _tab == Tab.Rooms;
-            bool land = _tab == Tab.Land;
             var pixels = new Color32[w * h];
             for (int j = 0; j < h; j++)
                 for (int i = 0; i < w; i++)
                 {
                     Vector3 c = RoomPainter.CellCentre(x0 + i, z0 + j) + Vector3.up * 0.5f;
                     Color32 colour = default;
-                    if (land)
-                    {
-                        // Land tab: plots by who owns them; the selected one stands out.
-                        var plot = PubZones.LandAt(c);
-                        if (plot.HasValue)
-                        {
-                            bool selected = _landSelected == plot;
-                            if (ExpansionManager.IsUnlocked(plot.Value)) colour = new Color32(60, 220, 120, 50);
-                            else if (ExpansionManager.Instance?.BlockReason(plot.Value) == null) colour = new Color32(255, 190, 40, (byte)(selected ? 170 : 90));
-                            else colour = new Color32(220, 60, 40, (byte)(selected ? 150 : 80));
-                        }
-                        else if (PubZones.IsIndoorOpen(c)) colour = new Color32(60, 220, 120, 50);
-                    }
-                    else if (PubZones.IsBehindBar(c)) colour = new Color32(255, 150, 50, (byte)(rooms ? 110 : 40));
+                    if (PubZones.IsBehindBar(c)) colour = new Color32(255, 150, 50, (byte)(rooms ? 110 : 40));
                     else if (PubZones.IsIndoorOpen(c) || PubZones.IsPublic(c))
                     {
                         bool painted = RoomPainter.TryGet(c, out _);
                         byte a = (byte)(rooms ? (painted ? 120 : 60) : (painted ? 45 : 0));
                         colour = PubZones.IsPublic(c) ? new Color32(60, 220, 120, a) : new Color32(150, 100, 255, a);
                     }
+                    else if (PubZones.OnLand(c)) colour = new Color32(240, 200, 120, (byte)(_tab == Tab.Walls ? 70 : 30)); // your land: wall it in to make a room
                     pixels[j * w + i] = colour;
                 }
             _overlayTexture.SetPixels32(pixels);

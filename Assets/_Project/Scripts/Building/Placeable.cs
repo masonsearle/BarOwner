@@ -32,6 +32,7 @@ namespace BarOwner.Building
         PoolTable = 21,
         PicnicTable = 22,
         Dartboard = 23,
+        Window = 24,
     }
 
     /// <summary>Where something may go.</summary>
@@ -50,7 +51,7 @@ namespace BarOwner.Building
         {
             FurnitureType.Table, FurnitureType.Chair, FurnitureType.Stool, FurnitureType.HighTable,
             FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable, FurnitureType.PicnicTable, FurnitureType.PoolTable, FurnitureType.Dartboard,
-            FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.HalfWall,
+            FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.Window, FurnitureType.HalfWall,
             FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
             FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink,
             FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk,
@@ -58,7 +59,7 @@ namespace BarOwner.Building
 
         public static PlacementKind Placement(FurnitureType type) => type switch
         {
-            FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.HalfWall => PlacementKind.Structure,
+            FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.Window or FurnitureType.HalfWall => PlacementKind.Structure,
             FurnitureType.BarCounter or FurnitureType.BackBar => PlacementKind.BarPiece,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink => PlacementKind.Fixture,
@@ -77,6 +78,12 @@ namespace BarOwner.Building
             FurnitureType.GlassSink => Bar.BarFixtureKind.Sink,
             _ => Bar.BarFixtureKind.Tap,
         };
+
+        /// <summary>Doorways and windows are cut into a wall piece (and bricked back up when sold).</summary>
+        public static bool CutsIntoWall(FurnitureType type) => type == FurnitureType.Doorway || type == FurnitureType.Window;
+
+        /// <summary>Counts as a wall for closing in a room (half walls don't).</summary>
+        public static bool EnclosesRoom(FurnitureType type) => type == FurnitureType.Wall || CutsIntoWall(type);
 
         /// <summary>Walls and doorways: placed on grid lines anywhere indoors (not just customer areas).</summary>
         public static bool IsStructure(FurnitureType type) => Placement(type) == PlacementKind.Structure;
@@ -107,6 +114,7 @@ namespace BarOwner.Building
             FurnitureType.PoolTable => "Pool table",
             FurnitureType.PicnicTable => "Picnic table",
             FurnitureType.Dartboard => "Dartboard",
+            FurnitureType.Window => "Window",
             _ => "Furniture",
         };
 
@@ -134,6 +142,7 @@ namespace BarOwner.Building
             FurnitureType.PoolTable => 50000,
             FurnitureType.PicnicTable => 9000,
             FurnitureType.Dartboard => 12000,
+            FurnitureType.Window => 6000,
             _ => 0,
         };
 
@@ -143,8 +152,9 @@ namespace BarOwner.Building
             FurnitureType.Stool => "1 seat: great along the bar or a high table",
             FurnitureType.Sofa => "2 seats",
             FurnitureType.Bench => "2 seats",
-            FurnitureType.Wall => "drag to build a run of wall; Q/R turns it",
-            FurnitureType.Doorway => "cut into a wall piece you've built (X on a doorway bricks it back up)",
+            FurnitureType.Wall => "drag to build a run; close in an area of your land and it becomes a room (floor, ceiling and light go in)",
+            FurnitureType.Doorway => "cut into a wall piece (X on a doorway bricks it back up); still counts as wall for the room",
+            FurnitureType.Window => "cut into a wall piece (X bricks it back up); still counts as wall for the room",
             FurnitureType.HalfWall => "a waist-high partition: splits a room but you can see over it",
             FurnitureType.BarCounter => "customers order at the front, staff work behind it; holds a tap or the till",
             FurnitureType.BackBar => "a cabinet behind the bar for the glass rack and sink",
@@ -273,9 +283,9 @@ namespace BarOwner.Building
             switch (kind)
             {
                 case PlacementKind.Structure:
-                    if (!PubZones.IsIndoorOpen(probe) || PubZones.IsBehindBar(probe))
+                    if ((!PubZones.IsIndoorOpen(probe) && !PubZones.OnLand(probe)) || PubZones.IsBehindBar(probe))
                     {
-                        reason = "Walls go inside the pub (not behind the bar)";
+                        reason = "Walls go on your land or inside the pub (not behind the bar)";
                         return false;
                     }
                     break;
@@ -357,7 +367,7 @@ namespace BarOwner.Building
             return host;
         }
 
-        /// <summary>A wall piece players have built near this point (doorways are cut into these).</summary>
+        /// <summary>A wall piece players have built near this point (doorways and windows are cut into these).</summary>
         public static Placeable FindWallAt(Vector3 point, float range)
         {
             Placeable best = null;
