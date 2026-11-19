@@ -67,7 +67,7 @@ namespace BarOwner.EditorTools
             GameObject kegPrefab = BuildKegPrefab(mats);
             GameObject staffPrefab = BuildStaffPrefab(mats);
             GameObject[] decorPrefabs = BuildDecorPrefabs(mats);
-            GameObject[] furniturePrefabs = BuildFurniturePrefabs(mats);
+            GameObject[] furniturePrefabs = BuildFurniturePrefabs(mats, glassPrefab);
             NetworkPrefabsList prefabList = GetOrCreatePrefabList();
             foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
             {

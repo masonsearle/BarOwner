@@ -52,7 +52,8 @@ namespace BarOwner.Customers
 
         private readonly List<Customer> _active = new();
         private readonly List<Customer> _queue = new();
-        private Customer[] _barOccupants;
+        private readonly Dictionary<Transform, Customer> _barOccupants = new();
+        private const int MaxQueue = 6;
         /// <summary>A seat: fixed ones from the scene, plus any on furniture players have placed.</summary>
         private class SeatSlot
         {
@@ -78,7 +79,7 @@ namespace BarOwner.Customers
             Instance = this;
             if (!IsServer) return;
 
-            _barOccupants = new Customer[barSpots.Length];
+
             Building.Placeable.SeatsChanged += MarkSeatsDirty;
             _toiletOccupants = new Customer[toilets != null ? toilets.Length : 0];
             BuildNavMesh();
@@ -255,37 +256,70 @@ namespace BarOwner.Customers
         /// <summary>Send a new arrival to a free bar spot, or the back of the queue. False = no room, go home.</summary>
         public bool ServerRequestPlace(Customer c)
         {
-            int spot = FreeBarSpot();
-            if (spot >= 0)
+            Transform spot = FreeBarSpot();
+            if (spot != null)
             {
                 _barOccupants[spot] = c;
-                c.ServerGoToBar(barSpots[spot]);
+                c.ServerGoToBar(spot);
                 return true;
             }
 
-            if (_queue.Count >= queueSpots.Length) return false;
+            if (_queue.Count >= MaxQueue || BarSpots().Count == 0) return false; // no bar = nowhere to order
             _queue.Add(c);
-            c.ServerQueueAt(queueSpots[_queue.Count - 1].position);
+            c.ServerQueueAt(QueuePosition(_queue.Count - 1));
             return true;
         }
 
         public void ServerReleaseBarSpot(Customer c)
         {
-            for (int i = 0; i < _barOccupants.Length; i++)
-            {
-                if (_barOccupants[i] != c) continue;
-                _barOccupants[i] = null;
+            Transform freed = null;
+            foreach (var kv in _barOccupants)
+                if (kv.Value == c) { freed = kv.Key; break; }
+            if (freed == null) return;
+            _barOccupants.Remove(freed);
 
-                // Next in the queue steps up.
-                if (_queue.Count > 0)
-                {
-                    Customer next = _queue[0];
-                    _queue.RemoveAt(0);
-                    _barOccupants[i] = next;
-                    next.ServerGoToBar(barSpots[i]);
-                    ShuffleQueueForward();
-                }
+            // Next in the queue steps up.
+            if (_queue.Count > 0 && freed != null)
+            {
+                Customer next = _queue[0];
+                _queue.RemoveAt(0);
+                _barOccupants[freed] = next;
+                next.ServerGoToBar(freed);
+                ShuffleQueueForward();
             }
+        }
+
+        /// <summary>
+        /// Every place a customer can stand to order: the front of each bar counter you've built (plus any
+        /// fixed spots), as long as it's on the customer side and reachable.
+        /// </summary>
+        private List<Transform> BarSpots()
+        {
+            var spots = new List<Transform>();
+            if (barSpots != null) foreach (var s in barSpots) if (s != null) spots.Add(s);
+            foreach (var piece in Bar.BarPiece.All)
+            {
+                if (piece == null || !piece.IsCounter || piece.CustomerSpot == null) continue;
+                Vector3 p = piece.CustomerSpot.position;
+                if (!PubZones.IsPublic(p + Vector3.up) || !NavMesh.SamplePosition(p, out _, 0.6f, NavMesh.AllAreas)) continue;
+                spots.Add(piece.CustomerSpot);
+            }
+            return spots;
+        }
+
+        /// <summary>The queue forms back from the middle of the bar, out into the room.</summary>
+        private Vector3 QueuePosition(int index)
+        {
+            var spots = BarSpots();
+            if (spots.Count == 0) return StandingPosition();
+            Vector3 centre = Vector3.zero, facing = Vector3.zero;
+            foreach (var s in spots) { centre += s.position; facing += s.forward; }
+            centre /= spots.Count;
+            facing.y = 0f;
+            facing = facing.sqrMagnitude > 0.001f ? facing.normalized : Vector3.forward;
+            Vector3 p = centre - facing * (1.3f + 0.8f * index);
+            if (NavMesh.SamplePosition(p, out var hit, 1.2f, NavMesh.AllAreas) && PubZones.IsPublic(hit.position + Vector3.up)) return hit.position;
+            return StandingPosition();
         }
 
         private void MarkSeatsDirty() => _seatsDirty = true;
@@ -459,17 +493,22 @@ namespace BarOwner.Customers
             return s.Seat.gameObject.activeInHierarchy && PubZones.IsPublic(s.Seat.position + Vector3.up);
         }
 
-        private int FreeBarSpot()
+        private Transform FreeBarSpot()
         {
-            for (int i = 0; i < _barOccupants.Length; i++)
-                if (_barOccupants[i] == null) return i;
-            return -1;
+            // Forget spots whose bar has been moved or sold.
+            var stale = new List<Transform>();
+            foreach (var kv in _barOccupants) if (kv.Key == null || kv.Value == null || !kv.Value.IsSpawned) stale.Add(kv.Key);
+            foreach (var s in stale) _barOccupants.Remove(s);
+
+            foreach (var s in BarSpots())
+                if (!_barOccupants.ContainsKey(s)) return s;
+            return null;
         }
 
         private void ShuffleQueueForward()
         {
             for (int i = 0; i < _queue.Count; i++)
-                _queue[i].ServerQueueAt(queueSpots[i].position);
+                _queue[i].ServerQueueAt(QueuePosition(i));
         }
     }
 }

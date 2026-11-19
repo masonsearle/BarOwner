@@ -27,8 +27,21 @@ namespace BarOwner.Bar
         [SerializeField] private Transform spout;
         [SerializeField] private Transform handle;
         [SerializeField] private GameObject stream;
-        [SerializeField, Tooltip("The cellar coupler feeding this tap. Empty = endless beer (testing).")]
-        private KegSocket keg;
+        [SerializeField, Tooltip("The cellar coupler feeding this tap. Empty = the cellar line for this drink.")]
+        private KegSocket socket;
+
+        /// <summary>The cellar line for this tap's drink (taps are placed in build mode, the cellar's fixed).</summary>
+        private KegSocket keg
+        {
+            get
+            {
+                if (socket == null) socket = KegSocket.All.Find(s => s != null && s.Line == drink);
+                return socket;
+            }
+        }
+
+        /// <summary>Where staff stand to pour at this tap (behind the bar piece it sits on).</summary>
+        public Vector3 StaffPoint => TryGetComponent(out BarFixture fixture) ? fixture.StaffPoint : transform.position;
 
         [Header("Staff pouring (glass stood on the drip tray)")]
         [SerializeField] private GameObject trayGlass;

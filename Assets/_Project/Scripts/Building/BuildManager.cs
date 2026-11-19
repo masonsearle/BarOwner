@@ -76,8 +76,20 @@ namespace BarOwner.Building
             if (!BuildingAllowed || (int)type >= furniturePrefabs.Length || furniturePrefabs[(int)type] == null) return;
             if (type == FurnitureType.Doorway) { ServerCutDoorway(position); return; }
             var rotation = Quaternion.Euler(0f, yaw, 0f);
-            if (!BuildRules.CanPlace(furniturePrefabs[(int)type].GetComponent<BoxCollider>(), position, rotation, null, out string reason,
-                    FurnitureCatalog.IsStructure(type)))
+            var placement = FurnitureCatalog.Placement(type);
+            if (placement == PlacementKind.Fixture)
+            {
+                // Fixtures sit on top of a bar piece, facing the same way.
+                var host = BuildRules.CanMount(FurnitureCatalog.FixtureKind(type), position, null, out string why);
+                if (host == null)
+                {
+                    DayClock.Instance?.ServerAnnounce($"Can't put that there: {why}", 2f);
+                    return;
+                }
+                position = host.SlotPosition;
+                rotation = host.transform.rotation;
+            }
+            else if (!BuildRules.CanPlace(furniturePrefabs[(int)type].GetComponent<BoxCollider>(), position, rotation, null, out string reason, placement))
             {
                 DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
                 return;
@@ -127,12 +139,27 @@ namespace BarOwner.Building
             var grab = obj.GetComponent<Interaction.Grabbable>();
             if (grab != null && grab.IsHeld) return;
             var rotation = Quaternion.Euler(0f, yaw, 0f);
-            if (!BuildRules.CanPlace(placeable.Footprint, position, rotation, obj.gameObject, out string reason, placeable.IsStructure))
+            if (placeable.Placement == PlacementKind.Fixture)
+            {
+                var host = BuildRules.CanMount(FurnitureCatalog.FixtureKind(placeable.Furniture), position, obj.gameObject, out string why);
+                if (host == null)
+                {
+                    DayClock.Instance?.ServerAnnounce($"Can't put that there: {why}", 2f);
+                    return;
+                }
+                placeable.ServerMoveTo(host.SlotPosition, host.transform.rotation);
+                return;
+            }
+            if (!BuildRules.CanPlace(placeable.Footprint, position, rotation, obj.gameObject, out string reason, placeable.Placement))
             {
                 DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
                 return;
             }
+            // A bar piece takes whatever's sitting on it along with it.
+            var piece = obj.GetComponent<Bar.BarPiece>();
+            var riding = piece != null ? piece.Fixture : null;
             placeable.ServerMoveTo(position, rotation);
+            if (riding != null) riding.GetComponent<Placeable>()?.ServerMoveTo(piece.SlotPosition, rotation);
             QueueNavRebuild();
         }
 
@@ -145,6 +172,14 @@ namespace BarOwner.Building
             var grab = obj.GetComponent<Interaction.Grabbable>();
             if (grab != null && grab.IsHeld) return;
             int refund = Mathf.RoundToInt(placeable.PricePence * sellBack / 10f) * 10;
+            // Selling a bit of bar sells whatever's on it too.
+            var piece = obj.GetComponent<Bar.BarPiece>();
+            var riding = piece != null ? piece.Fixture : null;
+            if (riding != null && riding.TryGetComponent(out Placeable ridingPlaceable) && ridingPlaceable.IsSpawned)
+            {
+                refund += Mathf.RoundToInt(ridingPlaceable.PricePence * sellBack / 10f) * 10;
+                ridingPlaceable.NetworkObject.Despawn();
+            }
             string name = placeable.DisplayName;
             Vector3 where = obj.transform.position + Vector3.up;
             bool doorway = !placeable.IsDecor && placeable.Furniture == FurnitureType.Doorway;
@@ -226,8 +261,17 @@ namespace BarOwner.Building
             _layoutLoaded = true;
             foreach (var p in Placeable.All.ToArray())
                 if (p != null && p.IsSpawned && !p.IsDecor) p.NetworkObject.Despawn();
+            bool hasBar = false;
             foreach (var f in saved ?? Array.Empty<FurnitureSave>())
+            {
                 SpawnFurniture((FurnitureType)f.type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
+                if ((FurnitureType)f.type == FurnitureType.BarCounter) hasBar = true;
+            }
+            // Saves from before the bar was placeable: give them the standard bar.
+            if (!hasBar)
+                foreach (var f in defaultLayout ?? Array.Empty<FurnitureSave>())
+                    if (FurnitureCatalog.IsBarItem((FurnitureType)f.type))
+                        SpawnFurniture((FurnitureType)f.type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
             QueueNavRebuild();
         }
     }

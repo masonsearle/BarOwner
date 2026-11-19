@@ -69,8 +69,7 @@ namespace BarOwner.EditorTools
             BuildOutside(room, m);
 
             var sockets = BuildCellar(room, m, kegPrefab);
-            BuildTaps(m, sockets);
-            BuildGlassRackAndTill(m, glassPrefab);
+            BuildBarStock(glassPrefab);
             BuildLooseProps(m, glassPrefab, kegPrefab);
 
             BuildManagers(publicLights);
@@ -208,15 +207,8 @@ namespace BarOwner.EditorTools
         {
             var bar = Group("Bar", room);
 
-            // Counter along the north of the snug, x -7..-2; staff get in via the gap at the east end.
-            Block("Counter", bar, new Vector3(-4.5f, 0.525f, 1.2f), new Vector3(5f, 1.05f, 0.6f), m.Wood);
-            Block("CounterTop", bar, new Vector3(-4.45f, 1.08f, 1.17f), new Vector3(5.2f, 0.06f, 0.8f), m.WoodDark);
-            Block("CounterReturn", bar, new Vector3(-7.15f, 0.525f, 1.95f), new Vector3(0.3f, 1.05f, 2.1f), m.Wood);
-            Block("CounterReturnTop", bar, new Vector3(-7.15f, 1.08f, 1.95f), new Vector3(0.45f, 0.06f, 2.2f), m.WoodDark);
-            Block("FootRail", bar, new Vector3(-4.5f, 0.15f, 0.8f), new Vector3(5f, 0.05f, 0.05f), m.Brass);
-
-            // Back fittings: cabinet + shelves of bottles + mirror.
-            Block("BackCabinet", bar, new Vector3(-5.5f, 0.45f, 2.67f), new Vector3(3.4f, 0.9f, 0.45f), m.WoodDark);
+            // The counter, back bar, taps, rack, sink and till are placeable pieces now (build mode, Bar tab):
+            // see BarDefaults for where they start. What's left here is the wall behind the bar.
             Block("Shelf_Low", bar, new Vector3(-5.5f, 1.35f, 2.78f), new Vector3(3.4f, 0.05f, 0.24f), m.Wood);
             Block("Shelf_High", bar, new Vector3(-5.5f, 1.85f, 2.78f), new Vector3(3.4f, 0.05f, 0.24f), m.Wood);
             Primitive(PrimitiveType.Cube, "BackMirror", bar, new Vector3(-5.5f, 1.6f, 2.885f), new Vector3(3.2f, 0.9f, 0.02f), m.Mirror, false);
@@ -227,10 +219,6 @@ namespace BarOwner.EditorTools
                     new Vector3(0.07f, 0.13f, 0.07f), i % 3 == 0 ? m.BottleGreen : m.BottleBrown, false);
                 bottle.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
-
-            // Bar stools along the front (decorative: customers stand between them).
-            foreach (float x in new[] { -5.7f, -4.5f, -3.3f })
-                Prop(bar, "stoolBar", new Vector3(x, 0f, 0.55f), 0f, new Vector3(0.42f, 0.75f, 0.42f), m.WoodDark, collider: false);
 
             Prop(bar, "radio", new Vector3(-3.7f, 0.9f, 2.7f), 180f, new Vector3(0.35f, 0.22f, 0.15f), m.Dark, collider: false);
         }
@@ -258,6 +246,7 @@ namespace BarOwner.EditorTools
                         type = (int)FurnitureType.Chair, position = t + dir * 0.72f, yaw = Quaternion.LookRotation(-dir).eulerAngles.y,
                     });
             }
+            defaults.AddRange(BarDefaults());
             BuildBuildSystem(m, defaults);
             foreach (var t in LoungeTables) PubTable(furniture, t, m, ExpansionId.Lounge);
 
@@ -619,141 +608,40 @@ namespace BarOwner.EditorTools
 
         // ================================================================ taps, rack, till, loose props
 
-        private static void BuildTaps(Palette m, Dictionary<DrinkType, KegSocket> sockets)
+        /// <summary>
+        /// The starting bar, as placeable pieces: five counters with a return at the west end (customers on
+        /// the south side), a back bar against the north wall, three taps, the till, a glass rack and a sink.
+        /// </summary>
+        private static IEnumerable<BuildManager.FurnitureSave> BarDefaults()
         {
-            const float z = 1.2f, y = 1.47f; // tap root sits at the crossbar; spouts face the staff (+Z)
-            var font = new GameObject("TapFont").transform;
-            Primitive(PrimitiveType.Cube, "Post_L", font, new Vector3(-5.65f, 1.29f, z), new Vector3(0.05f, 0.36f, 0.05f), m.Brass, true);
-            Primitive(PrimitiveType.Cube, "Post_R", font, new Vector3(-3.55f, 1.29f, z), new Vector3(0.05f, 0.36f, 0.05f), m.Brass, true);
-            Primitive(PrimitiveType.Cube, "Crossbar", font, new Vector3(-4.6f, y, z), new Vector3(2.15f, 0.07f, 0.09f), m.Brass, false);
-            Primitive(PrimitiveType.Cube, "DripTray", font, new Vector3(-4.6f, 1.12f, z + 0.12f), new Vector3(2.0f, 0.02f, 0.2f), m.Dark, true);
-
-            (DrinkType drink, float x, Material handle, Material stream)[] taps =
-            {
-                (DrinkType.Lager, -5.2f, m.HandleLager, m.StreamLager),
-                (DrinkType.Bitter, -4.6f, m.HandleBitter, m.StreamBitter),
-                (DrinkType.Cider, -4.0f, m.HandleCider, m.StreamCider),
-            };
-            foreach (var t in taps)
-            {
-                var tap = new GameObject($"Tap_{t.drink}");
-                tap.transform.position = new Vector3(t.x, y, z);
-                var box = tap.AddComponent<BoxCollider>();
-                box.center = new Vector3(0f, 0.04f, 0.06f);
-                box.size = new Vector3(0.14f, 0.3f, 0.2f);
-
-                var pivot = new GameObject("HandlePivot").transform;
-                pivot.SetParent(tap.transform, false);
-                pivot.localPosition = new Vector3(0f, 0.035f, 0f);
-                Primitive(PrimitiveType.Cube, "Handle", pivot, new Vector3(0f, 0.09f, 0f), new Vector3(0.035f, 0.16f, 0.035f), t.handle, false);
-                Primitive(PrimitiveType.Cube, "SpoutVisual", tap.transform, new Vector3(0f, -0.03f, 0.1f), new Vector3(0.03f, 0.08f, 0.03f), m.Brass, false);
-                var spout = new GameObject("Spout").transform;
-                spout.SetParent(tap.transform, false);
-                spout.localPosition = new Vector3(0f, -0.07f, 0.12f);
-
-                var stream = Primitive(PrimitiveType.Cylinder, "Stream", tap.transform, new Vector3(0f, -0.205f, 0.12f), new Vector3(0.012f, 0.135f, 0.012f), t.stream, false);
-                stream.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                stream.SetActive(false);
-
-                var trayGlass = Primitive(PrimitiveType.Cylinder, "TrayGlass", tap.transform, new Vector3(0f, -0.265f, 0.12f), new Vector3(0.085f, 0.075f, 0.085f), m.Glass, false);
-                var trayLiquid = Primitive(PrimitiveType.Cylinder, "Liquid", trayGlass.transform, new Vector3(0f, -0.5f, 0f), new Vector3(0.86f, 0.5f, 0.86f), m.Liquid, false);
-                trayLiquid.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-                trayLiquid.SetActive(false);
-                trayGlass.SetActive(false);
-
-                tap.AddComponent<NetworkObject>();
-                var beerTap = tap.AddComponent<BeerTap>();
-                var so = new SerializedObject(beerTap);
-                so.FindProperty("drink").intValue = (int)t.drink;
-                so.FindProperty("spout").objectReferenceValue = spout;
-                so.FindProperty("handle").objectReferenceValue = pivot;
-                so.FindProperty("stream").objectReferenceValue = stream;
-                so.FindProperty("trayGlass").objectReferenceValue = trayGlass;
-                so.FindProperty("trayLiquid").objectReferenceValue = trayLiquid.transform;
-                so.FindProperty("trayLiquidRenderer").objectReferenceValue = trayLiquid.GetComponent<Renderer>();
-                so.FindProperty("keg").objectReferenceValue = sockets.TryGetValue(t.drink, out var socket) ? socket : null;
-                so.ApplyModifiedPropertiesWithoutUndo();
-            }
+            BuildManager.FurnitureSave F(FurnitureType t, Vector3 p, float yaw) => new() { type = (int)t, position = p, yaw = yaw };
+            var list = new List<BuildManager.FurnitureSave>();
+            foreach (float x in new[] { -6.5f, -5.5f, -4.5f, -3.5f, -2.5f })
+                list.Add(F(FurnitureType.BarCounter, new Vector3(x, 0f, 1.2f), 180f));    // customers face north
+            list.Add(F(FurnitureType.BarCounter, new Vector3(-7.45f, 0f, 2.1f), 270f));  // the return at the west end
+            foreach (float x in new[] { -6.5f, -5.5f, -4.5f, -3.5f })
+                list.Add(F(FurnitureType.BackBar, new Vector3(x, 0f, 2.67f), 180f));
+            const float counterTop = 1.11f, backTop = 0.93f;
+            list.Add(F(FurnitureType.TapLager, new Vector3(-5.5f, counterTop, 1.2f), 180f));
+            list.Add(F(FurnitureType.TapBitter, new Vector3(-4.5f, counterTop, 1.2f), 180f));
+            list.Add(F(FurnitureType.TapCider, new Vector3(-3.5f, counterTop, 1.2f), 180f));
+            list.Add(F(FurnitureType.Till, new Vector3(-2.5f, counterTop, 1.2f), 180f));
+            list.Add(F(FurnitureType.GlassRack, new Vector3(-6.5f, backTop, 2.67f), 180f));
+            list.Add(F(FurnitureType.GlassSink, new Vector3(-5.5f, backTop, 2.67f), 180f));
+            return list;
         }
 
-        private static void BuildGlassRackAndTill(Palette m, GameObject glassPrefab)
+        /// <summary>The pub's glass stock and till (logic only: what you see is placed in build mode).</summary>
+        private static void BuildBarStock(GameObject glassPrefab)
         {
-            // Glass rack on the back cabinet (west end).
-            var rack = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            rack.name = "GlassRack";
-            rack.transform.position = new Vector3(-6.6f, 0.95f, 2.7f);
-            rack.transform.localScale = new Vector3(0.6f, 0.1f, 0.35f);
-            rack.GetComponent<Renderer>().sharedMaterial = m.Metal;
-            // The clean glasses on the rack (shown up to the clean count).
-            var rackGlassGroup = new GameObject("RackGlasses").transform;
-            var rackGlasses = new List<GameObject>();
-            for (int row = 0; row < 2; row++)
-                for (int i = 0; i < 6; i++)
-                {
-                    var g = Primitive(PrimitiveType.Cylinder, $"RackGlass_{rackGlasses.Count}", rackGlassGroup,
-                        new Vector3(-6.85f + i * 0.1f, 1.075f, 2.62f + row * 0.16f), new Vector3(0.085f, 0.075f, 0.085f), m.Glass, false);
-                    rackGlasses.Add(g);
-                }
-            var rackLabel = WorldCanvas("RackLabel", null, new Vector3(-6.6f, 1.3f, 2.5f), new Vector2(300f, 60f), 0.0025f);
-            var rackText = UiElement<Text>("Text", rackLabel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 60f));
-            rackText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            rackText.fontSize = 34;
-            rackText.fontStyle = FontStyle.Bold;
-            rackText.alignment = TextAnchor.MiddleCenter;
-            rackText.color = Color.white;
-            rackText.gameObject.AddComponent<Outline>().effectColor = Color.black;
-            var spawn = new GameObject("SpawnPoint").transform;
-            spawn.SetParent(rack.transform, false);
-            spawn.position = new Vector3(-6.6f, 1.15f, 2.45f);
-            rack.AddComponent<NetworkObject>();
-            var glassRack = rack.AddComponent<GlassRack>();
-            SetRef(glassRack, "glassPrefab", glassPrefab.GetComponent<NetworkObject>());
-            SetRef(glassRack, "spawnPoint", spawn);
-            SetRef(glassRack, "countLabel", rackText);
-            SetRefs(glassRack, "rackGlasses", rackGlasses.Cast<Object>().ToArray());
-
-            // Glass-washing sink + drainer on the back cabinet.
-            var sink = Block("GlassSink", null, new Vector3(-5.3f, 0.92f, 2.62f), new Vector3(0.6f, 0.05f, 0.4f), m.Metal);
-            Primitive(PrimitiveType.Cube, "Water", sink.transform, new Vector3(0f, 0.6f, 0f), new Vector3(0.8f, 0.2f, 0.75f), m.Liquid, false);
-            Primitive(PrimitiveType.Cylinder, "Tap", sink.transform, new Vector3(0f, 6f, 0.35f), new Vector3(0.05f, 6f, 0.1f), m.Metal, false);
-            var spray = Primitive(PrimitiveType.Cylinder, "Spray", null, new Vector3(-5.3f, 1.08f, 2.7f), new Vector3(0.04f, 0.12f, 0.04f), m.Glass, false);
-            spray.transform.SetParent(sink.transform, true);
-            Block("Drainer", null, new Vector3(-4.72f, 0.91f, 2.62f), new Vector3(0.5f, 0.02f, 0.4f), m.Metal);
-            var drainerSpots = new List<Transform>();
-            for (int row = 0; row < 2; row++)
-                for (int i = 0; i < 3; i++)
-                {
-                    var spot = new GameObject($"DrainerSpot_{drainerSpots.Count}").transform;
-                    spot.position = new Vector3(-4.88f + i * 0.16f, 1.0f, 2.54f + row * 0.17f);
-                    spot.SetParent(sink.transform, true);
-                    drainerSpots.Add(spot);
-                }
-            var staffSpot = new GameObject("StaffWashSpot").transform;
-            staffSpot.position = new Vector3(-5.3f, 0f, 2.05f);
-            staffSpot.SetParent(sink.transform, true);
-            var sinkLabel = WorldCanvas("SinkLabel", null, new Vector3(-5.3f, 1.25f, 2.5f), new Vector2(300f, 60f), 0.0025f);
-            var sinkText = UiElement<Text>("Text", sinkLabel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 60f));
-            sinkText.font = rackText.font;
-            sinkText.fontSize = 30;
-            sinkText.alignment = TextAnchor.MiddleCenter;
-            sinkText.color = new Color(1f, 0.85f, 0.6f);
-            sinkText.gameObject.AddComponent<Outline>().effectColor = Color.black;
-            sink.AddComponent<NetworkObject>();
-            var glassSink = sink.AddComponent<GlassSink>();
+            var stock = new GameObject("GlassStock");
+            stock.transform.position = new Vector3(-5.5f, 1f, 2.5f);
+            stock.AddComponent<NetworkObject>();
+            var glassSink = stock.AddComponent<GlassSink>();
             SetRef(glassSink, "glassPrefab", glassPrefab.GetComponent<NetworkObject>());
-            SetRefs(glassSink, "drainerSpots", drainerSpots.Cast<Object>().ToArray());
-            SetRef(glassSink, "staffSpot", staffSpot);
-            SetRef(glassSink, "sprayVisual", spray);
-            SetRef(glassSink, "label", sinkText);
-            spray.SetActive(false);
 
-            // Till at the east end of the counter.
-            var till = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            till.name = "Till";
-            till.transform.position = new Vector3(-2.55f, 1.24f, 1.3f);
-            till.transform.localScale = new Vector3(0.38f, 0.25f, 0.3f);
-            till.GetComponent<Renderer>().sharedMaterial = m.Dark;
-            Primitive(PrimitiveType.Cube, "Screen", till.transform, new Vector3(0f, 0.75f, 0.2f), new Vector3(0.6f, 0.5f, 0.1f), m.Hazard, false);
+            var till = new GameObject("Till");
+            till.transform.position = new Vector3(-2.5f, 1.3f, 1.2f);
             till.AddComponent<NetworkObject>();
             till.AddComponent<BarTill>();
         }
@@ -1004,10 +892,9 @@ namespace BarOwner.EditorTools
             var exit = Marker("Exit", new Vector3(-6.5f, 0f, -8.3f), Quaternion.Euler(0f, 180f, 0f));
             var standing = Marker("StandingArea", new Vector3(-1.6f, 0f, -2.9f), Quaternion.identity);
 
-            float[] barX = { -6.3f, -5.1f, -3.9f, -2.7f };
-            var barSpots = barX.Select((x, i) => Marker($"BarSpot_{i}", new Vector3(x, 0f, 0.45f), Quaternion.identity)).ToArray();
-            Vector3[] queue = { new(-5f, 0f, -0.5f), new(-5f, 0f, -1.3f), new(-5f, 0f, -2.1f), new(-5f, 0f, -2.9f), new(-5f, 0f, -3.7f) };
-            var queueSpots = queue.Select((p, i) => Marker($"Queue_{i}", p, Quaternion.identity)).ToArray();
+            // Bar spots and the queue come from wherever the bar counters are placed now.
+            var barSpots = new Transform[0];
+            var queueSpots = new Transform[0];
 
             var seats = new List<Transform>();
             var seatExpansion = new List<int>();
@@ -1112,9 +999,8 @@ namespace BarOwner.EditorTools
                 e.FindPropertyRelative("expansion").intValue = defs[i].exp;
                 e.FindPropertyRelative("outdoors").boolValue = defs[i].outdoors;
             }
-            var behind = so.FindProperty("behindBar");
-            behind.arraySize = 1;
-            behind.GetArrayElementAtIndex(0).boundsValue = new Bounds(new Vector3(-4.15f, 1.5f, 2.25f), new Vector3(6.3f, 3.2f, 1.5f));
+            // The staff side of the bar comes from the placed bar pieces now (BarPiece.InStaffArea).
+            so.FindProperty("behindBar").arraySize = 0;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

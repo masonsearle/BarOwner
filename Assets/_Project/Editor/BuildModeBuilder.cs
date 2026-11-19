@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using BarOwner.Bar;
 using BarOwner.Building;
 using BarOwner.UI;
 using Unity.Netcode;
@@ -26,7 +27,7 @@ namespace BarOwner.EditorTools
 
         // ------------------------------------------------------------------ furniture prefabs
 
-        private static GameObject[] BuildFurniturePrefabs(Palette m)
+        private static GameObject[] BuildFurniturePrefabs(Palette m, GameObject glassPrefab)
         {
             EnsureFolder(FurnitureDir);
             var result = new GameObject[FurnitureCatalog.All.Length];
@@ -103,6 +104,32 @@ namespace BarOwner.EditorTools
                         box.isTrigger = true;
                         break;
                     }
+                    case FurnitureType.BarCounter:
+                        BuildBarCounter(root, m, box);
+                        break;
+                    case FurnitureType.BackBar:
+                        BuildBackBar(root, m, box);
+                        break;
+                    case FurnitureType.TapLager:
+                    case FurnitureType.TapBitter:
+                    case FurnitureType.TapCider:
+                        root.AddComponent<NetworkObject>();
+                        BuildTapFixture(root, m, box, type);
+                        break;
+                    case FurnitureType.Till:
+                        Primitive(PrimitiveType.Cube, "Till", root.transform, new Vector3(0f, 0.125f, 0f), new Vector3(0.38f, 0.25f, 0.3f), m.Dark, false);
+                        Primitive(PrimitiveType.Cube, "Screen", root.transform, new Vector3(0f, 0.3f, -0.05f), new Vector3(0.24f, 0.14f, 0.03f), m.Hazard, false);
+                        box.center = new Vector3(0f, 0.18f, 0f); box.size = new Vector3(0.4f, 0.36f, 0.32f);
+                        AddFixture(root, BarFixtureKind.Till);
+                        break;
+                    case FurnitureType.GlassRack:
+                        root.AddComponent<NetworkObject>();
+                        BuildRackFixture(root, m, box, glassPrefab);
+                        break;
+                    case FurnitureType.GlassSink:
+                        root.AddComponent<NetworkObject>();
+                        BuildSinkFixture(root, m, box);
+                        break;
                     default: // Bench
                         Fit("bench", new Vector3(1.4f, 0.45f, 0.4f), 0f, m.Wood);
                         box.center = new Vector3(0f, 0.225f, 0f); box.size = new Vector3(1.4f, 0.45f, 0.4f);
@@ -111,7 +138,7 @@ namespace BarOwner.EditorTools
                         break;
                 }
 
-                root.AddComponent<NetworkObject>();
+                if (root.GetComponent<NetworkObject>() == null) root.AddComponent<NetworkObject>();
                 var nt = root.AddComponent<NetworkTransform>();
                 nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
                 nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
@@ -128,6 +155,153 @@ namespace BarOwner.EditorTools
             }
             _furniturePrefabs = result;
             return result;
+        }
+
+        // ------------------------------------------------------------------ the bar (B3)
+
+        private static void AddFixture(GameObject root, BarFixtureKind kind)
+        {
+            var fixture = root.AddComponent<BarFixture>();
+            var so = new SerializedObject(fixture);
+            so.FindProperty("kind").intValue = (int)kind;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static Transform Child(GameObject root, string name, Vector3 local, Quaternion rotation)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(root.transform, false);
+            t.localPosition = local;
+            t.localRotation = rotation;
+            return t;
+        }
+
+        /// <summary>1 m of bar counter. Customers on the +Z side, staff on -Z; a fixture sits on top.</summary>
+        private static void BuildBarCounter(GameObject root, Palette m, BoxCollider box)
+        {
+            Primitive(PrimitiveType.Cube, "Counter", root.transform, new Vector3(0f, 0.525f, 0f), new Vector3(1f, 1.05f, 0.6f), m.Wood, false);
+            Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 1.08f, 0.05f), new Vector3(1.02f, 0.06f, 0.8f), m.WoodDark, false);
+            Primitive(PrimitiveType.Cube, "FootRail", root.transform, new Vector3(0f, 0.15f, 0.36f), new Vector3(1f, 0.05f, 0.05f), m.Brass, false);
+            box.center = new Vector3(0f, 0.555f, 0.05f); box.size = new Vector3(1f, 1.11f, 0.8f);
+            var piece = root.AddComponent<BarPiece>();
+            var so = new SerializedObject(piece);
+            so.FindProperty("kind").intValue = (int)BarPieceKind.Counter;
+            so.FindProperty("customerSpot").objectReferenceValue = Child(root, "CustomerSpot", new Vector3(0f, 0f, 0.75f), Quaternion.LookRotation(Vector3.back));
+            so.FindProperty("staffPoint").objectReferenceValue = Child(root, "StaffPoint", new Vector3(0f, 0f, -0.75f), Quaternion.identity);
+            so.FindProperty("fixtureSlot").objectReferenceValue = Child(root, "FixtureSlot", new Vector3(0f, 1.11f, 0f), Quaternion.identity);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>1 m of back bar (a cabinet against the wall). Staff stand on its +Z side.</summary>
+        private static void BuildBackBar(GameObject root, Palette m, BoxCollider box)
+        {
+            Primitive(PrimitiveType.Cube, "Cabinet", root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1f, 0.9f, 0.45f), m.WoodDark, false);
+            Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 0.915f, 0f), new Vector3(1.0f, 0.03f, 0.47f), m.Wood, false);
+            box.center = new Vector3(0f, 0.465f, 0f); box.size = new Vector3(1f, 0.93f, 0.45f);
+            var piece = root.AddComponent<BarPiece>();
+            var so = new SerializedObject(piece);
+            so.FindProperty("kind").intValue = (int)BarPieceKind.BackBar;
+            so.FindProperty("staffPoint").objectReferenceValue = Child(root, "StaffPoint", new Vector3(0f, 0f, 0.65f), Quaternion.identity);
+            so.FindProperty("fixtureSlot").objectReferenceValue = Child(root, "FixtureSlot", new Vector3(0f, 0.93f, 0f), Quaternion.identity);
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>A beer tap on a counter: spout and drip tray face the staff side (-Z). Origin = counter top.</summary>
+        private static void BuildTapFixture(GameObject root, Palette m, BoxCollider box, FurnitureType type)
+        {
+            DrinkType drink = type == FurnitureType.TapBitter ? DrinkType.Bitter : type == FurnitureType.TapCider ? DrinkType.Cider : DrinkType.Lager;
+            Material handleMat = drink == DrinkType.Bitter ? m.HandleBitter : drink == DrinkType.Cider ? m.HandleCider : m.HandleLager;
+            Material streamMat = drink == DrinkType.Bitter ? m.StreamBitter : drink == DrinkType.Cider ? m.StreamCider : m.StreamLager;
+
+            Primitive(PrimitiveType.Cube, "Post", root.transform, new Vector3(0f, 0.18f, 0f), new Vector3(0.05f, 0.36f, 0.05f), m.Brass, false);
+            Primitive(PrimitiveType.Cube, "Crossbar", root.transform, new Vector3(0f, 0.36f, 0f), new Vector3(0.18f, 0.07f, 0.09f), m.Brass, false);
+            Primitive(PrimitiveType.Cube, "DripTray", root.transform, new Vector3(0f, 0.01f, -0.12f), new Vector3(0.3f, 0.02f, 0.2f), m.Dark, false);
+
+            var pivot = Child(root, "HandlePivot", new Vector3(0f, 0.395f, 0f), Quaternion.identity);
+            Primitive(PrimitiveType.Cube, "Handle", pivot, new Vector3(0f, 0.09f, 0f), new Vector3(0.035f, 0.16f, 0.035f), handleMat, false);
+            Primitive(PrimitiveType.Cube, "SpoutVisual", root.transform, new Vector3(0f, 0.33f, -0.1f), new Vector3(0.03f, 0.08f, 0.03f), m.Brass, false);
+            var spout = Child(root, "Spout", new Vector3(0f, 0.29f, -0.12f), Quaternion.identity);
+
+            var stream = Primitive(PrimitiveType.Cylinder, "Stream", root.transform, new Vector3(0f, 0.155f, -0.12f), new Vector3(0.012f, 0.135f, 0.012f), streamMat, false);
+            stream.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            stream.SetActive(false);
+
+            var trayGlass = Primitive(PrimitiveType.Cylinder, "TrayGlass", root.transform, new Vector3(0f, 0.095f, -0.12f), new Vector3(0.085f, 0.075f, 0.085f), m.Glass, false);
+            var trayLiquid = Primitive(PrimitiveType.Cylinder, "Liquid", trayGlass.transform, new Vector3(0f, -0.5f, 0f), new Vector3(0.86f, 0.5f, 0.86f), m.Liquid, false);
+            trayLiquid.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            trayLiquid.SetActive(false);
+            trayGlass.SetActive(false);
+
+            box.center = new Vector3(0f, 0.25f, -0.05f); box.size = new Vector3(0.3f, 0.5f, 0.3f);
+            AddFixture(root, BarFixtureKind.Tap);
+            var beerTap = root.AddComponent<BeerTap>();
+            var so = new SerializedObject(beerTap);
+            so.FindProperty("drink").intValue = (int)drink;
+            so.FindProperty("spout").objectReferenceValue = spout;
+            so.FindProperty("handle").objectReferenceValue = pivot;
+            so.FindProperty("stream").objectReferenceValue = stream;
+            so.FindProperty("trayGlass").objectReferenceValue = trayGlass;
+            so.FindProperty("trayLiquid").objectReferenceValue = trayLiquid.transform;
+            so.FindProperty("trayLiquidRenderer").objectReferenceValue = trayLiquid.GetComponent<Renderer>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>The glass rack (shows the clean glasses; take one / put one back). Origin = bar top.</summary>
+        private static void BuildRackFixture(GameObject root, Palette m, BoxCollider box, GameObject glassPrefab)
+        {
+            Primitive(PrimitiveType.Cube, "Rack", root.transform, new Vector3(0f, 0.05f, 0f), new Vector3(0.62f, 0.1f, 0.36f), m.Metal, false);
+            var rackGlasses = new List<GameObject>();
+            for (int row = 0; row < 2; row++)
+                for (int i = 0; i < 6; i++)
+                    rackGlasses.Add(Primitive(PrimitiveType.Cylinder, $"RackGlass_{rackGlasses.Count}", root.transform,
+                        new Vector3(-0.25f + i * 0.1f, 0.175f, -0.08f + row * 0.16f), new Vector3(0.085f, 0.075f, 0.085f), m.Glass, false));
+
+            var label = WorldCanvas("Label", root.transform, new Vector3(0f, 0.42f, 0f), new Vector2(300f, 60f), 0.0025f);
+            var text = UiElement<Text>("Text", label, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 60f));
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 34;
+            text.fontStyle = FontStyle.Bold;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = Color.white;
+            text.gameObject.AddComponent<Outline>().effectColor = Color.black;
+
+            box.center = new Vector3(0f, 0.12f, 0f); box.size = new Vector3(0.62f, 0.24f, 0.36f);
+            AddFixture(root, BarFixtureKind.GlassRack);
+            var rack = root.AddComponent<GlassRack>();
+            SetRef(rack, "glassPrefab", glassPrefab.GetComponent<NetworkObject>());
+            SetRef(rack, "spawnPoint", Child(root, "SpawnPoint", new Vector3(0f, 0.28f, 0f), Quaternion.identity));
+            SetRef(rack, "countLabel", text);
+            SetRefs(rack, "rackGlasses", rackGlasses.Cast<Object>().ToArray());
+        }
+
+        /// <summary>Sink (left half) and drainer (right half). Origin = bar top.</summary>
+        private static void BuildSinkFixture(GameObject root, Palette m, BoxCollider box)
+        {
+            Primitive(PrimitiveType.Cube, "Basin", root.transform, new Vector3(-0.22f, 0.02f, 0f), new Vector3(0.52f, 0.04f, 0.4f), m.Metal, false);
+            Primitive(PrimitiveType.Cube, "Water", root.transform, new Vector3(-0.22f, 0.045f, 0f), new Vector3(0.44f, 0.01f, 0.32f), m.Liquid, false);
+            Primitive(PrimitiveType.Cylinder, "Tap", root.transform, new Vector3(-0.46f, 0.15f, 0f), new Vector3(0.04f, 0.15f, 0.04f), m.Metal, false);
+            Primitive(PrimitiveType.Cube, "Drainer", root.transform, new Vector3(0.27f, 0.01f, 0f), new Vector3(0.45f, 0.02f, 0.4f), m.Metal, false);
+            var spray = Primitive(PrimitiveType.Cylinder, "Spray", root.transform, new Vector3(-0.22f, 0.17f, 0f), new Vector3(0.04f, 0.12f, 0.04f), m.Glass, false);
+            spray.SetActive(false);
+            var spots = new List<Transform>();
+            for (int row = 0; row < 2; row++)
+                for (int i = 0; i < 3; i++)
+                    spots.Add(Child(root, $"DrainerSpot_{spots.Count}", new Vector3(0.12f + i * 0.15f, 0.095f, -0.09f + row * 0.18f), Quaternion.identity));
+
+            var label = WorldCanvas("Label", root.transform, new Vector3(0f, 0.35f, 0f), new Vector2(300f, 60f), 0.0025f);
+            var text = UiElement<Text>("Text", label, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 60f));
+            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.fontSize = 30;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color(1f, 0.85f, 0.6f);
+            text.gameObject.AddComponent<Outline>().effectColor = Color.black;
+
+            box.center = new Vector3(0f, 0.06f, 0f); box.size = new Vector3(1f, 0.12f, 0.42f);
+            AddFixture(root, BarFixtureKind.Sink);
+            var sink = root.AddComponent<SinkFixture>();
+            SetRefs(sink, "drainerSpots", spots.Cast<Object>().ToArray());
+            SetRef(sink, "sprayVisual", spray);
+            SetRef(sink, "label", text);
         }
 
         /// <summary>Decor items can be moved/sold in build mode too.</summary>
@@ -237,13 +411,14 @@ namespace BarOwner.EditorTools
             }
 
             MakeText("Title", new Vector2(-800f, 80f), new Vector2(280f, 44f), 30, TextAnchor.MiddleLeft).text = "<b>BUILD MODE</b>";
-            var furnitureTab = MakeButton("Furniture", panel.transform, new Vector2(-580f, 80f), new Vector2(140f, 40f), 22);
-            var wallsTab = MakeButton("Walls", panel.transform, new Vector2(-430f, 80f), new Vector2(140f, 40f), 22);
-            var decorTab = MakeButton("Decor", panel.transform, new Vector2(-280f, 80f), new Vector2(140f, 40f), 22);
-            var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-130f, 80f), new Vector2(140f, 40f), 22);
+            var furnitureTab = MakeButton("Furniture", panel.transform, new Vector2(-600f, 80f), new Vector2(124f, 40f), 21);
+            var wallsTab = MakeButton("Walls", panel.transform, new Vector2(-470f, 80f), new Vector2(124f, 40f), 21);
+            var barTab = MakeButton("Bar", panel.transform, new Vector2(-340f, 80f), new Vector2(124f, 40f), 21);
+            var decorTab = MakeButton("Decor", panel.transform, new Vector2(-210f, 80f), new Vector2(124f, 40f), 21);
+            var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-80f, 80f), new Vector2(124f, 40f), 21);
             var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
-            MakeText("Help", new Vector2(360f, 80f), new Vector2(740f, 40f), 16, TextAnchor.MiddleRight).text =
+            MakeText("Help", new Vector2(390f, 80f), new Vector2(700f, 40f), 15, TextAnchor.MiddleRight).text =
                 "LMB place / pick up · drag walls & rooms · RMB cancel · Q/R rotate · Alt free · X sell · WASD/Scroll · Z/C or MMB turn view";
             var status = MakeText("Status", new Vector2(0f, -88f), new Vector2(1860f, 34f), 20, TextAnchor.MiddleLeft);
 
@@ -267,6 +442,7 @@ namespace BarOwner.EditorTools
             SetRef(mode, "gridRenderer", _buildGrid);
             SetRef(mode, "roomOverlay", _roomOverlay);
             SetRef(mode, "wallsTab", wallsTab);
+            SetRef(mode, "barTab", barTab);
             SetRef(mode, "roomsTab", roomsTab);
             SetRef(mode, "ghostOk", _ghostOk);
             SetRef(mode, "ghostBad", _ghostBad);

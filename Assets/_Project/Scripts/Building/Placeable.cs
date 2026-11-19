@@ -18,6 +18,23 @@ namespace BarOwner.Building
         Wall = 7,
         Doorway = 8,
         HalfWall = 9,
+        BarCounter = 10,
+        BackBar = 11,
+        TapLager = 12,
+        TapBitter = 13,
+        TapCider = 14,
+        Till = 15,
+        GlassRack = 16,
+        GlassSink = 17,
+    }
+
+    /// <summary>Where something may go.</summary>
+    public enum PlacementKind : byte
+    {
+        Furniture = 0,  // customer areas only
+        Structure = 1,  // walls: indoors, not behind the bar
+        BarPiece = 2,   // bar counters / back bars: anywhere indoors
+        Fixture = 3,    // taps, till, rack, sink: on top of a bar piece
     }
 
     public static class FurnitureCatalog
@@ -27,11 +44,33 @@ namespace BarOwner.Building
             FurnitureType.Table, FurnitureType.Chair, FurnitureType.Stool, FurnitureType.HighTable,
             FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable,
             FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.HalfWall,
+            FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
+            FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink,
+        };
+
+        public static PlacementKind Placement(FurnitureType type) => type switch
+        {
+            FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.HalfWall => PlacementKind.Structure,
+            FurnitureType.BarCounter or FurnitureType.BackBar => PlacementKind.BarPiece,
+            FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
+                or FurnitureType.GlassRack or FurnitureType.GlassSink => PlacementKind.Fixture,
+            _ => PlacementKind.Furniture,
+        };
+
+        /// <summary>Which build-mode tab it's listed under.</summary>
+        public static bool IsBarItem(FurnitureType type) =>
+            Placement(type) == PlacementKind.BarPiece || Placement(type) == PlacementKind.Fixture;
+
+        public static Bar.BarFixtureKind FixtureKind(FurnitureType type) => type switch
+        {
+            FurnitureType.Till => Bar.BarFixtureKind.Till,
+            FurnitureType.GlassRack => Bar.BarFixtureKind.GlassRack,
+            FurnitureType.GlassSink => Bar.BarFixtureKind.Sink,
+            _ => Bar.BarFixtureKind.Tap,
         };
 
         /// <summary>Walls and doorways: placed on grid lines anywhere indoors (not just customer areas).</summary>
-        public static bool IsStructure(FurnitureType type) =>
-            type == FurnitureType.Wall || type == FurnitureType.Doorway || type == FurnitureType.HalfWall;
+        public static bool IsStructure(FurnitureType type) => Placement(type) == PlacementKind.Structure;
 
         public static string Name(FurnitureType type) => type switch
         {
@@ -45,6 +84,14 @@ namespace BarOwner.Building
             FurnitureType.Wall => "Wall (1 m)",
             FurnitureType.Doorway => "Doorway",
             FurnitureType.HalfWall => "Half wall (1 m)",
+            FurnitureType.BarCounter => "Bar counter (1 m)",
+            FurnitureType.BackBar => "Back bar (1 m)",
+            FurnitureType.TapLager => "Lager tap",
+            FurnitureType.TapBitter => "Bitter tap",
+            FurnitureType.TapCider => "Cider tap",
+            FurnitureType.Till => "Till",
+            FurnitureType.GlassRack => "Glass rack",
+            FurnitureType.GlassSink => "Glass-washing sink",
             _ => "Furniture",
         };
 
@@ -60,6 +107,12 @@ namespace BarOwner.Building
             FurnitureType.Wall => 2500,
             FurnitureType.Doorway => 1000,
             FurnitureType.HalfWall => 1500,
+            FurnitureType.BarCounter => 12000,
+            FurnitureType.BackBar => 8000,
+            FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider => 15000,
+            FurnitureType.Till => 6000,
+            FurnitureType.GlassRack => 4000,
+            FurnitureType.GlassSink => 10000,
             _ => 0,
         };
 
@@ -72,6 +125,11 @@ namespace BarOwner.Building
             FurnitureType.Wall => "drag to build a run of wall; Q/R turns it",
             FurnitureType.Doorway => "cut into a wall piece you've built (X on a doorway bricks it back up)",
             FurnitureType.HalfWall => "a waist-high partition: splits a room but you can see over it",
+            FurnitureType.BarCounter => "customers order at the front, staff work behind it; holds a tap or the till",
+            FurnitureType.BackBar => "a cabinet behind the bar for the glass rack and sink",
+            FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider => "goes on a bar counter; fed from the cellar line",
+            FurnitureType.Till => "goes on a bar counter",
+            FurnitureType.GlassRack or FurnitureType.GlassSink => "goes on a bar counter or back bar",
             _ => "a surface for drinks",
         };
     }
@@ -96,6 +154,7 @@ namespace BarOwner.Building
         public bool HasSeats => seats != null && seats.Length > 0;
         public bool BlocksNav => blocksNav;
         public bool IsStructure => !isDecor && FurnitureCatalog.IsStructure(furnitureType);
+        public PlacementKind Placement => isDecor ? PlacementKind.Furniture : FurnitureCatalog.Placement(furnitureType);
         public FurnitureType Furniture => furnitureType;
         public BoxCollider Footprint { get; private set; }
 
@@ -165,22 +224,39 @@ namespace BarOwner.Building
         /// Can something with this footprint (BoxCollider in its local space) stand here?
         /// Must be on the customer side of an open area, and not overlap walls, the bar or other furniture.
         /// </summary>
-        public static bool CanPlace(BoxCollider footprint, Vector3 position, Quaternion rotation, GameObject ignore, out string reason, bool structure = false)
+        public static bool CanPlace(BoxCollider footprint, Vector3 position, Quaternion rotation, GameObject ignore, out string reason, bool structure = false) =>
+            CanPlace(footprint, position, rotation, ignore, out reason, structure ? PlacementKind.Structure : PlacementKind.Furniture);
+
+        public static bool CanPlace(BoxCollider footprint, Vector3 position, Quaternion rotation, GameObject ignore, out string reason, PlacementKind kind)
         {
             reason = null;
             Vector3 probe = position + Vector3.up;
-            if (structure)
+            bool structure = kind == PlacementKind.Structure || kind == PlacementKind.BarPiece;
+            switch (kind)
             {
-                if (!PubZones.IsIndoorOpen(probe) || PubZones.IsBehindBar(probe))
-                {
-                    reason = "Walls go inside the pub (not behind the bar)";
-                    return false;
-                }
-            }
-            else if (!PubZones.IsPublic(probe))
-            {
-                reason = "Only in the customer areas of the pub";
-                return false;
+                case PlacementKind.Structure:
+                    if (!PubZones.IsIndoorOpen(probe) || PubZones.IsBehindBar(probe))
+                    {
+                        reason = "Walls go inside the pub (not behind the bar)";
+                        return false;
+                    }
+                    break;
+                case PlacementKind.BarPiece:
+                    if (!PubZones.IsIndoorOpen(probe))
+                    {
+                        reason = "The bar goes inside the pub";
+                        return false;
+                    }
+                    break;
+                case PlacementKind.Fixture:
+                    return true; // checked against its bar piece instead (see CanMount)
+                default:
+                    if (!PubZones.IsPublic(probe))
+                    {
+                        reason = "Only in the customer areas of the pub";
+                        return false;
+                    }
+                    break;
             }
             if (footprint == null) return true;
 
@@ -202,7 +278,7 @@ namespace BarOwner.Building
                 var other = hit.GetComponentInParent<Placeable>();
                 if (other != null && other.Footprint != null && other.Footprint.size.y * other.transform.lossyScale.y < 0.1f) continue;
                 // Walls can meet and cross other walls (corners, T-junctions), just not sit exactly on one.
-                if (structure && other != null && other.IsStructure)
+                if (kind == PlacementKind.Structure && other != null && other.IsStructure)
                 {
                     bool sameSpot = (other.transform.position - position).sqrMagnitude < 0.01f
                                     && Mathf.Abs(Mathf.DeltaAngle(other.transform.eulerAngles.y % 180f, rotation.eulerAngles.y % 180f)) < 1f;
@@ -218,6 +294,21 @@ namespace BarOwner.Building
 
         public static Vector3 Snap(Vector3 position) =>
             new(Mathf.Round(position.x / Grid) * Grid, position.y, Mathf.Round(position.z / Grid) * Grid);
+
+        /// <summary>
+        /// Can a fixture of this kind go on the bar piece nearest this point? Returns the piece to snap to.
+        /// (<paramref name="moving"/> = the fixture being moved, which doesn't count as occupying its own spot.)
+        /// </summary>
+        public static Bar.BarPiece CanMount(Bar.BarFixtureKind kind, Vector3 point, GameObject moving, out string reason)
+        {
+            reason = null;
+            var host = Bar.BarPiece.At(point, 0.8f);
+            if (host == null) { reason = "Put it on a bar counter or back bar"; return null; }
+            if (!Bar.BarFixture.Fits(kind, host)) { reason = "Taps and the till go on a bar counter (not the back bar)"; return null; }
+            var existing = host.Fixture;
+            if (existing != null && (moving == null || existing.gameObject != moving)) { reason = "There's already something on that bit of bar"; return null; }
+            return host;
+        }
 
         /// <summary>A wall piece players have built near this point (doorways are cut into these).</summary>
         public static Placeable FindWallAt(Vector3 point, float range)

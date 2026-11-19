@@ -77,7 +77,19 @@ namespace BarOwner.Staff
                 if (w != null && w.IsSpawned && w.IsOnDoor) return w;
             return null;
         }
-        public Vector3 GlassReturnPosition => glassReturnPoint != null ? glassReturnPoint.position : transform.position;
+        /// <summary>Where staff take glasses back to: the nearest glass rack on the bar (else the old marker).</summary>
+        public Vector3 GlassReturnPositionNear(Vector3 from)
+        {
+            Vector3 best = glassReturnPoint != null ? glassReturnPoint.position : transform.position;
+            float bestDistance = float.MaxValue;
+            foreach (var f in BarFixture.All)
+            {
+                if (f == null || f.Kind != BarFixtureKind.GlassRack) continue;
+                float d = Vector3.Distance(f.transform.position, from);
+                if (d < bestDistance) { best = f.StaffPoint; bestDistance = d; }
+            }
+            return best;
+        }
 
         private void Awake()
         {
@@ -332,8 +344,18 @@ namespace BarOwner.Staff
 
         // ---------------------------------------------------------------- worker coordination (server)
 
-        public Vector3 IdlePosition(int slot) =>
-            idleSpots != null && idleSpots.Length > 0 ? idleSpots[Mathf.Abs(slot) % idleSpots.Length].position : transform.position;
+        /// <summary>Where staff wait between jobs: behind the bar counters (wherever you've built them).</summary>
+        public Vector3 IdlePosition(int slot)
+        {
+            var counters = new List<BarPiece>();
+            foreach (var b in BarPiece.All) if (b != null && b.IsCounter) counters.Add(b);
+            if (counters.Count > 0)
+            {
+                counters.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
+                return counters[Mathf.Abs(slot * 2 + 1) % counters.Count].StaffPosition;
+            }
+            return idleSpots != null && idleSpots.Length > 0 ? idleSpots[Mathf.Abs(slot) % idleSpots.Length].position : transform.position;
+        }
 
         public bool TryClaimCustomer(Customer c) => c != null && _claimedCustomers.Add(c);
         public void ReleaseCustomer(Customer c) { if (c != null) _claimedCustomers.Remove(c); }

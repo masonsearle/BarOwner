@@ -1,0 +1,166 @@
+using System.Collections.Generic;
+using BarOwner.Interaction;
+using BarOwner.Player;
+using Unity.Netcode;
+using UnityEngine;
+
+namespace BarOwner.Bar
+{
+    /// <summary>
+    /// A glass-washing sink + drainer that sits on the bar (placed in build mode). Put dirty glasses in,
+    /// hold [E] to spray them clean: they come out on the drainer, then go on the rack. Staff wash up
+    /// here too. The glass counts themselves live in the pub's stock (<see cref="GlassSink"/>).
+    /// </summary>
+    public class SinkFixture : NetworkBehaviour, IHoldInteractable
+    {
+        public static readonly List<SinkFixture> All = new();
+
+        [SerializeField, Tooltip("Where washed glasses come out to drain.")] private Transform[] drainerSpots;
+        [SerializeField] private GameObject sprayVisual;
+        [SerializeField] private UnityEngine.UI.Text label;
+        [SerializeField, Tooltip("Seconds of spraying per glass.")] private float washSeconds = 1.1f;
+
+        private readonly NetworkVariable<bool> _spraying = new(false);
+        private readonly HashSet<ulong> _washers = new();
+        private readonly HashSet<Object> _staffWashers = new();
+        private float _washProgress;
+
+        public int StaffWashers => _staffWashers.Count;
+        public Vector3 StaffPosition => TryGetComponent(out BarFixture f) ? f.StaffPoint : transform.position;
+
+        public override void OnNetworkSpawn()
+        {
+            All.Add(this);
+            _spraying.OnValueChanged += OnSprayChanged;
+            if (sprayVisual != null) sprayVisual.SetActive(_spraying.Value);
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            All.Remove(this);
+            _spraying.OnValueChanged -= OnSprayChanged;
+        }
+
+        /// <summary>The nearest sink to a point (staff pick the closest one), or null if the pub hasn't got one.</summary>
+        public static SinkFixture Nearest(Vector3 p)
+        {
+            SinkFixture best = null;
+            float bestDistance = float.MaxValue;
+            foreach (var s in All)
+            {
+                if (s == null || !s.IsSpawned) continue;
+                float d = Vector3.Distance(s.transform.position, p);
+                if (d < bestDistance) { best = s; bestDistance = d; }
+            }
+            return best;
+        }
+
+        // ---------------------------------------------------------------- staff (server)
+
+        public void ServerSetStaffWashing(Object who, bool washing)
+        {
+            if (!IsServer || who == null) return;
+            if (washing) _staffWashers.Add(who);
+            else _staffWashers.Remove(who);
+        }
+
+        /// <summary>SERVER: a member of staff washes one glass: onto the drainer if there's room, else straight onto the rack.</summary>
+        public bool ServerStaffWashOne()
+        {
+            var stock = GlassSink.Instance;
+            if (!IsServer || stock == null || !stock.ServerTakeDirty()) return false;
+            if (!SpawnOnDrainer()) stock.ServerAddClean();
+            return true;
+        }
+
+        // ---------------------------------------------------------------- players
+
+        public string GetPrompt(PlayerInteractor interactor)
+        {
+            var stock = GlassSink.Instance;
+            if (!IsSpawned || stock == null) return null;
+            var held = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
+            if (held != null) return held.IsEmpty ? "Put the glass in the sink" : "Tip it out and put it in the sink";
+            if (interactor.Held != null) return "~Sink (hands full)";
+            if (stock.Dirty <= 0) return "~Sink: nothing to wash";
+            if (FreeDrainerSpot() == null) return "~Drainer's full: put the clean glasses on the rack";
+            return $"Wash glasses ({stock.Dirty} dirty)";
+        }
+
+        public void Interact(PlayerInteractor interactor) { } // hold-to-use: see HoldStart
+
+        public void HoldStart(PlayerInteractor interactor)
+        {
+            var held = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
+            if (held != null) PutInRpc(held.NetworkObject);
+            else if (interactor.Held == null) StartWashRpc();
+        }
+
+        public void HoldEnd(PlayerInteractor interactor) => StopWashRpc();
+
+        [Rpc(SendTo.Server)]
+        private void PutInRpc(NetworkObjectReference glassRef, RpcParams rpcParams = default)
+        {
+            if (!glassRef.TryGet(out NetworkObject obj)) return;
+            var glass = obj.GetComponent<PintGlass>();
+            if (glass == null || glass.Grabbable.HolderId != rpcParams.Receive.SenderClientId) return;
+            if (Vector3.Distance(obj.transform.position, transform.position) > 3f) return;
+            obj.Despawn();
+            GlassSink.Instance?.ServerAddDirty();
+        }
+
+        [Rpc(SendTo.Server)]
+        private void StartWashRpc(RpcParams rpcParams = default) => _washers.Add(rpcParams.Receive.SenderClientId);
+
+        [Rpc(SendTo.Server)]
+        private void StopWashRpc(RpcParams rpcParams = default) => _washers.Remove(rpcParams.Receive.SenderClientId);
+
+        private void Update()
+        {
+            var stock = GlassSink.Instance;
+            if (label != null) label.text = stock != null && stock.Dirty > 0 ? $"{stock.Dirty} dirty" : "";
+
+            if (!IsServer || !IsSpawned || stock == null) return;
+            _staffWashers.RemoveWhere(w => w == null);
+            bool washing = _washers.Count > 0 && stock.Dirty > 0 && FreeDrainerSpot() != null;
+            bool spray = washing || _staffWashers.Count > 0;
+            if (_spraying.Value != spray) _spraying.Value = spray;
+            if (!washing) { _washProgress = 0f; return; }
+
+            _washProgress += Time.deltaTime;
+            if (_washProgress < washSeconds) return;
+            _washProgress = 0f;
+            if (stock.ServerTakeDirty() && !SpawnOnDrainer()) stock.ServerAddClean();
+        }
+
+        private bool SpawnOnDrainer()
+        {
+            var prefab = GlassSink.Instance != null ? GlassSink.Instance.GlassPrefab : null;
+            Transform spot = FreeDrainerSpot();
+            if (spot == null || prefab == null) return false;
+            NetworkObject glass = Instantiate(prefab, spot.position, spot.rotation);
+            glass.DontDestroyWithOwner = true;
+            glass.Spawn();
+            return true;
+        }
+
+        private Transform FreeDrainerSpot()
+        {
+            if (drainerSpots == null) return null;
+            foreach (var spot in drainerSpots)
+            {
+                if (spot == null) continue;
+                bool taken = false;
+                foreach (var g in PintGlass.All)
+                    if (g != null && Vector3.Distance(g.transform.position, spot.position) < 0.09f) { taken = true; break; }
+                if (!taken) return spot;
+            }
+            return null;
+        }
+
+        private void OnSprayChanged(bool previous, bool current)
+        {
+            if (sprayVisual != null) sprayVisual.SetActive(current);
+        }
+    }
+}

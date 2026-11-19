@@ -22,7 +22,7 @@ namespace BarOwner.UI
     /// </summary>
     public class BuildMode : MonoBehaviour
     {
-        private enum Tab { Furniture, Walls, Decor, Rooms }
+        private enum Tab { Furniture, Walls, Bar, Decor, Rooms }
 
         private static BuildMode _instance;
 
@@ -41,6 +41,7 @@ namespace BarOwner.UI
         [SerializeField] private Button buttonTemplate;
         [SerializeField] private Button furnitureTab;
         [SerializeField] private Button wallsTab;
+        [SerializeField] private Button barTab;
         [SerializeField] private Button decorTab;
         [SerializeField] private Button roomsTab;
         [SerializeField] private Button closeButton;
@@ -71,7 +72,8 @@ namespace BarOwner.UI
         private FurnitureType? _buyingFurniture;
         private DecorType? _buyingDecor;
         private Placeable _moving;
-        private bool _structure;
+        private bool _structure;                          // snaps to half-metre lines, turns in 90° steps
+        private PlacementKind _placement = PlacementKind.Furniture;
         private float _yaw;
         private bool _ghostValid;
         private bool _ghostShowsValid = true;
@@ -103,6 +105,7 @@ namespace BarOwner.UI
             if (roomOverlay != null) roomOverlay.gameObject.SetActive(false);
             furnitureTab.onClick.AddListener(() => SetTab(Tab.Furniture));
             wallsTab.onClick.AddListener(() => SetTab(Tab.Walls));
+            barTab.onClick.AddListener(() => SetTab(Tab.Bar));
             decorTab.onClick.AddListener(() => SetTab(Tab.Decor));
             roomsTab.onClick.AddListener(() => SetTab(Tab.Rooms));
             closeButton.onClick.AddListener(Exit);
@@ -255,6 +258,7 @@ namespace BarOwner.UI
             _overlayDirty = true;
             furnitureTab.GetComponent<Image>().color = tab == Tab.Furniture ? TabOn : TabOff;
             wallsTab.GetComponent<Image>().color = tab == Tab.Walls ? TabOn : TabOff;
+            barTab.GetComponent<Image>().color = tab == Tab.Bar ? TabOn : TabOff;
             decorTab.GetComponent<Image>().color = tab == Tab.Decor ? TabOn : TabOff;
             roomsTab.GetComponent<Image>().color = tab == Tab.Rooms ? TabOn : TabOff;
 
@@ -263,9 +267,14 @@ namespace BarOwner.UI
             {
                 case Tab.Furniture:
                 case Tab.Walls:
+                case Tab.Bar:
                     foreach (var type in FurnitureCatalog.All)
                     {
-                        if (FurnitureCatalog.IsStructure(type) != (tab == Tab.Walls)) continue;
+                        var kind = FurnitureCatalog.Placement(type);
+                        bool listed = tab == Tab.Walls ? kind == PlacementKind.Structure
+                            : tab == Tab.Bar ? FurnitureCatalog.IsBarItem(type)
+                            : kind == PlacementKind.Furniture;
+                        if (!listed) continue;
                         var t = type;
                         AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Money.Format(FurnitureCatalog.PricePence(t))}</size>", () => StartBuying(t, null));
                     }
@@ -305,7 +314,8 @@ namespace BarOwner.UI
             if (prefab == null) return;
             _buyingFurniture = furniture;
             _buyingDecor = decor;
-            _structure = furniture.HasValue && FurnitureCatalog.IsStructure(furniture.Value);
+            _placement = furniture.HasValue ? FurnitureCatalog.Placement(furniture.Value) : PlacementKind.Furniture;
+            _structure = _placement == PlacementKind.Structure || _placement == PlacementKind.BarPiece;
             _footprint = prefab.GetComponent<BoxCollider>();
             _yaw = 0f;
             MakeGhost(prefab);
@@ -322,7 +332,8 @@ namespace BarOwner.UI
             if (grab != null && grab.IsHeld) { SetStatus("Someone's carrying that"); return; }
 
             _moving = placeable;
-            _structure = placeable.IsStructure;
+            _placement = placeable.Placement;
+            _structure = _placement == PlacementKind.Structure || _placement == PlacementKind.BarPiece;
             if (placeable.Furniture == FurnitureType.Doorway && !placeable.IsDecor)
                 PlayerHUD.ShowLocalMessage("Doorways stay put: press X to brick it back up into a wall", 2.5f);
             _footprint = placeable.Footprint;
@@ -364,7 +375,21 @@ namespace BarOwner.UI
 
             string reason;
             bool doorway = (_buyingFurniture == FurnitureType.Doorway) || (_moving != null && !_moving.IsDecor && _moving.Furniture == FurnitureType.Doorway);
-            if (doorway)
+            if (_placement == PlacementKind.Fixture)
+            {
+                // Taps, till, rack and sink snap onto the bar piece under the mouse.
+                var type = _moving != null ? _moving.Furniture : _buyingFurniture ?? FurnitureType.TapLager;
+                var host = BuildRules.CanMount(FurnitureCatalog.FixtureKind(type), point, _moving != null ? _moving.gameObject : null, out reason);
+                if (host != null)
+                {
+                    point = host.SlotPosition;
+                    yaw = _yaw = host.transform.eulerAngles.y;
+                    rotation = host.transform.rotation;
+                    _ghost.transform.SetPositionAndRotation(point, rotation);
+                }
+                _ghostValid = host != null;
+            }
+            else if (doorway)
             {
                 // A doorway is cut into a wall piece you've already built: snap onto the nearest one.
                 var wall = BuildRules.FindWallAt(point, 0.6f);
@@ -378,7 +403,7 @@ namespace BarOwner.UI
                 _ghostValid = _moving == null && wall != null;
                 reason = _moving != null ? "Doorways stay put: [X] to brick it back up" : "Doorways go into a wall: point at a wall piece you've built";
             }
-            else _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, _moving != null ? _moving.gameObject : null, out reason, _structure);
+            else _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, _moving != null ? _moving.gameObject : null, out reason, _placement);
             SetGhostValid(_ghostValid);
 
             string what = _moving != null ? $"Moving the {_moving.DisplayName.ToLowerInvariant()}  ·  [X] sell for {Money.Format(_moving.PricePence / 2)}"
@@ -391,7 +416,7 @@ namespace BarOwner.UI
             if (build == null) return;
 
             // Walls: press to start a run, release to build it (a blue plan shows the whole run while you drag).
-            if (_structure && _buyingFurniture.HasValue && !doorway)
+            if (_structure && _buyingFurniture.HasValue && !doorway) // walls and bar pieces: drag for a run
             {
                 if (!overUi && mouse.leftButton.wasPressedThisFrame) _dragStart = point;
                 if (_dragStart.HasValue) ShowRunPlan(_dragStart.Value, point);
@@ -426,7 +451,7 @@ namespace BarOwner.UI
                 _runGhosts[i].SetActive(used);
                 if (!used) continue;
                 _runGhosts[i].transform.SetPositionAndRotation(pieces[i], rotation);
-                bool ok = BuildRules.CanPlace(_footprint, pieces[i], rotation, null, out _, true);
+                bool ok = BuildRules.CanPlace(_footprint, pieces[i], rotation, null, out _, _placement);
                 var mat = ok ? ghostPlan : ghostBad;
                 foreach (var r in _runGhosts[i].GetComponentsInChildren<MeshRenderer>())
                 {
@@ -437,7 +462,7 @@ namespace BarOwner.UI
             }
             _ghost.SetActive(false); // the plan shows it instead
             int cost = 0;
-            foreach (var p in pieces) if (BuildRules.CanPlace(_footprint, p, rotation, null, out _, true)) cost += FurnitureCatalog.PricePence(_buyingFurniture ?? FurnitureType.Wall);
+            foreach (var p in pieces) if (BuildRules.CanPlace(_footprint, p, rotation, null, out _, _placement)) cost += FurnitureCatalog.PricePence(_buyingFurniture ?? FurnitureType.Wall);
             SetStatus($"{pieces.Count} m of {FurnitureCatalog.Name(_buyingFurniture ?? FurnitureType.Wall).ToLowerInvariant()}  ·  {Money.Format(cost)}  ·  release to build, RMB to cancel");
         }
 
@@ -456,7 +481,9 @@ namespace BarOwner.UI
             yaw = _yaw;
             if (Mathf.Max(Mathf.Abs(d.x), Mathf.Abs(d.z)) < 0.5f) { result.Add(a); return result; }
             bool alongX = Mathf.Abs(d.x) >= Mathf.Abs(d.z);
-            yaw = alongX ? 0f : 90f;
+            // Keep which way it faces (matters for bar counters) if that already lines up with the run.
+            bool yawAlongX = Mathf.Abs(Mathf.DeltaAngle(_yaw, 0f)) < 1f || Mathf.Abs(Mathf.DeltaAngle(_yaw, 180f)) < 1f;
+            yaw = alongX ? (yawAlongX ? _yaw : 0f) : (!yawAlongX ? _yaw : 90f);
             Vector3 dir = alongX ? new Vector3(Mathf.Sign(d.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(d.z));
             int count = Mathf.Min(RunLength(a, b), 40);
             for (int i = 0; i < count; i++) result.Add(a + dir * i);
@@ -475,7 +502,7 @@ namespace BarOwner.UI
             var pieces = RunPieces(a, b, out float yaw);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             foreach (var p in pieces)
-                if (BuildRules.CanPlace(_footprint, p, rotation, null, out _, true)) build.RequestBuyFurnitureRpc(type, p, yaw);
+                if (BuildRules.CanPlace(_footprint, p, rotation, null, out _, _placement)) build.RequestBuyFurnitureRpc(type, p, yaw);
         }
 
         private void CancelGhost()
@@ -489,6 +516,7 @@ namespace BarOwner.UI
             _buyingDecor = null;
             _footprint = null;
             _structure = false;
+            _placement = PlacementKind.Furniture;
             _dragStart = null;
         }
 

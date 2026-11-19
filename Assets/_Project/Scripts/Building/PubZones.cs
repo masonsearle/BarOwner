@@ -53,8 +53,10 @@ namespace BarOwner.Building
             return false;
         }
 
+        /// <summary>The staff side of the bar: behind any counter (or in front of a back bar) you've built.</summary>
         public static bool IsBehindBar(Vector3 p)
         {
+            if (Bar.BarPiece.AnyStaffAreaContains(p)) return true;
             if (Instance == null) return false;
             foreach (var b in Instance.behindBar) if (b.Contains(p)) return true;
             return false;

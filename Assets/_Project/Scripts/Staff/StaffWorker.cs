@@ -59,6 +59,7 @@ namespace BarOwner.Staff
         private int _dirtyCount;      // empties collected from the pub, on their way to the sink
         private int _cleanCount;      // washed glasses from the drainer, on their way to the rack
         private float _washDoneAt;
+        private SinkFixture _sinkFixture;
         private MaterialPropertyBlock _props;
 
         public StaffData Data => _data;
@@ -190,7 +191,7 @@ namespace BarOwner.Staff
                         if (_tap == null) { SetStatus("Where's the tap for that?!"); DropTask(); break; }
                         _task = Task.WalkToTap;
                         SetStatus($"Pulling a pint of {Drinks.Name(_order)}");
-                        MoveTo(LaneSpot(_tap.transform.position.x));
+                        MoveTo(_tap.StaffPoint);
                     }
                     break;
 
@@ -208,7 +209,7 @@ namespace BarOwner.Staff
                     break;
 
                 case Task.Pouring:
-                    FaceTowards(Vector3.back);
+                    FaceTowards(_tap.transform.position - transform.position);
                     if (_tap.IsStaffPouringFor(this)) break;
                     // Tap stopped: glass full, or the keg ran dry part way.
                     if (_glassFill.Value < 0.6f)
@@ -255,10 +256,11 @@ namespace BarOwner.Staff
 
                 case Task.Washing:
                 {
-                    var sink = GlassSink.Instance;
-                    if (sink == null || sink.Dirty <= 0) { StopWashing(); SetStatus(""); _task = Task.None; break; }
+                    var stock = GlassSink.Instance;
+                    var sink = _sinkFixture;
+                    if (stock == null || sink == null || !sink.IsSpawned || stock.Dirty <= 0) { StopWashing(); SetStatus(""); _task = Task.None; break; }
                     if (!Arrived(0.4f)) break;
-                    FaceTowards(Vector3.forward);
+                    FaceTowards(sink.transform.position - transform.position);
                     if (_washDoneAt <= 0f)
                     {
                         _washDoneAt = Time.time + 1.8f / MoraleFactor;
@@ -269,7 +271,7 @@ namespace BarOwner.Staff
                     sink.ServerStaffWashOne();
                     _washDoneAt = 0f;
                     // Keep going while it's quiet; break off if someone's waiting and there are glasses to serve with.
-                    if (sink.Dirty > 0 && !(sink.Clean > 0 && AnyoneWaiting())) break;
+                    if (stock.Dirty > 0 && !(stock.Clean > 0 && AnyoneWaiting())) break;
                     StopWashing();
                     _task = Task.None;
                     _nextThinkAt = Time.time;
@@ -339,7 +341,7 @@ namespace BarOwner.Staff
             bool haveGlasses = sink == null || sink.Clean > 0;
 
             // 0) Rack's nearly empty and nobody's washing? Wash up first, or there'll be nothing to serve in.
-            if (sink != null && sink.Clean <= 2 && sink.Dirty > 0 && sink.StaffWashers == 0) { StartWashing(sink); return; }
+            if (sink != null && sink.Clean <= 2 && sink.Dirty > 0 && sink.StaffWashers == 0 && StartWashing(sink)) return;
             if (!haveGlasses && TryRackCleanGlass()) return;
 
             // 1) Someone waiting at the bar whose drink we can pour?
@@ -361,7 +363,7 @@ namespace BarOwner.Staff
                 _order = best.WantsDrink;
                 _task = Task.FetchGlass;
                 SetStatus("Coming, love!");
-                MoveTo(_manager.GlassReturnPosition);
+                MoveTo(_manager.GlassReturnPositionNear(transform.position));
                 return;
             }
 
@@ -375,7 +377,7 @@ namespace BarOwner.Staff
             if ((!_manager.ServerHasPorterOnShift() || CountPublicEmpties() > 6) && TryCollectEmpty()) return;
 
             // 4) Wash up (porters do it if they're here and the rack's not desperate).
-            if (sink != null && sink.Dirty > 0 && (!_manager.ServerHasPorterOnShift() || sink.Clean <= 2)) { StartWashing(sink); return; }
+            if (sink != null && sink.Dirty > 0 && (!_manager.ServerHasPorterOnShift() || sink.Clean <= 2) && StartWashing(sink)) return;
 
             // 5) Nothing to do.
             GoIdle();
@@ -385,10 +387,10 @@ namespace BarOwner.Staff
         private void ThinkPorter()
         {
             var sink = GlassSink.Instance;
-            if (sink != null && sink.Clean <= 2 && sink.Dirty > 0 && sink.StaffWashers == 0) { StartWashing(sink); return; }
+            if (sink != null && sink.Clean <= 2 && sink.Dirty > 0 && sink.StaffWashers == 0 && StartWashing(sink)) return;
             if (TryRackCleanGlass()) return;
             if (TryCollectEmpty()) return;
-            if (sink != null && sink.Dirty > 0) { StartWashing(sink); return; }
+            if (sink != null && sink.Dirty > 0 && StartWashing(sink)) return;
             GoIdle();
         }
 
@@ -425,14 +427,14 @@ namespace BarOwner.Staff
         {
             _task = Task.ReturnEmpty;
             SetStatus(_dirtyCount > 1 ? $"Taking {_dirtyCount} glasses to be washed" : "Taking it to be washed");
-            MoveTo(_manager.GlassReturnPosition);
+            MoveTo(_manager.GlassReturnPositionNear(transform.position));
         }
 
         private void HeadToRackWithClean()
         {
             _task = Task.CarryToRack;
             SetStatus(_cleanCount > 1 ? $"Racking {_cleanCount} glasses" : "Racking glasses");
-            MoveTo(_manager.GlassReturnPosition);
+            MoveTo(_manager.GlassReturnPositionNear(transform.position));
         }
 
         /// <summary>One glass in hand, or several on a tray.</summary>
@@ -444,15 +446,26 @@ namespace BarOwner.Staff
             _carryCount.Value = (byte)Mathf.Clamp(count, 0, 255);
         }
 
-        private void StartWashing(GlassSink sink)
+        /// <summary>Go and wash up at the nearest sink. False if the pub hasn't got a sink on the bar.</summary>
+        private bool StartWashing(GlassSink stock)
         {
+            _sinkFixture = SinkFixture.Nearest(transform.position);
+            if (_sinkFixture == null)
+            {
+                SetStatus("We need a sink behind the bar!");
+                return false;
+            }
             _task = Task.Washing;
             _washDoneAt = 0f;
             SetStatus("Washing up");
-            MoveTo(sink.StaffPosition);
+            MoveTo(_sinkFixture.StaffPosition);
+            return true;
         }
 
-        private void StopWashing() => GlassSink.Instance?.ServerSetStaffWashing(this, false);
+        private void StopWashing()
+        {
+            if (_sinkFixture != null) _sinkFixture.ServerSetStaffWashing(this, false);
+        }
 
         /// <summary>A clean, empty glass behind the bar (the drainer)? Go and put it on the rack.</summary>
         private bool TryRackCleanGlass()
@@ -465,7 +478,7 @@ namespace BarOwner.Staff
                 _empty = g;
                 _task = Task.WalkToClean;
                 SetStatus(_cleanCount > 0 ? $"Racking glasses ({_cleanCount}/{GlassCapacity})" : "Racking glasses");
-                MoveTo(new Vector3(g.transform.position.x, 0f, _manager.StaffLaneZ));
+                MoveTo(BarPiece.NearestStaffPoint(g.transform.position));
                 return true;
             }
             return false;
@@ -537,7 +550,7 @@ namespace BarOwner.Staff
         {
             _task = Task.CarryToCustomer;
             SetStatus($"One {Drinks.Name(_order)}, coming up");
-            MoveTo(LaneSpot(_customer.transform.position.x));
+            MoveTo(BarPiece.NearestStaffPoint(_customer.transform.position));
         }
 
         /// <summary>Our customer got served elsewhere or walked out: give the pint to someone else who wants one.</summary>
@@ -650,7 +663,7 @@ namespace BarOwner.Staff
             return null;
         }
 
-        private Vector3 LaneSpot(float x) => new(x, 0f, _manager.StaffLaneZ);
+
 
         private void MoveTo(Vector3 position)
         {
