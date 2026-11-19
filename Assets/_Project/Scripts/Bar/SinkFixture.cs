@@ -83,7 +83,7 @@ namespace BarOwner.Bar
             if (held != null) return held.IsEmpty ? "Put the glass in the sink" : "Tip it out and put it in the sink";
             if (interactor.Held != null) return "~Sink (hands full)";
             if (stock.Dirty <= 0) return "~Sink: nothing to wash";
-            if (FreeDrainerSpot() == null) return "~Drainer's full: put the clean glasses on the rack";
+            if (!DrainerHasRoom()) return "~Drainer's full: put the clean glasses on the rack";
             return $"Wash glasses ({stock.Dirty} dirty)";
         }
 
@@ -122,7 +122,7 @@ namespace BarOwner.Bar
 
             if (!IsServer || !IsSpawned || stock == null) return;
             _staffWashers.RemoveWhere(w => w == null);
-            bool washing = _washers.Count > 0 && stock.Dirty > 0 && FreeDrainerSpot() != null;
+            bool washing = _washers.Count > 0 && stock.Dirty > 0 && DrainerHasRoom();
             bool spray = washing || _staffWashers.Count > 0;
             if (_spraying.Value != spray) _spraying.Value = spray;
             if (!washing) { _washProgress = 0f; return; }
@@ -133,29 +133,91 @@ namespace BarOwner.Bar
             if (stock.ServerTakeDirty() && !SpawnOnDrainer()) stock.ServerAddClean();
         }
 
+        private static readonly List<PintGlass> OnDrainer = new();
+
+        /// <summary>Glasses sitting on this drainer (not being carried).</summary>
+        private void CollectDrainerGlasses()
+        {
+            OnDrainer.Clear();
+            foreach (var g in PintGlass.All)
+            {
+                if (g == null || !g.IsSpawned || g.Grabbable == null || g.Grabbable.IsHeld) continue;
+                Vector3 local = transform.InverseTransformPoint(g.transform.position);
+                if (local.x > 0.03f && local.x < 0.52f && Mathf.Abs(local.z) < 0.22f && local.y > -0.05f && local.y < 0.3f)
+                    OnDrainer.Add(g);
+            }
+        }
+
+        private bool DrainerHasRoom()
+        {
+            if (drainerSpots == null || drainerSpots.Length == 0) return false;
+            CollectDrainerGlasses();
+            return OnDrainer.Count < drainerSpots.Length;
+        }
+
+        /// <summary>
+        /// SERVER: a freshly washed glass goes on the drainer next to the sink and the ones already there
+        /// shuffle along a spot (glasses a player put down stay where they are; the rest move round them).
+        /// </summary>
         private bool SpawnOnDrainer()
         {
             var prefab = GlassSink.Instance != null ? GlassSink.Instance.GlassPrefab : null;
-            Transform spot = FreeDrainerSpot();
-            if (spot == null || prefab == null) return false;
-            NetworkObject glass = Instantiate(prefab, spot.position, spot.rotation);
+            if (prefab == null || !DrainerHasRoom()) return false;
+
+            int n = drainerSpots.Length;
+            var taken = new bool[n];
+            var movable = new List<PintGlass>();
+            foreach (var g in OnDrainer)
+            {
+                if (g.NetworkObject.OwnerClientId == NetworkManager.ServerClientId) { movable.Add(g); continue; }
+                taken[NearestSpot(g.transform.position)] = true; // someone else's: leave it be
+            }
+            // Keep their order along the drainer (nearest the sink first), so they all shift up one.
+            movable.Sort((x, y) => NearestSpot(x.transform.position).CompareTo(NearestSpot(y.transform.position)));
+
+            int newSpot = -1;
+            for (int i = 0; i < n && newSpot < 0; i++) if (!taken[i]) newSpot = i;
+            if (newSpot < 0) return false;
+            taken[newSpot] = true;
+            int next = 0;
+            foreach (var g in movable)
+            {
+                while (next < n && taken[next]) next++;
+                if (next >= n) break;
+                Teleport(g, drainerSpots[next]);
+                taken[next] = true;
+            }
+
+            NetworkObject glass = Instantiate(prefab, drainerSpots[newSpot].position, drainerSpots[newSpot].rotation);
             glass.DontDestroyWithOwner = true;
             glass.Spawn();
             return true;
         }
 
-        private Transform FreeDrainerSpot()
+        private int NearestSpot(Vector3 p)
         {
-            if (drainerSpots == null) return null;
-            foreach (var spot in drainerSpots)
+            int best = 0;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < drainerSpots.Length; i++)
             {
-                if (spot == null) continue;
-                bool taken = false;
-                foreach (var g in PintGlass.All)
-                    if (g != null && Vector3.Distance(g.transform.position, spot.position) < 0.09f) { taken = true; break; }
-                if (!taken) return spot;
+                if (drainerSpots[i] == null) continue;
+                float d = (drainerSpots[i].position - p).sqrMagnitude;
+                if (d < bestDistance) { best = i; bestDistance = d; }
             }
-            return null;
+            return best;
+        }
+
+        private static void Teleport(PintGlass g, Transform spot)
+        {
+            var body = g.GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.angularVelocity = Vector3.zero;
+                body.position = spot.position;
+                body.rotation = spot.rotation;
+            }
+            g.transform.SetPositionAndRotation(spot.position, spot.rotation);
         }
 
         private void OnSprayChanged(bool previous, bool current)

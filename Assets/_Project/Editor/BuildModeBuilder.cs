@@ -363,7 +363,13 @@ namespace BarOwner.EditorTools
             text.color = new Color(1f, 0.85f, 0.6f);
             text.gameObject.AddComponent<Outline>().effectColor = Color.black;
 
-            box.center = new Vector3(0f, 0.06f, 0f); box.size = new Vector3(1f, 0.12f, 0.42f);
+            // Solid round the basin only; the drainer is a thin slab glasses sit on. (A box over the drainer
+            // had washed glasses spawn inside it and get fired back out.)
+            box.center = new Vector3(-0.23f, 0.06f, 0f); box.size = new Vector3(0.54f, 0.12f, 0.42f);
+            var drainerTop = new GameObject("DrainerTop");
+            drainerTop.transform.SetParent(root.transform, false);
+            var slab = drainerTop.AddComponent<BoxCollider>();
+            slab.center = new Vector3(0.27f, 0.01f, 0f); slab.size = new Vector3(0.46f, 0.02f, 0.42f);
             AddFixture(root, BarFixtureKind.Sink);
             var sink = root.AddComponent<SinkFixture>();
             SetRefs(sink, "drainerSpots", spots.Cast<Object>().ToArray());
