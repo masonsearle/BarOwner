@@ -48,7 +48,7 @@ namespace BarOwner.Games
 
         public int CashBox => _cashBox.Value;
         public Vector3 PlayPosition => transform.TransformPoint(new Vector3(0f, 0f, -0.75f));
-        public bool IsInPub => Decor.DecorItem.IsInPublicArea(transform.position);
+        public bool IsInPub => Building.PubZones.IsPublic(transform.position);
 
         public override void OnNetworkSpawn()
         {
