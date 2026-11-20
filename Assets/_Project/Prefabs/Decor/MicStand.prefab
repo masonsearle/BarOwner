@@ -285,6 +285,7 @@ GameObject:
   - component: {fileID: 8356851601586245537}
   - component: {fileID: 7413447933881418164}
   - component: {fileID: 2062496923895393523}
+  - component: {fileID: 1703092927935654025}
   - component: {fileID: 2460035151673249993}
   - component: {fileID: 4272772716423446617}
   m_Layer: 0
@@ -372,7 +373,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3847487455
+  GlobalObjectIdHash: 3106049744
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -463,6 +464,18 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   displayName: Karaoke mic
   heavyMass: 15
+--- !u!114 &1703092927935654025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7915698113838328428}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 291db31582184233be29eb1860c07fbe, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BarOwner.Events.ShowStage
 --- !u!114 &2460035151673249993
 MonoBehaviour:
   m_ObjectHideFlags: 0
