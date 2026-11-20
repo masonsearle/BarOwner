@@ -152,7 +152,7 @@ namespace BarOwner.UI
 
             if (!_active)
             {
-                if (kb.bKey.wasPressedThisFrame && PlayerMotor.LocalPlayer != null && !GameMenus.AnyOpen) TryEnter();
+                if (kb.bKey.wasPressedThisFrame && PlayerMotor.LocalPlayer != null && !GameMenus.AnyOpen && !Games.Minigame.Active) TryEnter();
                 return;
             }
 

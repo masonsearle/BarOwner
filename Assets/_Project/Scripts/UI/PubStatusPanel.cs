@@ -48,7 +48,7 @@ namespace BarOwner.UI
             if (kb != null && kb.iKey.wasPressedThisFrame && !Cursor.visible) _hidden = !_hidden;
 
             bool live = PubLedger.Instance != null && PubLedger.Instance.IsSpawned;
-            if (panel != null) panel.SetActive(live && !_hidden && !Cursor.visible);
+            if (panel != null) panel.SetActive(live && !_hidden && !Cursor.visible && !Games.Minigame.Active);
             if (!live || Time.unscaledTime < _nextRefresh) return;
             _nextRefresh = Time.unscaledTime + refreshSeconds;
 

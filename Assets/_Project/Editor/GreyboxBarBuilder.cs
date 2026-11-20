@@ -83,6 +83,7 @@ namespace BarOwner.EditorTools
 
             GameObject lobbyCamera = BuildPub(mats, glassPrefab, kegPrefab, customerPrefab, staffPrefab, decorPrefabs);
             BuildKitchenManager();
+            BuildMinigameCamera();
             BuildNetworkManager(playerPrefab, prefabList);
             BuildHud(lobbyCamera);
 
@@ -604,6 +605,13 @@ namespace BarOwner.EditorTools
             SetRef(customer, "heldPint", pint);
             SetRef(customer, "heldPintRenderer", pintRenderer);
             SetRef(customer, "mealVisual", meal);
+            // A pool cue in the hand while they play (grip at the origin, up along Y).
+            var heldCue = new GameObject("HeldCue");
+            heldCue.transform.SetParent(visual, false);
+            heldCue.transform.localPosition = new Vector3(0.3f, 1.0f, 0.15f);
+            Primitive(PrimitiveType.Cylinder, "Shaft", heldCue.transform, new Vector3(0f, 0.375f, 0f), new Vector3(0.022f, 0.725f, 0.022f), m.Wood, keepCollider: false);
+            heldCue.SetActive(false);
+            SetRef(customer, "heldCue", heldCue);
             SetRef(customer, "mealFood", mealFood.GetComponent<Renderer>());
 
             SetLayerRecursive(root, GameLayers.NpcIndex);
@@ -747,6 +755,7 @@ namespace BarOwner.EditorTools
             SetRef(hud, "moneyGainText", moneyGain);
 
             BuildStatusAndAlerts(canvasGo.transform, font);
+            BuildPoolHud(canvasGo.transform, font);
             BuildTalkPanel(canvasGo.transform, font);
             BuildLaptopScreen(canvasGo.transform, font);
             BuildBuildModeUI(canvasGo.transform, font);

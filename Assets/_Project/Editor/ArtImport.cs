@@ -14,6 +14,9 @@ namespace BarOwner.EditorTools
         public const string CharactersDir = "Assets/_Project/Art/Characters";
         public const string PropsDir = "Assets/_Project/Art/Props";
 
+        /// <summary>Clips that play once (the code holds the pose for about the clip's length). Everything else loops.</summary>
+        public static readonly string[] OneShotClips = { "Pool_Shoot", "Darts_Throw", "Shove" };
+
         private bool IsCharacter => assetPath.StartsWith(CharactersDir + "/") && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
         private bool IsProp => assetPath.StartsWith(PropsDir + "/") && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
 
@@ -47,7 +50,8 @@ namespace BarOwner.EditorTools
             if (clips == null || clips.Length == 0) return;
             foreach (var clip in clips)
             {
-                clip.loopTime = true;
+                string n = clip.name.Contains("|") ? clip.name.Substring(clip.name.LastIndexOf('|') + 1) : clip.name;
+                clip.loopTime = System.Array.IndexOf(OneShotClips, n) < 0;
                 clip.lockRootRotation = true;        // Root Transform Rotation: Bake Into Pose
                 clip.keepOriginalOrientation = true;
                 clip.lockRootHeightY = true;         // Root Transform Position (Y): Bake Into Pose, Based Upon Original

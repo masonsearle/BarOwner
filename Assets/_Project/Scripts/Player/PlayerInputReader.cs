@@ -14,7 +14,7 @@ namespace BarOwner.Player
         private InputAction _move, _look, _jump, _sprint, _grab, _interact;
 
         /// <summary>True when the local player should respond to gameplay input (cursor captured).</summary>
-        public bool GameplayActive => isActiveAndEnabled && !GameMenus.AnyOpen && Cursor.lockState == CursorLockMode.Locked;
+        public bool GameplayActive => isActiveAndEnabled && !GameMenus.AnyOpen && Cursor.lockState == CursorLockMode.Locked && !Games.Minigame.Active;
 
         public Vector2 Move => GameplayActive && _move != null ? _move.ReadValue<Vector2>() : Vector2.zero;
         public Vector2 Look => GameplayActive && _look != null ? _look.ReadValue<Vector2>() : Vector2.zero;

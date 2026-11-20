@@ -407,6 +407,7 @@ namespace BarOwner.Customers
             {
                 if (s.Occupant != c || s.Seat == null) continue;
                 var p = s.Seat.GetComponentInParent<Placeable>();
+                if (p != null && !p.IsDecor && p.Furniture == FurnitureType.PoolTable) return 0; // watching spots: they stand
                 return (byte)(p != null && !p.IsDecor && p.Furniture == FurnitureType.Stool ? 2 : 1);
             }
             return 1;

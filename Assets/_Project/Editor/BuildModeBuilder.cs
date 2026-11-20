@@ -156,6 +156,7 @@ namespace BarOwner.EditorTools
                         foreach (var p in new[] { new Vector3(0f, 0f, 1.3f), new Vector3(0f, 0f, -1.3f), new Vector3(1.9f, 0f, 0f), new Vector3(-1.9f, 0f, 0f) })
                             Seat(p).localRotation = Quaternion.LookRotation(-p);
                         navBlockers = new[] { box };
+                        BuildPoolGame(root, m); // balls, cushions, cue: the playable game (M14 phase 2)
                         break;
                     }
                     case FurnitureType.PicnicTable:

@@ -186,7 +186,7 @@ namespace BarOwner.Customers
         private float _tripStarted;
         private Transform _toilet;
         private bool _complainedNoLoo;
-        private enum Activity { None, Darts, FruitMachine }
+        private enum Activity { None, Darts, FruitMachine, Pool, WatchPool }
         private Activity _activity;
         private float _nextActivityAction;
         private int _activityCount;
@@ -266,8 +266,10 @@ namespace BarOwner.Customers
             _seed.OnValueChanged += OnLookChanged;
             _type.OnValueChanged += OnTypeChanged;
             _regularName.OnValueChanged += OnNameChanged;
+            _pose.OnValueChanged += (_, _) => RefreshVisuals();
             ApplyLook();
             if (model != null && heldPint != null) model.Attach(heldPint.transform); // in the hand of whichever body is shown
+            if (model != null && heldCue != null) model.Attach(heldCue.transform);
             RefreshVisuals();
 
             if (IsServer)
@@ -356,7 +358,7 @@ namespace BarOwner.Customers
 
         private void Update()
         {
-            if (IsServer && IsSpawned && _director != null) { ServerTick(); ServerSeatSnap(); }
+            if (IsServer && IsSpawned && _director != null) { ServerTick(); ServerSeatSnap(); ServerPoseTick(); }
             ClientTick();
         }
 
@@ -694,6 +696,8 @@ namespace BarOwner.Customers
 
         private bool MaybeStartActivity()
         {
+            if (TryStartPool()) return true;
+
             float darts = _type.Value switch
             {
                 CustomerType.Lad => 0.4f, CustomerType.SportsFan => 0.35f, CustomerType.Student => 0.3f,
@@ -734,6 +738,7 @@ namespace BarOwner.Customers
 
         private void UpdateActivity()
         {
+            if (_activity == Activity.Pool || _activity == Activity.WatchPool) { UpdatePool(); return; }
             if (!Arrived() || Time.time < _nextActivityAction) return;
 
             if (_activity == Activity.Darts)
@@ -776,6 +781,7 @@ namespace BarOwner.Customers
         private void EndActivity(bool goBackToSeat)
         {
             if (_activity == Activity.None) return;
+            if (_activity == Activity.Pool || _activity == Activity.WatchPool) EndPool();
             if (_activity == Activity.Darts) DartBoard.Instance?.ServerRelease(this);
             if (_machine != null) _machine.ServerRelease(this);
             _machine = null;
@@ -1420,6 +1426,7 @@ namespace BarOwner.Customers
             }
 
             ClientFoodVisuals();
+            ClientPoolVisuals();
             bool waitingForFood = _food.Value != Kitchen.DishType.None;
             bool waiting = _state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable;
             if (patienceRoot != null && waitingForFood && !waiting && !patienceRoot.activeSelf) patienceRoot.SetActive(true);
@@ -1483,7 +1490,7 @@ namespace BarOwner.Customers
                 patienceRoot.SetActive(_state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable);
 
             bool holding = _holding.Value != DrinkType.None;
-            if (heldPint != null) heldPint.SetActive(holding);
+            if (heldPint != null) heldPint.SetActive(holding && !PoolPosing); // the cue's in their hand
             if (holding && heldPintRenderer != null)
             {
                 heldPintRenderer.GetPropertyBlock(_props);

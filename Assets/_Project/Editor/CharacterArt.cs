@@ -59,6 +59,19 @@ namespace BarOwner.EditorTools
                 }
                 if (names[i] == NpcModel.StandIdle) machine.defaultState = state;
             }
+            // Every other clip in the file becomes a state too (named after the clip), so new animations from the art
+            // chat (Pool_Aim, Cheer, Cook_Loop...) are there for NpcModel.SetOverride without touching this code.
+            int extra = 0;
+            foreach (var clip in clips)
+            {
+                string stateName = clip.name.Contains("|") ? clip.name.Substring(clip.name.LastIndexOf('|') + 1) : clip.name;
+                if (System.Array.IndexOf(names, stateName) >= 0) continue;
+                bool exists = false;
+                foreach (var s in machine.states) if (s.state.name == stateName) { exists = true; break; }
+                if (exists) continue;
+                var state = machine.AddState(stateName, new Vector3(560f, 60f * extra++, 0f));
+                state.motion = clip;
+            }
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
             _npcController = controller;

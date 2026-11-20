@@ -47,6 +47,7 @@ namespace BarOwner.Characters
 
         // State from the owner.
         private bool _holding, _seated, _stool, _pouring, _sips = true;
+        private string _override;
         private string _current;
         private Vector3 _lastPosition;
         private float _speed;
@@ -236,6 +237,12 @@ namespace BarOwner.Characters
             _sips = sips;
         }
 
+        /// <summary>
+        /// Play this state instead of the usual pick (pool shots, cheering, cooking...). Null clears it. Ignored if the
+        /// controller has no such clip yet, so code can ask for animations before the art exists.
+        /// </summary>
+        public void SetOverride(string state) => _override = string.IsNullOrEmpty(state) ? null : state;
+
         private void Update()
         {
             Vector3 p = transform.position;
@@ -255,6 +262,7 @@ namespace BarOwner.Characters
             else if (_seated) want = _stool ? (_holding ? SitStoolDrink : SitStoolIdle) : (_holding ? SitDrink : SitIdle);
             else if (_walking) want = _holding ? WalkCarryPint : Walk;
             else want = _holding ? (_sips ? StandHoldPint : StandCarryPint) : StandIdle;
+            if (_override != null && _animator.HasState(0, Animator.StringToHash(_override))) want = _override;
 
             _animator.SetFloat(SpeedId, _speed);
             _animator.SetFloat(WalkSpeedId, Mathf.Clamp(_speed / walkClipSpeed, 0.6f, 2f));
