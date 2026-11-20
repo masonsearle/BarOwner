@@ -22,7 +22,7 @@ namespace BarOwner.UI
     /// </summary>
     public class BuildMode : MonoBehaviour
     {
-        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms, Floors }
+        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms, Floors, Kitchen }
 
         private static BuildMode _instance;
 
@@ -46,6 +46,7 @@ namespace BarOwner.UI
         [SerializeField] private Button decorTab;
         [SerializeField] private Button roomsTab;
         [SerializeField, Tooltip("Floor finishes and outdoor surfaces.")] private Button floorsTab;
+        [SerializeField, Tooltip("Kitchen kit: fridge, fryer, grill, oven, pass, menu board.")] private Button kitchenTab;
         [SerializeField] private Button closeButton;
         [SerializeField] private Text statusText;
 
@@ -115,6 +116,7 @@ namespace BarOwner.UI
             decorTab.onClick.AddListener(() => SetTab(Tab.Decor));
             roomsTab.onClick.AddListener(() => SetTab(Tab.Rooms));
             floorsTab.onClick.AddListener(() => SetTab(Tab.Floors));
+            if (kitchenTab != null) kitchenTab.onClick.AddListener(() => SetTab(Tab.Kitchen));
             closeButton.onClick.AddListener(Exit);
             RoomPainter.Changed += MarkOverlayDirty;
             RoomBuilder.Changed += MarkOverlayDirty;
@@ -279,18 +281,27 @@ namespace BarOwner.UI
             decorTab.GetComponent<Image>().color = tab == Tab.Decor ? TabOn : TabOff;
             roomsTab.GetComponent<Image>().color = tab == Tab.Rooms ? TabOn : TabOff;
             floorsTab.GetComponent<Image>().color = tab == Tab.Floors ? TabOn : TabOff;
+            if (kitchenTab != null) kitchenTab.GetComponent<Image>().color = tab == Tab.Kitchen ? TabOn : TabOff;
 
-            for (int i = catalogueContent.childCount - 1; i >= 0; i--) Destroy(catalogueContent.GetChild(i).gameObject);
+            for (int i = catalogueContent.childCount - 1; i >= 0; i--)
+            {
+                var old = catalogueContent.GetChild(i).gameObject;
+                old.SetActive(false); // Destroy happens at the end of the frame; don't count it when sizing the new row
+                Destroy(old);
+            }
             switch (tab)
             {
                 case Tab.Furniture:
                 case Tab.Walls:
                 case Tab.Bar:
                 case Tab.FitOut:
+                case Tab.Kitchen:
                     foreach (var type in FurnitureCatalog.All)
                     {
                         var kind = FurnitureCatalog.Placement(type);
-                        bool listed = tab == Tab.Walls ? kind == PlacementKind.Structure
+                        bool listed = tab == Tab.Kitchen ? FurnitureCatalog.IsKitchen(type)
+                            : FurnitureCatalog.IsKitchen(type) ? false
+                            : tab == Tab.Walls ? kind == PlacementKind.Structure
                             : tab == Tab.Bar ? FurnitureCatalog.IsBarItem(type)
                             : tab == Tab.FitOut ? kind == PlacementKind.Facility || (kind == PlacementKind.WallMount && type != FurnitureType.Dartboard)
                             : kind == PlacementKind.Furniture || type == FurnitureType.Dartboard;
@@ -339,6 +350,23 @@ namespace BarOwner.UI
             b.gameObject.SetActive(true);
             b.GetComponentInChildren<Text>().text = label;
             b.onClick.AddListener(() => onClick());
+            FitItems();
+        }
+
+        /// <summary>The row doesn't scroll: squeeze the buttons narrower when a tab has more than fit.</summary>
+        private void FitItems()
+        {
+            int n = 0;
+            foreach (Transform child in catalogueContent) if (child.gameObject.activeSelf) n++;
+            if (n == 0) return;
+            float spacing = catalogueContent.GetComponent<HorizontalOrVerticalLayoutGroup>() is { } g ? g.spacing : 10f;
+            float full = ((RectTransform)buttonTemplate.transform).sizeDelta.x;
+            float width = Mathf.Min(full, (catalogueContent.rect.width - spacing * (n - 1)) / n);
+            foreach (Transform child in catalogueContent)
+            {
+                var rt = (RectTransform)child;
+                rt.sizeDelta = new Vector2(width, rt.sizeDelta.y);
+            }
         }
 
         // ---------------------------------------------------------------- holding something

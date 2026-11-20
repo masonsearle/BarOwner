@@ -706,6 +706,7 @@ namespace BarOwner.EditorTools
             var decorTab = MakeButton("Decor", panel.transform, new Vector2(-155f, 80f), new Vector2(110f, 40f), 20);
             var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-40f, 80f), new Vector2(110f, 40f), 20);
             var floorsTab = MakeButton("Floors/Walls", panel.transform, new Vector2(75f, 80f), new Vector2(110f, 40f), 17);
+            var kitchenTab = MakeButton("Kitchen", panel.transform, new Vector2(190f, 80f), new Vector2(110f, 40f), 20);
             var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
             MakeText("Help", new Vector2(450f, 80f), new Vector2(580f, 40f), 13, TextAnchor.MiddleRight).text =
@@ -736,6 +737,7 @@ namespace BarOwner.EditorTools
             SetRef(mode, "fitOutTab", fitOutTab);
             SetRef(mode, "roomsTab", roomsTab);
             SetRef(mode, "floorsTab", floorsTab);
+            SetRef(mode, "kitchenTab", kitchenTab);
             SetRef(mode, "ghostOk", _ghostOk);
             SetRef(mode, "ghostBad", _ghostBad);
             SetRef(mode, "ghostPlan", _ghostPlan);
