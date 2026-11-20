@@ -1420,7 +1420,7 @@ namespace BarOwner.Customers
             }
 
             ClientFoodVisuals();
-            bool waitingForFood = _food.Value != DishType.None;
+            bool waitingForFood = _food.Value != Kitchen.DishType.None;
             bool waiting = _state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable;
             if (patienceRoot != null && waitingForFood && !waiting && !patienceRoot.activeSelf) patienceRoot.SetActive(true);
             if (patienceRoot != null && !waitingForFood && !waiting && patienceRoot.activeSelf) patienceRoot.SetActive(false);
