@@ -171,7 +171,7 @@ namespace BarOwner.Customers
         /// <summary>Watching a game: cheer a pot or groan at a foul.</summary>
         public void ServerCrowdReact(bool cheer, string line)
         {
-            if (_activity == Activity.Pool) return;
+            if (_activity == Activity.Pool || _activity == Activity.Perform) return;
             if (line != null) ReactRpc(Chatter.Slur(line, _drunk.Value));
             if (_pose.Value == PoseNone && !_snapped)
             {
@@ -211,6 +211,9 @@ namespace BarOwner.Customers
                 PoseGroan => "Groan",
                 6 => "Darts_Aim",
                 7 => "Darts_Throw",
+                PoseDance => "Dance",
+                PoseSing => "Sing",
+                PoseQuizWrite => "Quiz_Write",
                 _ => null,
             });
         }

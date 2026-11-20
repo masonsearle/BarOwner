@@ -186,7 +186,7 @@ namespace BarOwner.Customers
         private float _tripStarted;
         private Transform _toilet;
         private bool _complainedNoLoo;
-        private enum Activity { None, FruitMachine, Pool, WatchPool, DartsGame, WatchDarts }
+        private enum Activity { None, FruitMachine, Pool, WatchPool, DartsGame, WatchDarts, Show, Perform }
         private Activity _activity;
         private float _nextActivityAction;
         private int _activityCount;
@@ -696,6 +696,7 @@ namespace BarOwner.Customers
 
         private bool MaybeStartActivity()
         {
+            if (TryStartShow()) return true; // tonight's show first
             if (TryStartPool()) return true;
 
             if (TryStartDarts()) return true;
@@ -726,6 +727,8 @@ namespace BarOwner.Customers
         {
             if (_activity == Activity.Pool || _activity == Activity.WatchPool) { UpdatePool(); return; }
             if (_activity == Activity.DartsGame || _activity == Activity.WatchDarts) { UpdateDarts(); return; }
+            if (_activity == Activity.Show) { UpdateShow(); return; }
+            if (_activity == Activity.Perform) { UpdatePerform(); return; }
             if (!Arrived() || Time.time < _nextActivityAction) return;
 
             if (_activity == Activity.FruitMachine)
@@ -747,6 +750,7 @@ namespace BarOwner.Customers
             if (_activity == Activity.None) return;
             if (_activity == Activity.Pool || _activity == Activity.WatchPool) EndPool();
             if (_activity == Activity.DartsGame || _activity == Activity.WatchDarts) EndDarts();
+            if (_activity == Activity.Show || _activity == Activity.Perform) EndShows();
             if (_machine != null) _machine.ServerRelease(this);
             _machine = null;
             _activity = Activity.None;

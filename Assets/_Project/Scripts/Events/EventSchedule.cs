@@ -20,10 +20,13 @@ namespace BarOwner.Events
         public static EventSchedule Instance { get; private set; }
 
         [SerializeField] private Light[] barLights;
+        [SerializeField, Tooltip("The floating board above tonight's stage (question, now singing, the score...).")] private GameObject showBoard;
+        [SerializeField] private UnityEngine.UI.Text showBoardText;
 
         // 7 weekdays × 3 bits each, packed into one int so it syncs and saves trivially.
         private readonly NetworkVariable<int> _schedule = new(0);
         private readonly NetworkVariable<ThemeNight> _tonight = new(ThemeNight.None);
+        private readonly NetworkVariable<NetworkObjectReference> _anchor = new();
 
         private Color[] _originalColours;
 
@@ -90,22 +93,78 @@ namespace BarOwner.Events
             }
 
             if (cost > 0) PubLedger.Instance?.ServerRecordEntertainment(cost);
+            _anchor.Value = needs.HasValue ? new NetworkObjectReference(FindInBarRoom(needs.Value).NetworkObject) : default;
             _tonight.Value = planned;
             DayClock.Instance?.ServerAnnounce($"Tonight: {ThemeNights.Name(planned)}!", 3.5f);
         }
 
         public void ServerOnDayEnded()
         {
-            if (IsServer) _tonight.Value = ThemeNight.None;
+            if (IsServer) { _tonight.Value = ThemeNight.None; _anchor.Value = default; }
         }
 
-        private static bool HasInBarRoom(DecorType type)
+        private static bool HasInBarRoom(DecorType type) => FindInBarRoom(type) != null;
+
+        private static DecorItem FindInBarRoom(DecorType type)
         {
             foreach (var item in DecorItem.All)
                 if (item != null && item.IsSpawned && item.Type == type && item.IsInPublicArea &&
                     !item.GetComponent<Grabbable>().IsHeld)
-                    return true;
-            return false;
+                    return item;
+            return null;
+        }
+
+        // ---------------------------------------------------------------- tonight's stage (everyone)
+
+        /// <summary>The kit tonight's show happens at (mic stand, amp, telly). Null on a normal night.</summary>
+        public DecorItem Anchor => _anchor.Value.TryGet(out NetworkObject obj) && obj != null ? obj.GetComponent<DecorItem>() : null;
+
+        /// <summary>The stage, on the floor.</summary>
+        public Vector3 StagePosition
+        {
+            get
+            {
+                var a = Anchor;
+                if (a == null) return transform.position;
+                return a.transform.position; // decor roots sit on the floor
+            }
+        }
+
+        /// <summary>Which way the audience is from the stage (the kit faces -Z).</summary>
+        public Vector3 AudienceDirection
+        {
+            get
+            {
+                var a = Anchor;
+                Vector3 f = a != null ? -a.transform.forward : Vector3.forward;
+                f.y = 0f;
+                return f.sqrMagnitude > 0.001f ? f.normalized : Vector3.forward;
+            }
+        }
+
+        /// <summary>A spot in the crowd in front of the stage (spread by seed), facing it.</summary>
+        public Vector3 CrowdSpot(int seed, out Vector3 facing, float minRadius = 1.7f, float maxRadius = 3.8f)
+        {
+            int s = Mathf.Abs(seed);
+            float angle = ((s % 13) / 12f - 0.5f) * 120f;
+            float radius = Mathf.Lerp(minRadius, maxRadius, ((s / 13) % 7) / 6f);
+            Vector3 dir = Quaternion.AngleAxis(angle, Vector3.up) * AudienceDirection;
+            Vector3 p = StagePosition + dir * radius;
+            facing = StagePosition - p;
+            facing.y = 0f;
+            return p;
+        }
+
+        private void Update()
+        {
+            if (showBoard == null) return;
+            var show = TonightShow.Current;
+            string text = show != null ? show.BoardText : null;
+            bool on = !string.IsNullOrEmpty(text) && Anchor != null;
+            if (showBoard.activeSelf != on) showBoard.SetActive(on);
+            if (!on) return;
+            showBoard.transform.position = Anchor.transform.position + Vector3.up * 2.35f;
+            if (showBoardText != null && showBoardText.text != text) showBoardText.text = text;
         }
 
         // ---------------------------------------------------------------- lighting (everyone)

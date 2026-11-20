@@ -28,6 +28,7 @@ namespace BarOwner.Events
         /// <summary>Decor that has to be in the bar room for the night to go ahead.</summary>
         public static DecorType? Requires(ThemeNight t) => t switch
         {
+            ThemeNight.Quiz => DecorType.MicStand, // the quizmaster's mic
             ThemeNight.Karaoke => DecorType.MicStand,
             ThemeNight.LiveMusic => DecorType.Amplifier,
             ThemeNight.Sports => DecorType.Television,

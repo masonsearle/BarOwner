@@ -406,7 +406,9 @@ namespace BarOwner.EditorTools
             SetRefs(atmosphere.AddComponent<Atmosphere>(), "barLights", lights);
             var scheduler = new GameObject("EventSchedule");
             scheduler.AddComponent<NetworkObject>();
-            SetRefs(scheduler.AddComponent<EventSchedule>(), "barLights", lights);
+            var schedule = scheduler.AddComponent<EventSchedule>();
+            SetRefs(schedule, "barLights", lights);
+            BuildShows(scheduler, schedule);
         }
 
         private static void BuildFrontOfHouseFittings(Palette m, List<Light> publicLights)

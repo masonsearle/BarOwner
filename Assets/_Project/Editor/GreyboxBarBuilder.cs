@@ -71,8 +71,9 @@ namespace BarOwner.EditorTools
             GameObject[] decorPrefabs = BuildDecorPrefabs(mats);
             GameObject[] furniturePrefabs = BuildFurniturePrefabs(mats, glassPrefab);
             _spillPrefab = BuildSpillPrefab(mats);
+            _performerPrefab = BuildPerformerPrefab(mats);
             NetworkPrefabsList prefabList = GetOrCreatePrefabList();
-            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab, foodPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
+            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab, foodPrefab, _performerPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
             {
                 if (prefabList.Contains(prefab)) continue;
                 prefabList.Add(new NetworkPrefab { Prefab = prefab });
@@ -304,6 +305,8 @@ namespace BarOwner.EditorTools
 
                 AddNetworkPhysics(root, mass, DecorCatalog.Name(type));
                 if (type == DecorType.FruitMachine) BuildFruitMachineFace(root);
+                // Tonight's stage kit: E runs the quiz / karaoke / band / match when it's the night for it.
+                if (type is DecorType.MicStand or DecorType.Amplifier or DecorType.Television) root.AddComponent<ShowStage>();
                 MakeDecorPlaceable(root);
                 var item = root.AddComponent<DecorItem>();
                 var so = new SerializedObject(item);
@@ -756,6 +759,7 @@ namespace BarOwner.EditorTools
 
             BuildStatusAndAlerts(canvasGo.transform, font);
             BuildMinigameHud(canvasGo.transform, font);
+            BuildKaraokeLanes(canvasGo.transform, font);
             BuildTalkPanel(canvasGo.transform, font);
             BuildLaptopScreen(canvasGo.transform, font);
             BuildBuildModeUI(canvasGo.transform, font);
