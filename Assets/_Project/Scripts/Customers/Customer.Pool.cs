@@ -27,6 +27,7 @@ namespace BarOwner.Customers
         /// <summary>Bent over the table lining up a shot (the spectator camera goes over their shoulder).</summary>
         public bool IsLiningUpPoolShot => _pose.Value == PoseAim;
         private bool PoolPosing => _pose.Value >= PoseCue && _pose.Value <= PoseShoot;
+        private bool HandsBusy => PoolPosing || _pose.Value == 6 || _pose.Value == 7; // pool, or darts (Customer.Darts)
 
         /// <summary>How much they fancy a game (lads and sports fans love it).</summary>
         public float PoolKeenness => (_type.Value switch
@@ -149,9 +150,9 @@ namespace BarOwner.Customers
 
         // ---------------------------------------------------------------- reactions (server, called by the table)
 
-        public void ServerPoolLine(string line) => ReactRpc(Chatter.Slur(line, _drunk.Value));
+        public void ServerGameLine(string line) => ReactRpc(Chatter.Slur(line, _drunk.Value));
 
-        public void ServerPoolResult(bool won, bool againstPlayer)
+        public void ServerGameResult(bool won, bool againstPlayer)
         {
             _pose.Value = won ? PoseCheer : PoseGroan;
             _poseUntil = Time.time + 2.5f;
@@ -168,7 +169,7 @@ namespace BarOwner.Customers
         }
 
         /// <summary>Watching a game: cheer a pot or groan at a foul.</summary>
-        public void ServerPoolCrowd(bool cheer, string line)
+        public void ServerCrowdReact(bool cheer, string line)
         {
             if (_activity == Activity.Pool) return;
             if (line != null) ReactRpc(Chatter.Slur(line, _drunk.Value));
@@ -182,7 +183,9 @@ namespace BarOwner.Customers
         /// <summary>SERVER: a cheer/groan pulse finished while they're not playing.</summary>
         private void ServerPoseTick()
         {
-            if (_activity != Activity.Pool && _pose.Value != PoseNone && Time.time > _poseUntil) _pose.Value = PoseNone;
+            // Pulses (a strike, a throw, a cheer) end on their own; held poses are ended by whatever set them.
+            bool pulse = _pose.Value == PoseCheer || _pose.Value == PoseGroan || _pose.Value == 7 || (_pose.Value == PoseShoot && _activity != Activity.Pool);
+            if (pulse && Time.time > _poseUntil) _pose.Value = _activity == Activity.Pool ? PoseCue : PoseNone;
         }
 
         private void EndPool()
@@ -206,6 +209,8 @@ namespace BarOwner.Customers
                 PoseShoot => "Pool_Shoot",
                 PoseCheer => "Cheer",
                 PoseGroan => "Groan",
+                6 => "Darts_Aim",
+                7 => "Darts_Throw",
                 _ => null,
             });
         }

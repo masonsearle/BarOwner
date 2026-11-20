@@ -755,7 +755,7 @@ namespace BarOwner.EditorTools
             SetRef(hud, "moneyGainText", moneyGain);
 
             BuildStatusAndAlerts(canvasGo.transform, font);
-            BuildPoolHud(canvasGo.transform, font);
+            BuildMinigameHud(canvasGo.transform, font);
             BuildTalkPanel(canvasGo.transform, font);
             BuildLaptopScreen(canvasGo.transform, font);
             BuildBuildModeUI(canvasGo.transform, font);

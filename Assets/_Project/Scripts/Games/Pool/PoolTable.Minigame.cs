@@ -50,7 +50,7 @@ namespace BarOwner.Games.Pool
             Vector2 cue = LocalOf(balls[PoolRules.Cue].position);
             Vector2 to = new Vector2(PoolRules.FootSpotX, 0f) - cue;
             _aimYaw = Mathf.Atan2(to.y, to.x) * Mathf.Rad2Deg;
-            if (PoolHud.Instance != null) PoolHud.Instance.Show(true);
+            if (MinigameHud.Instance != null) MinigameHud.Instance.Show(true);
         }
 
         private void LeaveMinigame()
@@ -58,7 +58,7 @@ namespace BarOwner.Games.Pool
             Minigame.Exit(this);
             _view = View.None;
             ShowAimVisuals(false);
-            if (PoolHud.Instance != null) PoolHud.Instance.Show(false);
+            if (MinigameHud.Instance != null) MinigameHud.Instance.Show(false);
         }
 
         private void MinigameUpdate()
@@ -205,9 +205,9 @@ namespace BarOwner.Games.Pool
         [Rpc(SendTo.Everyone)]
         private void PotFxRpc(byte ball)
         {
-            if (!Minigame.IsOwnedBy(this) || PoolHud.Instance == null) return;
+            if (!Minigame.IsOwnedBy(this) || MinigameHud.Instance == null) return;
             string what = ball == PoolRules.Cue ? "In-off! The white's gone down" : ball == PoolRules.Black ? "The black's down!" : PoolRules.GroupOf(ball) == BallGroup.Reds ? "Red down" : "Yellow down";
-            PoolHud.Instance.Toast(what);
+            MinigameHud.Instance.Toast(what);
         }
 
         /// <summary>The cue thrusts through the white when anyone shoots (players don't have a cue in their hands yet).</summary>
@@ -288,7 +288,7 @@ namespace BarOwner.Games.Pool
 
         private void UpdateHud()
         {
-            var hud = PoolHud.Instance;
+            var hud = MinigameHud.Instance;
             if (hud == null) return;
             string Side(int s)
             {

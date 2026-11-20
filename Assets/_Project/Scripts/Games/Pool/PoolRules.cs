@@ -16,31 +16,6 @@ namespace BarOwner.Games.Pool
     /// <summary>Who's on which colour (British pub pool: reds and yellows, then the black).</summary>
     public enum BallGroup : byte { Open = 0, Reds = 1, Yellows = 2 }
 
-    /// <summary>A player or customer in a game.</summary>
-    public struct PoolSeat : INetworkSerializable, IEquatable<PoolSeat>
-    {
-        public const byte Empty = 0, Player = 1, Customer = 2;
-
-        public byte Kind;
-        public ulong Id;   // client id for a player, NetworkObjectId for a customer
-        public FixedString32Bytes Name;
-
-        public bool IsEmpty => Kind == Empty;
-        public bool IsPlayer => Kind == Player;
-        public bool IsCustomer => Kind == Customer;
-
-        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
-        {
-            s.SerializeValue(ref Kind);
-            s.SerializeValue(ref Id);
-            s.SerializeValue(ref Name);
-        }
-
-        public bool Equals(PoolSeat o) => Kind == o.Kind && Id == o.Id && Name.Equals(o.Name);
-        public override bool Equals(object obj) => obj is PoolSeat o && Equals(o);
-        public override int GetHashCode() => (int)Id ^ Kind;
-    }
-
     /// <summary>
     /// The table's geometry, in the table's local space (x along the length, z across, origin on the floor under
     /// the middle of the cloth). A 7 ft-ish pub table with slightly chunky balls.

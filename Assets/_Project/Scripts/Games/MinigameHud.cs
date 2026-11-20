@@ -1,12 +1,12 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace BarOwner.Games.Pool
+namespace BarOwner.Games
 {
-    /// <summary>The pool minigame's overlay: score line, last call, controls, power bar, and a pop-up for pots.</summary>
-    public class PoolHud : MonoBehaviour
+    /// <summary>The overlay every minigame shares: score line, last call, controls, a meter (power/steadiness), and a pop-up.</summary>
+    public class MinigameHud : MonoBehaviour
     {
-        public static PoolHud Instance { get; private set; }
+        public static MinigameHud Instance { get; private set; }
 
         [SerializeField] private GameObject root;
         [SerializeField] private Text header;
@@ -16,6 +16,7 @@ namespace BarOwner.Games.Pool
         [SerializeField] private RectTransform powerFill;
         [SerializeField] private Image powerImage;
         [SerializeField] private Text toast;
+        [SerializeField] private Text meterLabel;
 
         private float _toastUntil;
 
@@ -37,8 +38,9 @@ namespace BarOwner.Games.Pool
         }
 
         /// <summary>power &lt; 0 hides the bar.</summary>
-        public void Set(string headerText, string messageText, string hintText, float power)
+        public void Set(string headerText, string messageText, string hintText, float power, string meterName = "POWER")
         {
+            if (meterLabel != null && meterLabel.text != meterName) meterLabel.text = meterName;
             if (header != null && header.text != headerText) header.text = headerText;
             if (message != null && message.text != messageText) message.text = messageText;
             if (hint != null && hint.text != hintText) hint.text = hintText;
@@ -46,7 +48,8 @@ namespace BarOwner.Games.Pool
             if (power >= 0f && powerFill != null)
             {
                 powerFill.localScale = new Vector3(Mathf.Clamp01(power), 1f, 1f);
-                if (powerImage != null) powerImage.color = Color.Lerp(new Color(0.4f, 0.9f, 0.4f), new Color(1f, 0.3f, 0.2f), power);
+                float hot = meterName == "STEADY" ? 1f - power : power; // full steadiness is good, full power is the red end
+                if (powerImage != null) powerImage.color = Color.Lerp(new Color(0.4f, 0.9f, 0.4f), new Color(1f, 0.3f, 0.2f), hot);
             }
         }
 

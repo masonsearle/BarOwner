@@ -186,7 +186,7 @@ namespace BarOwner.Customers
         private float _tripStarted;
         private Transform _toilet;
         private bool _complainedNoLoo;
-        private enum Activity { None, Darts, FruitMachine, Pool, WatchPool }
+        private enum Activity { None, FruitMachine, Pool, WatchPool, DartsGame, WatchDarts }
         private Activity _activity;
         private float _nextActivityAction;
         private int _activityCount;
@@ -698,21 +698,7 @@ namespace BarOwner.Customers
         {
             if (TryStartPool()) return true;
 
-            float darts = _type.Value switch
-            {
-                CustomerType.Lad => 0.4f, CustomerType.SportsFan => 0.35f, CustomerType.Student => 0.3f,
-                CustomerType.Local => 0.2f, CustomerType.OfficeWorker => 0.15f, _ => 0.05f,
-            };
-            if (DartBoard.Available && Random.value < darts && DartBoard.Instance.ServerTryReserve(this, 50f))
-            {
-                _activity = Activity.Darts;
-                _activityCount = 0;
-                _activityLimit = Random.Range(1, 4) * 3; // one to three turns
-                _nextActivityAction = Time.time + 2f;
-                MoveTo(DartBoard.Instance.OchePosition + new Vector3(0f, 0f, Random.Range(-0.2f, 0.2f)));
-                if (Random.value < 0.4f) ReactRpc(Random.value < 0.5f ? "Fancy a game of darts?" : "Watch and learn.");
-                return true;
-            }
+            if (TryStartDarts()) return true;
 
             float fruit = _type.Value switch
             {
@@ -739,30 +725,8 @@ namespace BarOwner.Customers
         private void UpdateActivity()
         {
             if (_activity == Activity.Pool || _activity == Activity.WatchPool) { UpdatePool(); return; }
+            if (_activity == Activity.DartsGame || _activity == Activity.WatchDarts) { UpdateDarts(); return; }
             if (!Arrived() || Time.time < _nextActivityAction) return;
-
-            if (_activity == Activity.Darts)
-            {
-                var board = DartBoard.Instance;
-                if (board == null || !board.ServerIsReservedBy(this)) { EndActivity(goBackToSeat: true); return; }
-                FaceTowards(board.FacePosition - transform.position);
-                _nextActivityAction = Time.time + Random.Range(1.8f, 2.6f);
-
-                // Lads and sports fans fancy themselves; everyone's worse after a few.
-                float skill = 0.25f + 0.5f * (Mathf.Abs(_seed.Value % 1000) / 1000f)
-                              + (_type.Value is CustomerType.Lad or CustomerType.SportsFan ? 0.15f : 0f);
-                var (score, label, total, turnOver) = board.ServerNpcThrow(DisplayName.Split(' ')[0], skill, _drunk.Value);
-                _activityCount++;
-                if (turnOver)
-                    ReactRpc(Chatter.Slur(total == 180 ? "ONE HUNDRED AND EIGHTYYYY!"
-                        : total >= 100 ? $"Ton-{(total > 100 ? (total - 100).ToString() : "up")}! Get in!"
-                        : total < 20 ? "Rubbish darts, these."
-                        : $"{total}. Not bad.", _drunk.Value));
-                else if (score == 60 && Random.value < 0.6f) ReactRpc("Treble twenty!");
-                else if (score == 0 && Random.value < 0.5f) ReactRpc("Ah, the wall...");
-                if (_activityCount >= _activityLimit) EndActivity(goBackToSeat: true);
-                return;
-            }
 
             if (_activity == Activity.FruitMachine)
             {
@@ -782,7 +746,7 @@ namespace BarOwner.Customers
         {
             if (_activity == Activity.None) return;
             if (_activity == Activity.Pool || _activity == Activity.WatchPool) EndPool();
-            if (_activity == Activity.Darts) DartBoard.Instance?.ServerRelease(this);
+            if (_activity == Activity.DartsGame || _activity == Activity.WatchDarts) EndDarts();
             if (_machine != null) _machine.ServerRelease(this);
             _machine = null;
             _activity = Activity.None;
@@ -1490,7 +1454,7 @@ namespace BarOwner.Customers
                 patienceRoot.SetActive(_state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable);
 
             bool holding = _holding.Value != DrinkType.None;
-            if (heldPint != null) heldPint.SetActive(holding && !PoolPosing); // the cue's in their hand
+            if (heldPint != null) heldPint.SetActive(holding && !HandsBusy); // a cue or a dart in their hand
             if (holding && heldPintRenderer != null)
             {
                 heldPintRenderer.GetPropertyBlock(_props);

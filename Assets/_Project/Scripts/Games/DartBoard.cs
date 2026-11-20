@@ -1,6 +1,9 @@
 using System;
+using BarOwner.Bar;
 using BarOwner.Building;
+using BarOwner.Customers;
 using BarOwner.Day;
+using BarOwner.Economy;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using Unity.Collections;
@@ -30,13 +33,16 @@ namespace BarOwner.Games
         public override int GetHashCode() => Position.GetHashCode() ^ Score;
     }
 
+    public enum DartsState : byte { Idle = 0, Waiting = 1, Playing = 2, Over = 3 }
+
     /// <summary>
-    /// The dartboard (placed in build mode, one per pub). Stand behind the oche, look at the board and press E to throw:
-    /// the dart goes roughly where you're looking (with a bit of wobble). Three darts a turn, proper
-    /// dartboard scoring (trebles, doubles, bull), and the best turn of the night goes on the chalkboard.
-    /// Customers play too when nobody else is using it.
+    /// The dartboard (placed in build mode, one per pub): a game of 301, double out, as a minigame (M20).
+    /// Start a game (E), then a mate joins, a customer takes you on (often for a fiver) or you practise; customers
+    /// play each other and gather to watch. Three darts a visit; go below zero, leave 1 or finish off a non-double
+    /// and it's bust (back to where the visit started). The best visit of the night goes on the chalkboard.
+    /// Local cameras and aiming are in DartBoard.Minigame.cs, customers in DartBoard.Npc.cs.
     /// </summary>
-    public class DartBoard : NetworkBehaviour, IInteractable, ILongReach
+    public partial class DartBoard : NetworkBehaviour, IInteractable, ILongReach
     {
         public float Reach => ILongReach.MaxReach;
 
@@ -45,31 +51,56 @@ namespace BarOwner.Games
         private static readonly int[] Segments = { 20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5 };
 
         // Real board dimensions (metres from the centre).
-        private const float Bull = 0.00635f, OuterBull = 0.016f, TrebleIn = 0.099f, TrebleOut = 0.107f,
-                            DoubleIn = 0.162f, DoubleOut = 0.170f, BoardEdge = 0.225f;
+        public const float Bull = 0.00635f, OuterBull = 0.016f, TrebleIn = 0.099f, TrebleOut = 0.107f,
+                           DoubleIn = 0.162f, DoubleOut = 0.170f, BoardEdge = 0.225f;
+        public const int StartScore = 301;
 
         [SerializeField, Tooltip("Centre of the board face; forward points out of the board into the room.")] private Transform face;
         [SerializeField, Tooltip("Where you stand to throw (customers walk here).")] private Transform oche;
         [SerializeField] private GameObject[] dartVisuals;
         [SerializeField] private Text scoreText;
-        [SerializeField] private float minDistance = 1.8f;
-        [SerializeField] private float maxDistance = 3.4f;
-        [SerializeField, Tooltip("How far (m) a player's dart wanders from where they aimed.")] private float playerSpread = 0.035f;
+        [SerializeField, Tooltip("How far from the board you can be and still play (m).")] private float playRange = 5f;
+        [SerializeField, Tooltip("A customer's bet when they take you on.")] private int stakePence = 500;
+        [SerializeField] private float overSeconds = 7f;
+        [SerializeField, Tooltip("Pause between visits (lets the cameras breathe).")] private float visitGap = 1.6f;
 
         private NetworkList<DartHit> _hits;
         private readonly NetworkVariable<FixedString32Bytes> _thrower = new();
         private readonly NetworkVariable<int> _best = new();
         private readonly NetworkVariable<FixedString32Bytes> _bestName = new();
 
-        private float _nextThrowAllowed;
-        private float _playerUsedAt = -999f;
-        private object _reservedBy;
-        private float _reservedUntil;
+        private readonly NetworkVariable<DartsState> _state = new();
+        private readonly NetworkVariable<GameSeat> _a = new();
+        private readonly NetworkVariable<GameSeat> _b = new();
+        private readonly NetworkVariable<int> _leftA = new(StartScore);
+        private readonly NetworkVariable<int> _leftB = new(StartScore);
+        private readonly NetworkVariable<byte> _turn = new();
+        private readonly NetworkVariable<int> _visitStart = new(StartScore);
+        private readonly NetworkVariable<double> _nextVisitAt = new();
+        private readonly NetworkVariable<byte> _winner = new();
+        private readonly NetworkVariable<int> _stake = new();
+        private readonly NetworkVariable<FixedString128Bytes> _message = new();
+
+        // SERVER
+        private float _waitingSince, _overAt;
+        private bool _soughtChallenger;
+        private Customer _custA, _custB;
         private int _bestDay = -1;
 
-        public Vector3 OchePosition => oche != null ? oche.position : transform.position - transform.forward * 2.3f;
+        public Vector3 OchePosition => oche != null ? oche.position : transform.position + transform.forward * 2.37f;
         public Vector3 FacePosition => face != null ? face.position : transform.position;
+        public Vector3 FaceForward => face != null ? face.forward : transform.forward;
         public static bool Available => Instance != null && Instance.IsSpawned && PubZones.IsPublic(Instance.OchePosition + Vector3.up);
+
+        public DartsState State => _state.Value;
+        public bool IsPractice => _state.Value == DartsState.Playing && _b.Value.IsEmpty;
+        public int Turn => IsPractice ? 0 : _turn.Value;
+        public GameSeat SeatOf(int side) => side == 0 ? _a.Value : _b.Value;
+        public int Left(int side) => side == 0 ? _leftA.Value : _leftB.Value;
+        public int DartsThisVisit => _hits.Count >= 3 || _thrower.Value.ToString() != SeatOf(Turn).Name.ToString() ? 0 : _hits.Count;
+        public bool BetweenVisits => Now < _nextVisitAt.Value;
+        public string Message => _message.Value.ToString();
+        private static double Now => NetworkManager.Singleton != null ? NetworkManager.Singleton.ServerTime.Time : Time.timeAsDouble;
 
         private void Awake() => _hits = new NetworkList<DartHit>();
 
@@ -79,6 +110,9 @@ namespace BarOwner.Games
             _hits.OnListChanged += OnHitsChanged;
             _best.OnValueChanged += (_, _) => RefreshText();
             _thrower.OnValueChanged += (_, _) => RefreshText();
+            _leftA.OnValueChanged += (_, _) => RefreshText();
+            _leftB.OnValueChanged += (_, _) => RefreshText();
+            _state.OnValueChanged += (_, _) => RefreshText();
             RefreshDarts();
             RefreshText();
         }
@@ -87,6 +121,7 @@ namespace BarOwner.Games
         {
             _hits.OnListChanged -= OnHitsChanged;
             if (Instance == this) Instance = null;
+            if (Minigame.IsOwnedBy(this)) LeaveMinigame();
         }
 
         // ---------------------------------------------------------------- scoring
@@ -108,134 +143,320 @@ namespace BarOwner.Games
             return (number, number.ToString());
         }
 
+        /// <summary>The middle of a number's bed at a given radius (board coordinates).</summary>
+        public static Vector2 SegmentPoint(int number, float radius)
+        {
+            int index = Array.IndexOf(Segments, number);
+            if (index < 0) return Vector2.zero;
+            float a = index * 18f * Mathf.Deg2Rad;
+            return new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * radius;
+        }
+
         private Vector3 ViewerRight => face != null ? -face.right : Vector3.forward;
 
-        private Vector3 BoardToWorld(Vector2 p) =>
-            FacePosition + ViewerRight * p.x + Vector3.up * p.y + (face != null ? face.forward : Vector3.left) * 0.03f;
+        public Vector3 BoardToWorld(Vector2 p, float out_ = 0.03f) => FacePosition + ViewerRight * p.x + Vector3.up * p.y + FaceForward * out_;
+
+        public Vector2 WorldToBoard(Vector3 world)
+        {
+            Vector3 d = world - FacePosition;
+            return new Vector2(Vector3.Dot(d, ViewerRight), Vector3.Dot(d, Vector3.up));
+        }
+
+        // ---------------------------------------------------------------- who's who (everyone)
+
+        public int LocalSide
+        {
+            get
+            {
+                ulong me = NetworkManager != null ? NetworkManager.LocalClientId : ulong.MaxValue;
+                if (_a.Value.IsPlayer && _a.Value.Id == me) return 0;
+                if (_b.Value.IsPlayer && _b.Value.Id == me) return 1;
+                return -1;
+            }
+        }
+
+        public bool IsMyTurn => _state.Value == DartsState.Playing && LocalSide >= 0 && (IsPractice || LocalSide == _turn.Value) && !BetweenVisits;
+
+        public string SideName(int side, bool forLocal = true)
+        {
+            var seat = SeatOf(side);
+            if (seat.IsEmpty) return "nobody";
+            if (forLocal && side == LocalSide) return "You";
+            return seat.Name.ToString();
+        }
 
         // ---------------------------------------------------------------- players
 
+        private bool InRange(Vector3 p)
+        {
+            Vector3 d = p - FacePosition;
+            d.y = 0f;
+            return d.magnitude <= playRange;
+        }
+
         public string GetPrompt(PlayerInteractor interactor)
         {
-            if (!Available) return null;
+            if (!Available || Minigame.IsOwnedBy(this)) return null;
             if (interactor.Held != null) return "~Dartboard (put down what you're holding)";
-            float d = HorizontalDistance(interactor.transform.position);
-            if (d < minDistance) return "~Step back behind the oche to throw";
-            if (d > maxDistance) return "~Dartboard: get to the oche to throw";
-            return _hits.Count >= 3 ? "Throw a dart (new turn)" : $"Throw a dart ({_hits.Count + 1} of 3)";
+            if (!InRange(interactor.transform.position)) return "~Dartboard: get closer to play";
+            switch (_state.Value)
+            {
+                case DartsState.Idle:
+                case DartsState.Over:
+                    return "Start a game of darts (301, double out)";
+                case DartsState.Waiting:
+                    return LocalSide == 0 ? "Throw on your own  (or wait: someone might take you on)" : $"Take on {SeatOf(0).Name} at darts";
+                default:
+                    if (IsMyTurn) return "Step up to the oche";
+                    return LocalSide >= 0 ? $"Watch {SideName(Turn)} throw" : "Watch the darts";
+            }
         }
 
         public void Interact(PlayerInteractor interactor)
         {
-            if (!Available || interactor.Held != null || Time.time < _nextThrowAllowed) return;
-            var cam = interactor.CameraTransform;
-            if (cam == null) return;
-            _nextThrowAllowed = Time.time + 0.5f;
+            if (!Available || interactor.Held != null || !InRange(interactor.transform.position)) return;
+            switch (_state.Value)
+            {
+                case DartsState.Idle:
+                case DartsState.Over: StartRpc(); break;
+                case DartsState.Waiting: if (LocalSide == 0) PracticeRpc(); else JoinRpc(); break;
+                default: EnterMinigame(); break;
+            }
+        }
 
-            // Where on the board are we looking? Then add the wobble every player has.
-            var plane = new Plane(face.forward, FacePosition);
-            var ray = new Ray(cam.position, cam.forward);
-            if (!plane.Raycast(ray, out float enter)) return;
-            Vector3 hit = ray.GetPoint(enter) - FacePosition;
-            var p = new Vector2(Vector3.Dot(hit, ViewerRight), Vector3.Dot(hit, Vector3.up));
-            float sway = Mathf.PerlinNoise(Time.time * 0.8f, 0.3f) - 0.5f;
-            p += Random.insideUnitCircle * playerSpread + new Vector2(sway, Mathf.PerlinNoise(0.7f, Time.time * 0.8f) - 0.5f) * 0.03f;
-            ThrowRpc(p);
+        private bool SenderInRange(ulong sender) =>
+            NetworkManager.ConnectedClients.TryGetValue(sender, out var client) && client.PlayerObject != null && InRange(client.PlayerObject.transform.position);
+
+        private static GameSeat PlayerSeat(ulong clientId) => new()
+        {
+            Kind = GameSeat.Player, Id = clientId,
+            Name = new FixedString32Bytes(clientId == NetworkManager.ServerClientId ? "The landlord" : $"Player {clientId + 1}"),
+        };
+
+        private static GameSeat CustomerSeat(Customer c) => new()
+        {
+            Kind = GameSeat.Customer, Id = c.NetworkObjectId, Name = new FixedString32Bytes(c.DisplayName.Split(' ')[0]),
+        };
+
+        [Rpc(SendTo.Server)]
+        private void StartRpc(RpcParams rpcParams = default)
+        {
+            ulong sender = rpcParams.Receive.SenderClientId;
+            if ((_state.Value != DartsState.Idle && _state.Value != DartsState.Over) || !SenderInRange(sender)) return;
+            ServerClearSeats();
+            _a.Value = PlayerSeat(sender);
+            _state.Value = DartsState.Waiting;
+            _waitingSince = Time.time;
+            _soughtChallenger = false;
+            ServerSay($"{_a.Value.Name} fancies a game of darts.");
         }
 
         [Rpc(SendTo.Server)]
+        private void JoinRpc(RpcParams rpcParams = default)
+        {
+            ulong sender = rpcParams.Receive.SenderClientId;
+            if (_state.Value != DartsState.Waiting || !SenderInRange(sender) || (_a.Value.IsPlayer && _a.Value.Id == sender)) return;
+            _b.Value = PlayerSeat(sender);
+            ServerStart(stake: _custA != null && _custA.FanciesABet);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void PracticeRpc(RpcParams rpcParams = default)
+        {
+            if (_state.Value != DartsState.Waiting || !_a.Value.IsPlayer || _a.Value.Id != rpcParams.Receive.SenderClientId) return;
+            ServerStart(stake: false);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void ConcedeRpc(RpcParams rpcParams = default)
+        {
+            ulong sender = rpcParams.Receive.SenderClientId;
+            if (_state.Value != DartsState.Playing) return;
+            int side = _a.Value.IsPlayer && _a.Value.Id == sender ? 0 : _b.Value.IsPlayer && _b.Value.Id == sender ? 1 : -1;
+            if (side < 0) return;
+            if (IsPractice) { ServerAbandon("Practice over."); return; }
+            ServerFinish(1 - side, $"{SeatOf(side).Name} concedes. {SeatOf(1 - side).Name} wins!");
+        }
+
+        /// <summary>A player's dart (board coordinates). Only the player whose throw it is.</summary>
+        [Rpc(SendTo.Server)]
         private void ThrowRpc(Vector2 position, RpcParams rpcParams = default)
         {
-            if (!Available) return;
-            if (!NetworkManager.ConnectedClients.TryGetValue(rpcParams.Receive.SenderClientId, out var client) || client.PlayerObject == null) return;
-            float d = HorizontalDistance(client.PlayerObject.transform.position);
-            if (d < minDistance - 0.3f || d > maxDistance + 0.5f) return;
-
-            _playerUsedAt = Time.time;
-            _reservedBy = null; // players always get the board
-            string name = $"Player {rpcParams.Receive.SenderClientId + 1}";
-            ServerAddDart(position, name, null);
+            ulong sender = rpcParams.Receive.SenderClientId;
+            if (_state.Value != DartsState.Playing || BetweenVisits || !SenderInRange(sender)) return;
+            var seat = SeatOf(Turn);
+            if (!seat.IsPlayer || seat.Id != sender) return;
+            ServerThrow(position);
         }
 
-        // ---------------------------------------------------------------- customers
+        // ---------------------------------------------------------------- the match (server)
 
-        /// <summary>SERVER: a customer wants a game. True = the board's theirs for a while.</summary>
-        public bool ServerTryReserve(object who, float seconds)
+        private void ServerStart(bool stake)
         {
-            if (!IsServer || !Available) return false;
-            if (Time.time - _playerUsedAt < 20f) return false;                  // someone's playing
-            if (_reservedBy != null && _reservedBy != who && Time.time < _reservedUntil) return false;
-            _reservedBy = who;
-            _reservedUntil = Time.time + seconds;
-            return true;
+            _state.Value = DartsState.Playing;
+            _turn.Value = 0;
+            _leftA.Value = _leftB.Value = StartScore;
+            _visitStart.Value = StartScore;
+            _winner.Value = 0;
+            _hits.Clear();
+            _thrower.Value = _a.Value.Name;
+            _nextVisitAt.Value = Now + 1.0;
+            _stake.Value = stake && !_b.Value.IsEmpty && _a.Value.IsPlayer != _b.Value.IsPlayer ? stakePence : 0;
+            string vs = IsPractice ? $"{_a.Value.Name} practises" : $"{_a.Value.Name} v {_b.Value.Name}";
+            ServerSay(_stake.Value > 0 ? $"{vs}, a fiver on it. 301, double out. {_a.Value.Name} to throw." : $"{vs}. 301, double out. {_a.Value.Name} to throw.");
+            (_custA ?? _custB)?.ServerGameLine(_stake.Value > 0 ? "Fiver on it. Game on." : "Game on.");
         }
 
-        public void ServerRelease(object who)
+        /// <summary>SERVER: a dart lands at board position p for whoever's throwing.</summary>
+        private void ServerThrow(Vector2 p)
         {
-            if (_reservedBy == who) _reservedBy = null;
-        }
+            int side = Turn;
+            string name = SeatOf(side).Name.ToString();
 
-        public bool ServerIsReservedBy(object who) => _reservedBy == who && Time.time < _reservedUntil;
-
-        /// <summary>SERVER: a customer throws, aiming for treble 20. Skill 0..1; drunk darts go anywhere.</summary>
-        public (int score, string label, int turnTotal, bool turnOver) ServerNpcThrow(string name, float skill, float drunk)
-        {
-            float spread = Mathf.Lerp(0.075f, 0.022f, Mathf.Clamp01(skill)) + drunk * 0.07f;
-            Vector2 aim = new(0f, 0.103f); // T20
-            Vector2 p = aim + new Vector2(Gaussian(), Gaussian()) * spread;
-            return ServerAddDart(p, name, null);
-        }
-
-        private static float Gaussian()
-        {
-            // Box-Muller
-            float u1 = 1f - Random.value, u2 = Random.value;
-            return Mathf.Sqrt(-2f * Mathf.Log(u1)) * Mathf.Sin(2f * Mathf.PI * u2);
-        }
-
-        // ---------------------------------------------------------------- shared
-
-        private (int, string, int, bool) ServerAddDart(Vector2 p, string name, object _)
-        {
             // Best-of-the-night resets each day.
             int day = DayClock.Instance != null ? DayClock.Instance.Day : 0;
             if (day != _bestDay) { _bestDay = day; _best.Value = 0; _bestName.Value = default; }
 
-            // A new turn (or a new player) clears the board.
+            // First dart of a visit clears the board.
             if (_hits.Count >= 3 || _thrower.Value.ToString() != name)
             {
                 _hits.Clear();
-                _thrower.Value = new FixedString32Bytes(name.Length > 28 ? name.Substring(0, 28) : name);
+                _thrower.Value = new FixedString32Bytes(name);
+                _visitStart.Value = Left(side);
             }
 
             var (score, label) = Score(p);
-            if (p.magnitude > 0.4f) p = p.normalized * 0.4f; // bounced off the wall, landed near-ish
-            _hits.Add(new DartHit { Position = p, Score = score, Label = new FixedString32Bytes(label) });
+            Vector2 shown = p.magnitude > 0.4f ? p.normalized * 0.4f : p; // bounced off the wall, landed near-ish
+            _hits.Add(new DartHit { Position = shown, Score = score, Label = new FixedString32Bytes(label) });
 
-            int total = 0;
-            foreach (var h in _hits) total += h.Score;
-            bool turnOver = _hits.Count >= 3;
-            if (turnOver)
+            int left = Left(side) - score;
+            bool isDouble = label.StartsWith("D") || label == "BULL";
+            int visit = 0;
+            foreach (var h in _hits) visit += h.Score;
+
+            byte fx = 0; // 1 bust, 2 checkout, 3 one-eighty, 4 ton+
+            if (left < 0 || left == 1 || (left == 0 && !isDouble))
             {
-                if (total > _best.Value)
-                {
-                    _best.Value = total;
-                    _bestName.Value = _thrower.Value;
-                }
-                if (total == 180) DayClock.Instance?.ServerAnnounce($"ONE HUNDRED AND EIGHTYYYY! ({_thrower.Value})", 4f);
-                else if (total >= 100) DayClock.Instance?.ServerAnnounce($"{_thrower.Value}: {total} on the darts!", 2.5f);
+                SetLeft(side, _visitStart.Value);
+                ServerSay($"BUST! {name} stays on {_visitStart.Value}.");
+                fx = 1;
+                ServerEndVisit(side, visit, bust: true);
             }
-            return (score, label, total, turnOver);
+            else if (left == 0)
+            {
+                SetLeft(side, 0);
+                fx = 2;
+                DartFxRpc(shown, score, new FixedString32Bytes(label), fx, (byte)side);
+                if (IsPractice) ServerFinish(0, $"Checked out on {label}! {visit} that visit.");
+                else ServerFinish(side, $"{name} checks out on {label}! Game shot!");
+                ServerCrowd(true, Random.value < 0.6f ? "GAME SHOT!" : "Get in!");
+                return;
+            }
+            else
+            {
+                SetLeft(side, left);
+                if (_hits.Count >= 3)
+                {
+                    fx = visit == 180 ? (byte)3 : visit >= 100 ? (byte)4 : (byte)0;
+                    ServerSay(visit == 180 ? $"ONE HUNDRED AND EIGHTYYYY! {name} needs {left}." : $"{name}: {visit}. {left} left.");
+                    ServerEndVisit(side, visit, bust: false);
+                }
+                else ServerSay($"{name}: {label}. {left} left{(left <= 40 && left % 2 == 0 ? $" (D{left / 2} to finish)" : left == 50 ? " (bull to finish)" : "")}.");
+            }
+            DartFxRpc(shown, score, new FixedString32Bytes(label), fx, (byte)side);
+            if (fx == 3) { ServerCrowd(true, "ONE HUNDRED AND EIGHTY!"); DayClock.Instance?.ServerAnnounce($"ONE HUNDRED AND EIGHTYYYY! ({name})", 4f); }
+            else if (fx == 4 && Random.value < 0.6f) ServerCrowd(true, Random.value < 0.5f ? "Ton!" : "Lovely darts!");
+            else if (fx == 1 && Random.value < 0.5f) ServerCrowd(false, "Bust! Unlucky.");
         }
 
-        private float HorizontalDistance(Vector3 position)
+        private void SetLeft(int side, int value)
         {
-            Vector3 d = position - FacePosition;
-            d.y = 0f;
-            return d.magnitude;
+            if (side == 0) _leftA.Value = value; else _leftB.Value = value;
         }
 
-        // ---------------------------------------------------------------- visuals
+        private void ServerEndVisit(int side, int visit, bool bust)
+        {
+            if (!bust && visit > _best.Value) { _best.Value = visit; _bestName.Value = _thrower.Value; }
+            if (!IsPractice) _turn.Value = (byte)(1 - side);
+            _nextVisitAt.Value = Now + visitGap;
+        }
+
+        private void ServerFinish(int winnerSide, string text)
+        {
+            _state.Value = DartsState.Over;
+            _winner.Value = (byte)(winnerSide + 1);
+            _overAt = Time.time + overSeconds;
+            ServerSay(text);
+            if (_stake.Value > 0)
+            {
+                int pence = SeatOf(winnerSide).IsPlayer ? _stake.Value : -_stake.Value;
+                if (pence > 0) BarTill.Instance?.ServerDeposit(pence, FacePosition);
+                else BarTill.Instance?.ServerSpend(-pence, FacePosition);
+                PubLedger.Instance?.ServerRecordGaming(pence);
+            }
+            var winC = winnerSide == 0 ? _custA : _custB;
+            var loseC = winnerSide == 0 ? _custB : _custA;
+            winC?.ServerGameResult(won: true, againstPlayer: SeatOf(1 - winnerSide).IsPlayer);
+            loseC?.ServerGameResult(won: false, againstPlayer: SeatOf(winnerSide).IsPlayer);
+        }
+
+        private void ServerAbandon(string text)
+        {
+            if (text.Length > 0) ServerSay(text);
+            ServerClearSeats();
+            _state.Value = DartsState.Idle;
+        }
+
+        private void ServerClearSeats()
+        {
+            _a.Value = default;
+            _b.Value = default;
+            _custA = _custB = null;
+            _stake.Value = 0;
+            _winner.Value = 0;
+            _leftA.Value = _leftB.Value = StartScore;
+        }
+
+        private void ServerSay(string text)
+        {
+            if (text.Length > 120) text = text.Substring(0, 117) + "...";
+            _message.Value = new FixedString128Bytes(text);
+        }
+
+        private void Update()
+        {
+            MinigameUpdate();
+            if (!IsServer || !IsSpawned) return;
+            var clock = DayClock.Instance;
+            bool closing = clock != null && clock.Phase == PubPhase.ClosingUp;
+            switch (_state.Value)
+            {
+                case DartsState.Waiting:
+                    if (closing && !_a.Value.IsPlayer) { ServerAbandon("Time at the bar! No more darts."); break; }
+                    if (_a.Value.IsCustomer && (_custA == null || !_custA.IsSpawned || Time.time - _waitingSince > 40f)) { ServerAbandon(""); break; }
+                    if (_a.Value.IsPlayer && !_soughtChallenger && Time.time - _waitingSince > 5f) { _soughtChallenger = true; ServerFindChallenger(); }
+                    break;
+                case DartsState.Playing:
+                    if (closing && (_custA != null || _custB != null)) { ServerAbandon("Time at the bar! Game abandoned."); break; }
+                    for (int side = 0; side < 2; side++)
+                    {
+                        var seat = SeatOf(side);
+                        var c = side == 0 ? _custA : _custB;
+                        bool gone = seat.IsCustomer ? c == null || !c.IsSpawned || c.State == CustomerState.Leaving
+                                  : seat.IsPlayer && !NetworkManager.ConnectedClients.ContainsKey(seat.Id);
+                        if (!gone) continue;
+                        if (IsPractice || SeatOf(1 - side).IsEmpty) ServerAbandon("Game abandoned.");
+                        else ServerFinish(1 - side, $"{seat.Name}'s walked off. {SeatOf(1 - side).Name} wins.");
+                        break;
+                    }
+                    break;
+                case DartsState.Over:
+                    if (Time.time >= _overAt) { ServerClearSeats(); _state.Value = DartsState.Idle; }
+                    break;
+            }
+        }
+
+        // ---------------------------------------------------------------- board visuals (everyone)
 
         private void OnHitsChanged(NetworkListEvent<DartHit> change)
         {
@@ -249,7 +470,8 @@ namespace BarOwner.Games
             for (int i = 0; i < dartVisuals.Length; i++)
             {
                 if (dartVisuals[i] == null) continue;
-                bool show = _hits != null && i < _hits.Count;
+                // The newest dart stays hidden while it's still flying on this machine.
+                bool show = _hits != null && i < _hits.Count && !(i == _hits.Count - 1 && Time.time < _flightEnd);
                 dartVisuals[i].SetActive(show);
                 if (!show) continue;
                 dartVisuals[i].transform.position = BoardToWorld(_hits[i].Position);
@@ -267,9 +489,12 @@ namespace BarOwner.Games
                 darts += (darts.Length > 0 ? "  " : "") + h.Label;
                 total += h.Score;
             }
-            string turn = _hits.Count == 0 ? "Step up to the oche!" : $"{_thrower.Value}: {darts}  =  <b>{total}</b>";
-            string best = _best.Value > 0 ? $"\n<size=26>Best tonight: {_best.Value} ({_bestName.Value})</size>" : "";
-            scoreText.text = turn + best;
+            string match = _state.Value == DartsState.Playing || _state.Value == DartsState.Over
+                ? (IsPractice || _b.Value.IsEmpty ? $"<b>{SideName(0, false)}</b>  {Left(0)}\n" : $"<b>{SideName(0, false)}</b> {Left(0)}   ·   <b>{SideName(1, false)}</b> {Left(1)}\n")
+                : "301 · DOUBLE OUT\n";
+            string turn = _hits.Count == 0 ? (_state.Value == DartsState.Playing ? "Game on!" : "E to start a game") : $"{_thrower.Value}: {darts}  =  <b>{total}</b>";
+            string best = _best.Value > 0 ? $"\n<size=26>Best visit tonight: {_best.Value} ({_bestName.Value})</size>" : "";
+            scoreText.text = match + turn + best;
         }
     }
 }

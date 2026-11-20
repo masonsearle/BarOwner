@@ -176,9 +176,9 @@ namespace BarOwner.EditorTools
             go.AddComponent<MinigameCamera>();
         }
 
-        private static void BuildPoolHud(Transform canvas, Font font)
+        private static void BuildMinigameHud(Transform canvas, Font font)
         {
-            var root = new GameObject("PoolHud", typeof(RectTransform));
+            var root = new GameObject("MinigameHud", typeof(RectTransform));
             var rt = (RectTransform)root.transform;
             rt.SetParent(canvas, false);
             rt.anchorMin = Vector2.zero;
@@ -214,10 +214,11 @@ namespace BarOwner.EditorTools
             var fill = UiElement<Image>("Fill", powerBg.transform, new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(514f, 20f));
             fill.rectTransform.pivot = new Vector2(0f, 0.5f);
             fill.color = new Color(0.4f, 0.9f, 0.4f);
-            MakeText("PowerLabel", powerBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 28f), new Vector2(300f, 30f), 20, TextAnchor.MiddleCenter).text = "POWER";
+            var meterLabel = MakeText("PowerLabel", powerBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 28f), new Vector2(300f, 30f), 20, TextAnchor.MiddleCenter);
+            meterLabel.text = "POWER";
             powerBg.gameObject.SetActive(false);
 
-            var hud = canvas.gameObject.AddComponent<PoolHud>();
+            var hud = canvas.gameObject.AddComponent<MinigameHud>();
             SetRef(hud, "root", root);
             SetRef(hud, "header", header);
             SetRef(hud, "message", message);
@@ -226,6 +227,7 @@ namespace BarOwner.EditorTools
             SetRef(hud, "powerRoot", powerBg.gameObject);
             SetRef(hud, "powerFill", fill.rectTransform);
             SetRef(hud, "powerImage", fill);
+            SetRef(hud, "meterLabel", meterLabel);
             root.SetActive(false);
         }
     }

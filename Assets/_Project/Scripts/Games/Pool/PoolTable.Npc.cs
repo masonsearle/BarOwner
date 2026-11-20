@@ -59,7 +59,7 @@ namespace BarOwner.Games.Pool
                 _b.Value = CustomerSeat(c);
                 bool vsPlayer = _a.Value.IsPlayer;
                 ServerStart(stake: vsPlayer && c.FanciesABet);
-                if (vsPlayer) c.ServerPoolLine(_stake.Value > 0 ? "I'll take you on. Fiver says I win." : "Go on then, I'll give you a game.");
+                if (vsPlayer) c.ServerGameLine(_stake.Value > 0 ? "I'll take you on. Fiver says I win." : "Go on then, I'll give you a game.");
                 return true;
             }
             return false;
@@ -238,7 +238,7 @@ namespace BarOwner.Games.Pool
             {
                 if (c == null || !c.IsSpawned || c == _custA || c == _custB) continue;
                 if (Vector3.Distance(c.transform.position, transform.position) > 4.5f) continue;
-                c.ServerPoolCrowd(cheer, !said && line != null && Random.value < 0.6f ? line : null);
+                c.ServerCrowdReact(cheer, !said && line != null && Random.value < 0.6f ? line : null);
                 if (line != null) said = true;
             }
         }

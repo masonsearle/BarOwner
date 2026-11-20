@@ -34,8 +34,8 @@ namespace BarOwner.Games.Pool
         [SerializeField] private float useRange = 3.2f;
 
         private readonly NetworkVariable<PoolState> _state = new();
-        private readonly NetworkVariable<PoolSeat> _a = new();
-        private readonly NetworkVariable<PoolSeat> _b = new();
+        private readonly NetworkVariable<GameSeat> _a = new();
+        private readonly NetworkVariable<GameSeat> _b = new();
         private readonly NetworkVariable<byte> _turn = new();           // 0 = A, 1 = B
         private readonly NetworkVariable<BallGroup> _groupA = new();    // B has the other one
         private readonly NetworkVariable<bool> _moving = new();
@@ -55,7 +55,7 @@ namespace BarOwner.Games.Pool
         public bool IsPractice => _state.Value == PoolState.Playing && _b.Value.IsEmpty;
         public string Message => _message.Value.ToString();
         public int Stake => _stake.Value;
-        public PoolSeat SeatOf(int side) => side == 0 ? _a.Value : _b.Value;
+        public GameSeat SeatOf(int side) => side == 0 ? _a.Value : _b.Value;
         public BallGroup GroupOf(int side) => side == 0 ? _groupA.Value : PoolRules.Other(_groupA.Value);
         public Vector3 Centre => transform.TransformPoint(new Vector3(0f, PoolRules.ClothY, 0f));
         public bool InPub => Building.PubZones.IsIndoorOpen(transform.position + Vector3.up) || Building.PubZones.IsPublic(transform.position + Vector3.up);
@@ -149,15 +149,15 @@ namespace BarOwner.Games.Pool
             return Vector3.Distance(client.PlayerObject.transform.position, transform.position) <= useRange + 1.5f;
         }
 
-        private static PoolSeat PlayerSeat(ulong clientId) => new()
+        private static GameSeat PlayerSeat(ulong clientId) => new()
         {
-            Kind = PoolSeat.Player, Id = clientId,
+            Kind = GameSeat.Player, Id = clientId,
             Name = new FixedString32Bytes(clientId == NetworkManager.ServerClientId ? "The landlord" : $"Player {clientId + 1}"),
         };
 
-        private static PoolSeat CustomerSeat(Customer c) => new()
+        private static GameSeat CustomerSeat(Customer c) => new()
         {
-            Kind = PoolSeat.Customer, Id = c.NetworkObjectId, Name = new FixedString32Bytes(c.DisplayName.Split(' ')[0]),
+            Kind = GameSeat.Customer, Id = c.NetworkObjectId, Name = new FixedString32Bytes(c.DisplayName.Split(' ')[0]),
         };
 
         [Rpc(SendTo.Server)]
@@ -229,7 +229,7 @@ namespace BarOwner.Games.Pool
             }
             string vs = IsPractice ? $"{_a.Value.Name} practises" : $"{_a.Value.Name} v {_b.Value.Name}";
             ServerSay(_stake.Value > 0 ? $"{vs}, a fiver on it. {_a.Value.Name} to break." : $"{vs}. {_a.Value.Name} to break.");
-            _custA?.ServerPoolLine(_stake.Value > 0 ? "Fiver says I beat you." : "Let's have it.");
+            _custA?.ServerGameLine(_stake.Value > 0 ? "Fiver says I beat you." : "Let's have it.");
         }
 
         private void ServerFinish(int winnerSide, string text)
@@ -251,8 +251,8 @@ namespace BarOwner.Games.Pool
 
             var winC = winnerSide == 0 ? _custA : _custB;
             var loseC = winnerSide == 0 ? _custB : _custA;
-            winC?.ServerPoolResult(won: true, againstPlayer: SeatOf(1 - winnerSide).IsPlayer);
-            loseC?.ServerPoolResult(won: false, againstPlayer: SeatOf(winnerSide).IsPlayer);
+            winC?.ServerGameResult(won: true, againstPlayer: SeatOf(1 - winnerSide).IsPlayer);
+            loseC?.ServerGameResult(won: false, againstPlayer: SeatOf(winnerSide).IsPlayer);
             ServerCrowdReact(cheer: true, line: null);
         }
 
@@ -291,7 +291,7 @@ namespace BarOwner.Games.Pool
                 case PoolState.Waiting:
                     if (closing && !_a.Value.IsPlayer) { ServerAbandon("Time at the bar! No more games."); break; }
                     if (_a.Value.IsCustomer && (_custA == null || !_custA.IsSpawned)) { ServerAbandon(""); break; }
-                    if (_a.Value.IsCustomer && Time.time - _waitingSince > 40f) { _custA?.ServerPoolLine("Nobody? Suit yourselves."); ServerAbandon(""); break; }
+                    if (_a.Value.IsCustomer && Time.time - _waitingSince > 40f) { _custA?.ServerGameLine("Nobody? Suit yourselves."); ServerAbandon(""); break; }
                     if (_a.Value.IsPlayer && !_soughtChallenger && Time.time - _waitingSince > 5f)
                     {
                         _soughtChallenger = true;

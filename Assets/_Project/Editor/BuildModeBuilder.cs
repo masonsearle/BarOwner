@@ -493,6 +493,22 @@ namespace BarOwner.EditorTools
                 darts[i] = dart;
             }
 
+            // A dart that flies in whenever anyone throws, and the thrower's aim marker (M20 minigame).
+            var flying = new GameObject("FlyingDart");
+            flying.transform.SetParent(root.transform, false);
+            Primitive(PrimitiveType.Cylinder, "Barrel", flying.transform, new Vector3(0f, 0f, 0.04f), new Vector3(0.012f, 0.04f, 0.012f), m.Metal, false)
+                .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Primitive(PrimitiveType.Cube, "Flight", flying.transform, new Vector3(0f, 0f, 0.1f), new Vector3(0.04f, 0.002f, 0.04f), m.Customer, false);
+            flying.SetActive(false);
+            var reticle = new GameObject("Reticle");
+            reticle.transform.SetParent(root.transform, false);
+            var dot = Primitive(PrimitiveType.Cylinder, "Dot", reticle.transform, Vector3.zero, new Vector3(0.014f, 0.0005f, 0.014f), UnlitMat("DartReticle", new Color(1f, 0.2f, 0.15f)), false);
+            dot.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var ring = Primitive(PrimitiveType.Cylinder, "Ring", reticle.transform, new Vector3(0f, 0f, 0.0005f), new Vector3(0.04f, 0.0003f, 0.04f), UnlitMat("DartReticleRing", new Color(1f, 1f, 1f, 0.6f)), false);
+            ring.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            foreach (var r in reticle.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            reticle.SetActive(false);
+
             // Score chalkboard beside the board.
             Primitive(PrimitiveType.Cube, "Chalkboard", root.transform, new Vector3(-0.45f, 1.6f, 0.055f), new Vector3(0.85f, 0.6f, 0.01f), m.Dark, false);
             var canvas = WorldCanvas("DartsScores", root.transform, new Vector3(-0.45f, 1.6f, 0.062f), new Vector2(820f, 560f), 0.001f);
@@ -517,6 +533,8 @@ namespace BarOwner.EditorTools
             SetRef(board, "oche", oche);
             SetRefs(board, "dartVisuals", darts);
             SetRef(board, "scoreText", text);
+            SetRef(board, "reticle", reticle.transform);
+            SetRef(board, "flyingDart", flying.transform);
         }
 
         // ------------------------------------------------------------------ toilets and office (B3)
