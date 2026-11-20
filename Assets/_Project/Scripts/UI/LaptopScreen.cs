@@ -119,11 +119,18 @@ namespace BarOwner.UI
                     var ledger = PubLedger.Instance;
                     if (ledger != null)
                         sb.Append(ledger.PricePence(DrinkType.Lager)).Append(ledger.PricePence(DrinkType.Bitter)).Append(ledger.PricePence(DrinkType.Cider));
+                    if (Kitchen.Kitchen.Instance != null) foreach (var d in Kitchen.Dishes.All) sb.Append(',').Append(Kitchen.Kitchen.Instance.Price(d));
                     break;
                 case Tab.Orders:
                     if (KegSupplier.Instance != null) sb.Append(KegSupplier.Instance.PendingDeliveries).Append('|');
                     var sink = GlassSink.Instance;
                     if (sink != null) sb.Append(sink.Owned).Append(sink.Clean).Append(sink.Dirty);
+                    var kitchenSig = Kitchen.Kitchen.Instance;
+                    if (kitchenSig != null)
+                    {
+                        sb.Append('|').Append(kitchenSig.PendingDeliveries);
+                        foreach (var d in Kitchen.Dishes.All) sb.Append(',').Append(kitchenSig.Stock(d));
+                    }
                     break;
                 case Tab.Events:
                     if (EventSchedule.Instance != null) sb.Append(EventSchedule.Instance.PackedSchedule);
@@ -153,7 +160,7 @@ namespace BarOwner.UI
             switch (_tab)
             {
                 case Tab.Staff: title.text = $"STAFF & ROTA      <size=22>Till: {till}</size>"; BuildStaff(); break;
-                case Tab.Prices: title.text = $"DRINK PRICES      <size=22>Till: {till}</size>"; BuildPrices(); break;
+                case Tab.Prices: title.text = $"PRICES      <size=22>Till: {till}</size>"; BuildPrices(); break;
                 case Tab.Orders: title.text = $"ORDERS      <size=22>Till: {till}</size>"; BuildOrders(); break;
                 case Tab.Events: title.text = $"THEME NIGHTS      <size=22>Till: {till}</size>"; BuildEvents(); break;
                 case Tab.Accounts: title.text = $"ACCOUNTS      <size=22>Till: {till}</size>"; BuildAccounts(); break;
@@ -227,6 +234,24 @@ namespace BarOwner.UI
                 AddButton(row, "+10p", 100, () => ledger.RequestPriceChangeRpc(d, 10));
                 AddButton(row, "+50p", 100, () => ledger.RequestPriceChangeRpc(d, 50));
             }
+
+            var kitchen = Kitchen.Kitchen.Instance;
+            if (kitchen == null) return;
+            Row(10);
+            AddLabel(Row(40), "<b>Food</b>   <size=18>needs a kitchen (fridge + fryer / grill / oven) to sell</size>", 1200);
+            foreach (var dish in Kitchen.Dishes.All)
+            {
+                var row = Row(48);
+                int price = kitchen.Price(dish), standard = Kitchen.Dishes.StandardPrice(dish);
+                int percent = Mathf.RoundToInt((price - standard) * 100f / standard);
+                string vs = percent == 0 ? "the going rate" : percent > 0 ? $"<color=#ffc15a>{percent}% over</color>" : $"<color=#7fe07f>{-percent}% under</color>";
+                AddLabel(row, $"<b>{Kitchen.Dishes.Name(dish)}</b>   {Money.Format(price)}   <size=18>({vs}, {Money.Format(standard)})</size>", 640);
+                var d = dish;
+                AddButton(row, "-50p", 100, () => kitchen.RequestPriceChangeRpc(d, -50));
+                AddButton(row, "-10p", 100, () => kitchen.RequestPriceChangeRpc(d, -10));
+                AddButton(row, "+10p", 100, () => kitchen.RequestPriceChangeRpc(d, 10));
+                AddButton(row, "+50p", 100, () => kitchen.RequestPriceChangeRpc(d, 50));
+            }
         }
 
         private void BuildOrders()
@@ -252,6 +277,20 @@ namespace BarOwner.UI
                 var row = Row(54);
                 AddLabel(row, $"Box of {sink.GlassBoxSize} pint glasses   {Money.Format(sink.GlassBoxPricePence)}", 500);
                 AddButton(row, "Buy", 140, () => sink.RequestBuyGlassesRpc(), TabOn);
+            }
+
+            var kitchen = Kitchen.Kitchen.Instance;
+            if (kitchen != null)
+            {
+                Row(12);
+                AddLabel(Row(40), $"<b>Cash and carry</b>   <size=18>{kitchen.PendingDeliveries} box(es) on the way · left out front: carry them to the kitchen fridge</size>", 1200);
+                foreach (var dish in Kitchen.Dishes.All)
+                {
+                    var row = Row(48);
+                    AddLabel(row, $"Box of {Kitchen.Dishes.BoxSize(dish)} {Kitchen.Dishes.Name(dish).ToLowerInvariant()}   {Money.Format(Kitchen.Dishes.BoxPrice(dish))}   <size=18>({kitchen.Stock(dish)} in the fridge)</size>", 640);
+                    var d = dish;
+                    AddButton(row, "Order", 140, () => kitchen.RequestOrderRpc(d), TabOn);
+                }
             }
         }
 

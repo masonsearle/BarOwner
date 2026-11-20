@@ -67,11 +67,12 @@ namespace BarOwner.EditorTools
             GameObject customerPrefab = BuildCustomerPrefab(mats);
             GameObject kegPrefab = BuildKegPrefab(mats);
             GameObject staffPrefab = BuildStaffPrefab(mats);
+            GameObject foodPrefab = BuildFoodPrefab(mats);
             GameObject[] decorPrefabs = BuildDecorPrefabs(mats);
             GameObject[] furniturePrefabs = BuildFurniturePrefabs(mats, glassPrefab);
             _spillPrefab = BuildSpillPrefab(mats);
             NetworkPrefabsList prefabList = GetOrCreatePrefabList();
-            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
+            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab, foodPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
             {
                 if (prefabList.Contains(prefab)) continue;
                 prefabList.Add(new NetworkPrefab { Prefab = prefab });
@@ -81,6 +82,7 @@ namespace BarOwner.EditorTools
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             GameObject lobbyCamera = BuildPub(mats, glassPrefab, kegPrefab, customerPrefab, staffPrefab, decorPrefabs);
+            BuildKitchenManager();
             BuildNetworkManager(playerPrefab, prefabList);
             BuildHud(lobbyCamera);
 
@@ -428,8 +430,18 @@ namespace BarOwner.EditorTools
             status.horizontalOverflow = HorizontalWrapMode.Overflow;
             status.gameObject.AddComponent<Outline>().effectColor = Color.black;
 
+            // A plate (or raw portion) for kitchen work.
+            var carriedPlate = new GameObject("CarriedPlate");
+            carriedPlate.transform.SetParent(root.transform, false);
+            carriedPlate.transform.localPosition = new Vector3(0.3f, 1.05f, 0.25f);
+            Primitive(PrimitiveType.Cylinder, "Plate", carriedPlate.transform, Vector3.zero, new Vector3(0.26f, 0.012f, 0.26f), m.Foam, keepCollider: false);
+            var plateFood = Primitive(PrimitiveType.Sphere, "Food", carriedPlate.transform, new Vector3(0f, 0.03f, 0f), new Vector3(0.17f, 0.06f, 0.13f), m.Ceiling, keepCollider: false);
+            carriedPlate.SetActive(false);
+
             var worker = root.AddComponent<StaffWorker>();
             if (staffModel != null) SetRef(worker, "model", staffModel);
+            SetRef(worker, "carriedPlate", carriedPlate);
+            SetRef(worker, "carriedPlateFood", plateFood.GetComponent<Renderer>());
             SetRef(worker, "nameTag", nameTag);
             SetRef(worker, "statusText", status);
             SetRef(worker, "carriedGlass", glass);
@@ -536,6 +548,13 @@ namespace BarOwner.EditorTools
             }
             pint.SetActive(false);
 
+            // Their meal on the table while they eat (placed in the world by the customer).
+            var meal = new GameObject("Meal");
+            meal.transform.SetParent(root.transform, false);
+            Primitive(PrimitiveType.Cylinder, "Plate", meal.transform, Vector3.zero, new Vector3(0.26f, 0.012f, 0.26f), m.Foam, keepCollider: false);
+            var mealFood = Primitive(PrimitiveType.Sphere, "Food", meal.transform, new Vector3(0f, 0.03f, 0f), new Vector3(0.17f, 0.06f, 0.13f), m.Ceiling, keepCollider: false);
+            meal.SetActive(false);
+
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
             // Speech bubble.
@@ -584,6 +603,8 @@ namespace BarOwner.EditorTools
             SetRef(customer, "patienceImage", fill);
             SetRef(customer, "heldPint", pint);
             SetRef(customer, "heldPintRenderer", pintRenderer);
+            SetRef(customer, "mealVisual", meal);
+            SetRef(customer, "mealFood", mealFood.GetComponent<Renderer>());
 
             SetLayerRecursive(root, GameLayers.NpcIndex);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, CustomerPrefabPath);

@@ -35,6 +35,7 @@ namespace BarOwner.EditorTools
                 case FurnitureType.EventsBoard: BuildEventsBoardOn(f, t, m); Footprint(box, 1.55f, 1.6f, 1.45f); break;
                 case FurnitureType.CatalogueBoard: BuildCatalogueOn(f, t, m); Footprint(box, 1.5f, 1.25f, 1.55f); break;
                 case FurnitureType.UpgradesBoard: BuildUpgradesBoardOn(f, t, m); Footprint(box, 1.5f, 1.55f, 1.55f); break;
+                case FurnitureType.MenuBoard: BuildMenuBoardOn(f, t, m); Footprint(box, 1.6f, 1.5f, 1.25f); break;
                 default: BuildPriceBoardOn(f, t, m); Footprint(box, 1.62f, 1.0f, 0.8f); break;
             }
         }

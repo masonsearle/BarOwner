@@ -130,7 +130,15 @@ namespace BarOwner.EditorTools
                     case FurnitureType.CatalogueBoard:
                     case FurnitureType.UpgradesBoard:
                     case FurnitureType.PriceBoard:
+                    case FurnitureType.MenuBoard:
                         BuildWallBoard(type, root, m, box);
+                        break;
+                    case FurnitureType.KitchenFridge:
+                    case FurnitureType.Fryer:
+                    case FurnitureType.Grill:
+                    case FurnitureType.Oven:
+                    case FurnitureType.KitchenPass:
+                        BuildKitchenKit(type, root, m, box);
                         break;
                     case FurnitureType.Dartboard:
                         root.AddComponent<NetworkObject>();
@@ -694,7 +702,7 @@ namespace BarOwner.EditorTools
             var furnitureTab = MakeButton("Furniture", panel.transform, new Vector2(-615f, 80f), new Vector2(110f, 40f), 20);
             var wallsTab = MakeButton("Walls", panel.transform, new Vector2(-500f, 80f), new Vector2(110f, 40f), 20);
             var barTab = MakeButton("Bar", panel.transform, new Vector2(-385f, 80f), new Vector2(110f, 40f), 20);
-            var fitOutTab = MakeButton("Loos/Office", panel.transform, new Vector2(-270f, 80f), new Vector2(110f, 40f), 18);
+            var fitOutTab = MakeButton("Fit-out", panel.transform, new Vector2(-270f, 80f), new Vector2(110f, 40f), 18);
             var decorTab = MakeButton("Decor", panel.transform, new Vector2(-155f, 80f), new Vector2(110f, 40f), 20);
             var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-40f, 80f), new Vector2(110f, 40f), 20);
             var floorsTab = MakeButton("Floors/Walls", panel.transform, new Vector2(75f, 80f), new Vector2(110f, 40f), 17);

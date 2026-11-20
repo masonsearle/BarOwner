@@ -32,6 +32,7 @@ namespace BarOwner.UI
         // Alert edge-detection (null = not seen yet, so joining never spams alerts).
         private readonly Dictionary<KegSocket, float> _lastPints = new();
         private bool? _outOfGlasses, _full, _grumpy;
+        private readonly Dictionary<Kitchen.DishType, bool> _outOf = new();
 
         private const string Good = "#8fe388", Warn = "#ffcc55", Bad = "#ff6b5e", Dim = "#bfb4a0";
 
@@ -142,6 +143,37 @@ namespace BarOwner.UI
             if (spills > 0 || dirtyLoos > 0)
                 _sb.Append("  ").Append(C(Warn, $"{spills} spill{(spills == 1 ? "" : "s")}, {dirtyLoos} dirty loo{(dirtyLoos == 1 ? "" : "s")}")).Append('\n');
 
+            // ---- Kitchen
+            var kitchen = Kitchen.Kitchen.Instance;
+            if (kitchen != null && Kitchen.Kitchen.HasKitchen)
+            {
+                var orders = Kitchen.Kitchen.WaitingOrders();
+                int plates = 0, cooking = 0, burning = 0;
+                foreach (var f in Kitchen.FoodItem.All) if (f != null && f.IsSpawned && f.IsPlated && !f.Grabbable.IsHeld) plates++;
+                foreach (var s in Kitchen.CookingStation.All)
+                {
+                    if (s == null || s.Dish == Kitchen.DishType.None) continue;
+                    if (s.IsBurnt || s.Progress >= 1.3f) burning++; else cooking++;
+                }
+                int late = 0;
+                foreach (var c in orders) if (c.FoodPatienceLeft < 0.4f) late++;
+                _sb.Append("\n<b>KITCHEN</b>\n");
+                _sb.Append($"  Orders: {C(orders.Count == 0 ? Dim : late > 0 ? Bad : Good, orders.Count.ToString())}{(late > 0 ? C(Bad, $" ({late} waiting ages)") : "")}  ·  cooking {cooking}{(burning > 0 ? C(Bad, $" · {burning} burning!") : "")}  ·  {(plates > 0 ? C(Warn, $"{plates} plate{(plates == 1 ? "" : "s")} to take out") : C(Dim, "no plates waiting"))}\n");
+                _sb.Append("  Fridge: ");
+                bool firstDish = true;
+                foreach (var d in Kitchen.Dishes.All)
+                {
+                    int n = kitchen.Stock(d);
+                    _sb.Append(firstDish ? "" : ", ").Append(C(n == 0 ? Bad : n <= 3 ? Warn : Dim, $"{Kitchen.Dishes.Name(d).ToLowerInvariant()} {n}"));
+                    firstDish = false;
+                    bool outNow = n == 0;
+                    bool? was = _outOf.TryGetValue(d, out bool w) ? w : null;
+                    if (was.HasValue && !was.Value && outNow) PubAlerts.Raise($"Out of {Kitchen.Dishes.Name(d).ToLowerInvariant()}! Order a box (menu board)", AlertKind.Warning);
+                    _outOf[d] = outNow;
+                }
+                _sb.Append('\n');
+            }
+
             // ---- What a pub this size needs
             int seats = 0;
             foreach (var _ in Placeable.AllSeats()) seats++;
@@ -156,7 +188,7 @@ namespace BarOwner.UI
 
             var missing = BuildManager.MissingBoards();
             if (missing.Count > 0)
-                _sb.Append('\n').Append(C(Bad, $"Put up {missing.Count} noticeboard{(missing.Count == 1 ? "" : "s")} before opening ([B] → Loos/Office, first one free)")).Append('\n');
+                _sb.Append('\n').Append(C(Bad, $"Put up {missing.Count} noticeboard{(missing.Count == 1 ? "" : "s")} before opening ([B] → Fit-out, first one free)")).Append('\n');
 
             _sb.Append(C(Dim, "\n[I] hide"));
             return _sb.ToString();

@@ -21,9 +21,10 @@ namespace BarOwner.Staff
     /// SERVER runs the brain; clients see movement, name tag, status and the glass in hand.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public class StaffWorker : NetworkBehaviour, BarOwner.Interaction.ITalkable
+    public partial class StaffWorker : NetworkBehaviour, BarOwner.Interaction.ITalkable
     {
-        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder }
+        private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder,
+            ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood }
 
         [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
         [SerializeField, Tooltip("Where Pour_Loop wants them: this far behind the tap, facing it.")] private float pourStandBack = 0.45f;
@@ -103,6 +104,9 @@ namespace BarOwner.Staff
             ApplyLook();
             _status.OnValueChanged += (_, v) => { if (statusText != null) statusText.text = v.ToString(); };
             _carrying.OnValueChanged += (_, _) => RefreshGlass();
+            _carryFood.OnValueChanged += (_, _) => RefreshFoodVisual();
+            _carryFoodKind.OnValueChanged += (_, _) => RefreshFoodVisual();
+            RefreshFoodVisual();
             _glassFill.OnValueChanged += (_, _) => RefreshGlass();
             _glassDrink.OnValueChanged += (_, _) => RefreshGlass();
             _carryCount.OnValueChanged += (_, _) => RefreshGlass();
@@ -120,7 +124,7 @@ namespace BarOwner.Staff
         public override void OnNetworkDespawn()
         {
             All.Remove(this);
-            if (IsServer) { ReturnGlassToStock(); StopWashing(); }
+            if (IsServer) { ReturnGlassToStock(); StopWashing(); DropKitchen(canSpawn: false); }
             if (IsServer && _manager != null)
             {
                 DropTask();
@@ -183,7 +187,7 @@ namespace BarOwner.Staff
         private void Update()
         {
             if (model != null)
-                model.SetState(_carrying.Value, false, false, _pouring.Value, sips: false);
+                model.SetState(_carrying.Value || _carryFood.Value != Kitchen.DishType.None, false, false, _pouring.Value, sips: false);
             if (!IsServer || !IsSpawned || _manager == null) return;
             ServerPourPosition();
 
@@ -363,6 +367,15 @@ namespace BarOwner.Staff
                     }
                     break;
 
+                case Task.ChefFetch:
+                case Task.ChefToStation:
+                case Task.ChefTakeOut:
+                case Task.ToPass:
+                case Task.FetchPlate:
+                case Task.DeliverFood:
+                    UpdateKitchenTask();
+                    break;
+
                 case Task.Cleaning:
                     if (_cleanTarget == null || !_cleanTarget.IsSpawned || !_cleanTarget.NeedsCleaning) { FinishCleaning(); break; }
                     if (HorizontalDistance(_cleanTarget.CleanPosition) > 1.1f && !Arrived(0.3f)) break;
@@ -379,6 +392,7 @@ namespace BarOwner.Staff
             if (IsPorter) { ThinkPorter(); return; }
             if (_data.JobRole == StaffRole.Cleaner) { ThinkCleaner(); return; }
             if (IsWaiter) { ThinkWaiter(); return; }
+            if (_data.JobRole == StaffRole.Chef) { ThinkChef(); return; }
 
             var sink = GlassSink.Instance;
             bool haveGlasses = sink == null || sink.Clean > 0;
@@ -431,6 +445,7 @@ namespace BarOwner.Staff
         /// <summary>Waiters: table service. Take orders at the tables, pour them, bring them over; collect empties between.</summary>
         private void ThinkWaiter()
         {
+            if (TryRunFood()) return; // hot food first
             var sink = GlassSink.Instance;
             bool haveGlasses = sink == null || sink.Clean > 0;
             Customer best = null;
@@ -755,6 +770,7 @@ namespace BarOwner.Staff
 
         private void DropTask()
         {
+            DropKitchen(canSpawn: true);
             if (_tap != null) _tap.ServerStopStaffPour(this);
             if (_task == Task.Washing) StopWashing();
             if (_task == Task.Cleaning && _cleanTarget != null) { ClaimedMess.Remove(_cleanTarget); _cleanTarget = null; }
@@ -871,6 +887,7 @@ namespace BarOwner.Staff
             var rng = new System.Random(seed);
             model.Dress(rng, outfit, Customer.HairColour(CustomerType.Local, rng.Next(Identity.HairColours)), Color.black, older: false, shorts: false);
             if (carriedGlass != null) model.Attach(carriedGlass.transform);
+            if (carriedPlate != null) model.Attach(carriedPlate.transform);
         }
 
         private void RefreshGlass()

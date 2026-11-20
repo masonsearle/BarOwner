@@ -197,6 +197,11 @@ namespace BarOwner.Saving
                 pendingDeliveries = KegSupplier.Instance != null
                     ? KegSupplier.Instance.ServerPendingDrinks().Select(d => (int)d).ToArray()
                     : Array.Empty<int>(),
+                foodStock = Kitchen.Kitchen.Instance != null ? Kitchen.Kitchen.Instance.ServerExportStock() : Array.Empty<int>(),
+                foodPrices = Kitchen.Kitchen.Instance != null ? Kitchen.Kitchen.Instance.ServerExportPrices() : Array.Empty<int>(),
+                foodDeliveries = Kitchen.Kitchen.Instance != null
+                    ? Kitchen.Kitchen.Instance.ServerPendingDeliveries().Select(d => (int)d).ToArray()
+                    : Array.Empty<int>(),
             };
 
             try
@@ -292,6 +297,12 @@ namespace BarOwner.Saving
                 Text = new Unity.Collections.FixedString128Bytes(r.text ?? ""), Day = r.day,
             }));
             EventSchedule.Instance?.ServerSetPackedSchedule(data.eventSchedule);
+            var kitchen = Kitchen.Kitchen.Instance;
+            if (kitchen != null)
+            {
+                kitchen.ServerImport(data.foodStock, data.foodPrices);
+                foreach (int d in data.foodDeliveries ?? Array.Empty<int>()) kitchen.ServerQueueDelivery((Kitchen.DishType)d, 5f);
+            }
             if (DecorShop.Instance != null)
                 foreach (var d in data.decor ?? Array.Empty<DecorSave>())
                     DecorShop.Instance.ServerSpawn((DecorType)d.type, d.position + Vector3.up * 0.05f, d.rotation);
@@ -330,6 +341,7 @@ namespace BarOwner.Saving
             public DaySummary[] history;
             public ReviewSave[] reviews;
             public DecorSave[] decor;
+            public int[] foodStock, foodPrices, foodDeliveries; // indexed by DishType (M15)
         }
 
         [Serializable]

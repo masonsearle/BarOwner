@@ -61,7 +61,7 @@ namespace BarOwner.Customers
     /// another round (getting merrier) → leave the empty, go home. Arguments can turn into trouble.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
-    public class Customer : NetworkBehaviour, IInteractable, ITalkable
+    public partial class Customer : NetworkBehaviour, IInteractable, ITalkable
     {
         [Header("Visuals")]
         [SerializeField, Tooltip("The rigged character (both sexes). When set, the primitive body below isn't used.")] private Characters.NpcModel model;
@@ -480,6 +480,11 @@ namespace BarOwner.Customers
 
                     if (Time.time >= _nextMoodTick) ServerMoodTick();
 
+                    // Waiting for food or eating: the pint can wait.
+                    ServerFoodTick();
+                    if (FoodKeepsThemHere && (clock == null || clock.Phase != PubPhase.ClosingUp))
+                        _drinkUntil = Mathf.Max(_drinkUntil, Time.time + 0.5f);
+
                     // At closing time they neck it.
                     if (Time.time >= _drinkUntil || (clock != null && clock.Phase == PubPhase.ClosingUp))
                     {
@@ -893,6 +898,7 @@ namespace BarOwner.Customers
             _mingleTarget = null;
             _director.ServerReleaseEverything(this);
             _wants.Value = DrinkType.None;
+            ServerCancelFood();
             _state.Value = CustomerState.Leaving;
             MoveTo(_director.ExitPosition);
 
@@ -1195,6 +1201,7 @@ namespace BarOwner.Customers
         {
             if (!IsSpawned) return null;
             if (_state.Value == CustomerState.CausingTrouble) return "Chuck them out";
+            if (PromptFood(interactor, out string foodPrompt)) return foodPrompt;
             if (!WantsServing) return null;
 
             var glass = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
@@ -1206,6 +1213,7 @@ namespace BarOwner.Customers
         public void Interact(PlayerInteractor interactor)
         {
             if (_state.Value == CustomerState.CausingTrouble) { ChuckOutRpc(); return; }
+            if (InteractFood(interactor)) return;
             var glass = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
             if (glass != null) ServeRpc(glass.NetworkObject);
             else if (IsSloshed) CutOffRpc();
@@ -1327,6 +1335,7 @@ namespace BarOwner.Customers
                 // Table service: they stay in their seat and get on with it.
                 _state.Value = CustomerState.Drinking;
                 _drinkUntil = Time.time + Random.Range(drinkSeconds.x, drinkSeconds.y) * ThemeNights.DrinkTimeMultiplier(Tonight) * Traits.DrinkTime;
+                ServerMaybeOrderFood();
                 return;
             }
 
@@ -1365,6 +1374,7 @@ namespace BarOwner.Customers
             _seatPosition = seat;
             _state.Value = CustomerState.WalkingToSeat;
             MoveTo(seat);
+            ServerMaybeOrderFood(); // ordered at the bar with the drink, brought to the table
         }
 
         private void MoveTo(Vector3 position)
@@ -1409,10 +1419,14 @@ namespace BarOwner.Customers
                 RefreshVisuals();
             }
 
+            ClientFoodVisuals();
+            bool waitingForFood = _food.Value != DishType.None;
             bool waiting = _state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable;
-            if (waiting && patienceFill != null)
+            if (patienceRoot != null && waitingForFood && !waiting && !patienceRoot.activeSelf) patienceRoot.SetActive(true);
+            if (patienceRoot != null && !waitingForFood && !waiting && patienceRoot.activeSelf) patienceRoot.SetActive(false);
+            if ((waiting || waitingForFood) && patienceFill != null)
             {
-                float p = _patience.Value;
+                float p = waiting ? _patience.Value : FoodPatienceLeft;
                 patienceFill.localScale = new Vector3(p, 1f, 1f);
                 if (patienceImage != null)
                     patienceImage.color = p > 0.5f ? Color.Lerp(Color.yellow, Color.green, (p - 0.5f) * 2f) : Color.Lerp(Color.red, Color.yellow, p * 2f);

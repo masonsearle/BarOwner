@@ -32,6 +32,7 @@ namespace BarOwner.Economy
 
         // Today's numbers (server only; summarised in the report).
         private int _sales, _tips, _deposits, _kegCosts, _wages, _skimmed, _decor, _entertainment, _building, _openingBalance;
+        private int _foodSales, _foodCosts, _meals, _foodGaveUp;
         private int _served, _walkouts, _pricedOut, _shortPints;
         private int _refusedAtDoor, _underageAtDoor, _underageServed, _refusedUnderage, _wronglyRefused;
         private int _troubleStarted, _troubleUnresolved, _ejected, _cutOff, _regularsHappy, _newRegulars, _regularsLost;
@@ -190,6 +191,7 @@ namespace BarOwner.Economy
         {
             if (!IsServer) return;
             _sales = _tips = _deposits = _kegCosts = _wages = _skimmed = _decor = _entertainment = _building = _gaming = 0;
+            _foodSales = _foodCosts = _meals = _foodGaveUp = 0;
             _served = _walkouts = _pricedOut = _shortPints = 0;
             _refusedAtDoor = _underageAtDoor = _underageServed = _refusedUnderage = _wronglyRefused = 0;
             _troubleStarted = _troubleUnresolved = _ejected = _cutOff = _regularsHappy = _newRegulars = _regularsLost = 0;
@@ -208,6 +210,9 @@ namespace BarOwner.Economy
             if (shortPint) _shortPints++;
         }
 
+        public void ServerRecordFoodSale(int pricePaid, int tip) { _foodSales += pricePaid; _tips += tip; _meals++; }
+        public void ServerRecordFoodPurchase(int pence) => _foodCosts += pence;
+        public void ServerRecordFoodGaveUp() => _foodGaveUp++;
         public void ServerRecordWalkout() => _walkouts++;
         public void ServerRecordPricedOut() => _pricedOut++;
         public void ServerRecordKegPurchase(int pence) => _kegCosts += pence;
@@ -244,7 +249,7 @@ namespace BarOwner.Economy
 
             int customers = _served + _walkouts + _pricedOut;
             float satisfaction = customers == 0 ? 0f
-                : (_served - 2f * _walkouts - 0.5f * _pricedOut - 0.5f * _shortPints - 1.5f * _troubleUnresolved
+                : (_served + 0.5f * _meals - 1.5f * _foodGaveUp - 2f * _walkouts - 0.5f * _pricedOut - 0.5f * _shortPints - 1.5f * _troubleUnresolved
                    + 0.5f * _regularsHappy - 1.5f * _wronglyRefused + 0.5f * (_refusedUnderage + _underageAtDoor)) / customers;
 
             // Licensing: did anyone notice you serving kids?
@@ -272,7 +277,7 @@ namespace BarOwner.Economy
             float change = Mathf.Clamp(satisfaction * 0.5f + ambienceBonus + reviewEffect, -0.5f, 0.6f);
             _reputation.Value = Mathf.Clamp(before + change, 0f, 5f);
 
-            int income = _sales + _tips + _deposits + _gaming;
+            int income = _sales + _foodSales + _tips + _deposits + _gaming;
             int closing = BarTill.Instance != null ? BarTill.Instance.Pence : 0;
 
             var sb = new StringBuilder();
@@ -280,6 +285,7 @@ namespace BarOwner.Economy
             sb.AppendLine($"<size=40><b>DAY {day} REPORT</b></size>{(tonight != ThemeNight.None ? $"   <size=26>({ThemeNights.Name(tonight)})</size>" : "")}");
             sb.AppendLine();
             sb.AppendLine($"Pints sold   {_served}{(_shortPints > 0 ? $"  ({_shortPints} short)" : "")}");
+            if (_meals > 0 || _foodGaveUp > 0) sb.AppendLine($"Meals served {_meals}{(_foodGaveUp > 0 ? $"  <color=#ff8866>({_foodGaveUp} gave up waiting)</color>" : "")}");
             sb.AppendLine($"Walked out   {_walkouts}");
             sb.AppendLine($"Too pricey   {_pricedOut}");
             if (_troubleStarted > 0)
@@ -302,9 +308,11 @@ namespace BarOwner.Economy
             }
             sb.AppendLine();
             sb.AppendLine($"Sales        {Money.Format(_sales)}");
+            if (_foodSales > 0) sb.AppendLine($"Food sales   {Money.Format(_foodSales)}");
             sb.AppendLine($"Tips         {Money.Format(_tips)}");
             if (_deposits > 0) sb.AppendLine($"Keg deposits {Money.Format(_deposits)}");
             sb.AppendLine($"Kegs bought  -{Money.Format(_kegCosts)}");
+            if (_foodCosts > 0) sb.AppendLine($"Food stock   -{Money.Format(_foodCosts)}");
             if (_gaming != 0) sb.AppendLine($"Fruit machine {(_gaming > 0 ? "+" : "-")}{Money.Format(Mathf.Abs(_gaming))}");
             if (_wages > 0) sb.AppendLine($"Wages        -{Money.Format(_wages)}");
             int noShows = Staff.StaffManager.Instance != null ? Staff.StaffManager.Instance.NoShowsToday : 0;
@@ -316,7 +324,7 @@ namespace BarOwner.Economy
             if (interest > 0) sb.AppendLine($"<color=#ff8866>Overdraft interest -{Money.Format(interest)}</color>");
             // Staff don't confess; the till just comes up short.
             if (_skimmed > 0) sb.AppendLine($"<color=#ff8866>Till short   -{Money.Format(_skimmed)}  (someone's light-fingered...)</color>");
-            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _wages - _skimmed - _entertainment - _decor - _building - fine - interest)}</b>");
+            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _foodCosts - _wages - _skimmed - _entertainment - _decor - _building - fine - interest)}</b>");
             sb.AppendLine();
             sb.AppendLine($"Till         {Money.Format(_openingBalance)} -> {Money.Format(closing)}");
             if (Atmosphere.Instance != null) sb.AppendLine($"Ambience     {Atmosphere.Instance.Ambience:0}/{Atmosphere.Max:0}");
@@ -326,7 +334,7 @@ namespace BarOwner.Economy
 
             DayReportRpc(sb.ToString());
 
-            int costs = _kegCosts + _wages + _skimmed + _entertainment + _decor + _building + fine + interest;
+            int costs = _kegCosts + _foodCosts + _wages + _skimmed + _entertainment + _decor + _building + fine + interest;
             if (_history.Count >= HistoryDays) _history.RemoveAt(0);
             _history.Add(new DaySummary
             {

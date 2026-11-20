@@ -106,7 +106,7 @@ namespace BarOwner.Day
             {
                 var names = new System.Collections.Generic.List<string>();
                 foreach (var t in missing) names.Add(Building.FurnitureCatalog.Name(t).ToLowerInvariant());
-                AnnounceRpc($"Put up your {string.Join(", ", names)} first (build mode [B], Loos/Office tab: the first of each is free)", 5f);
+                AnnounceRpc($"Put up your {string.Join(", ", names)} first (build mode [B], Fit-out tab: the first of each is free)", 5f);
                 return;
             }
             _minutes.Value = openHour * 60f;

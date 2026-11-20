@@ -40,6 +40,12 @@ namespace BarOwner.Building
         UpgradesBoard = 29,
         PriceBoard = 30,
         Glasswasher = 31,
+        KitchenFridge = 32,
+        Fryer = 33,
+        Grill = 34,
+        Oven = 35,
+        KitchenPass = 36,
+        MenuBoard = 37,
     }
 
     /// <summary>Where something may go.</summary>
@@ -94,7 +100,11 @@ namespace BarOwner.Building
             FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk,
             FurnitureType.StaffBoard, FurnitureType.OrderBoard, FurnitureType.EventsBoard, FurnitureType.PriceBoard,
             FurnitureType.CatalogueBoard, FurnitureType.UpgradesBoard,
+            FurnitureType.KitchenFridge, FurnitureType.Fryer, FurnitureType.Grill, FurnitureType.Oven, FurnitureType.KitchenPass, FurnitureType.MenuBoard,
         };
+
+        /// <summary>Kitchen kit (M15).</summary>
+        public static bool IsKitchen(FurnitureType type) => type >= FurnitureType.KitchenFridge && type <= FurnitureType.MenuBoard;
 
         public static PlacementKind Placement(FurnitureType type) => type switch
         {
@@ -103,7 +113,8 @@ namespace BarOwner.Building
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Glasswasher => PlacementKind.Fixture,
             FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk => PlacementKind.Facility,
-            FurnitureType.Dartboard => PlacementKind.WallMount,
+            FurnitureType.KitchenFridge or FurnitureType.Fryer or FurnitureType.Grill or FurnitureType.Oven or FurnitureType.KitchenPass => PlacementKind.Facility,
+            FurnitureType.Dartboard or FurnitureType.MenuBoard => PlacementKind.WallMount,
             _ when IsBoard(type) => PlacementKind.WallMount,
             _ => PlacementKind.Furniture,
         };
@@ -167,6 +178,12 @@ namespace BarOwner.Building
             FurnitureType.CatalogueBoard => "Furniture catalogue",
             FurnitureType.UpgradesBoard => "Upgrades board",
             FurnitureType.PriceBoard => "Price board",
+            FurnitureType.KitchenFridge => "Kitchen fridge",
+            FurnitureType.Fryer => "Deep fryer",
+            FurnitureType.Grill => "Grill",
+            FurnitureType.Oven => "Oven",
+            FurnitureType.KitchenPass => "Kitchen pass",
+            FurnitureType.MenuBoard => "Menu board",
             _ => "Furniture",
         };
 
@@ -202,6 +219,12 @@ namespace BarOwner.Building
             FurnitureType.CatalogueBoard => 3000,
             FurnitureType.UpgradesBoard => 3000,
             FurnitureType.PriceBoard => 2000,
+            FurnitureType.KitchenFridge => 30000,
+            FurnitureType.Fryer => 35000,
+            FurnitureType.Grill => 30000,
+            FurnitureType.Oven => 40000,
+            FurnitureType.KitchenPass => 15000,
+            FurnitureType.MenuBoard => 3000,
             _ => 0,
         };
 
@@ -229,6 +252,12 @@ namespace BarOwner.Building
             FurnitureType.Dartboard => "hangs on a wall; keep 2.4 m clear in front for the oche (one per pub)",
             FurnitureType.StaffBoard or FurnitureType.OrderBoard or FurnitureType.EventsBoard or FurnitureType.CatalogueBoard
                 or FurnitureType.UpgradesBoard or FurnitureType.PriceBoard => "hangs on any wall inside; move it with the rest (you always keep one)",
+            FurnitureType.KitchenFridge => "holds the food stock: put delivery boxes in, take portions out for orders (E)",
+            FurnitureType.Fryer => "cooks chips and fish & chips",
+            FurnitureType.Grill => "cooks burgers",
+            FurnitureType.Oven => "cooks pie & mash",
+            FurnitureType.KitchenPass => "ticket rail of food orders; plates wait here for the waiter; bin for burnt food",
+            FurnitureType.MenuBoard => "hangs on a wall: food prices and ordering boxes from the cash and carry",
             _ => "a surface for drinks",
         };
     }
