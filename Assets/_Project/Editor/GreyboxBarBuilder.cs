@@ -61,6 +61,7 @@ namespace BarOwner.EditorTools
             EnsureFolder(SettingsDir);
 
             var mats = new Palette();
+            PrepareCharacterArt();
             GameObject playerPrefab = BuildPlayerPrefab(mats);
             GameObject glassPrefab = BuildGlassPrefab(mats);
             GameObject customerPrefab = BuildCustomerPrefab(mats);
@@ -213,7 +214,7 @@ namespace BarOwner.EditorTools
             var glass = root.AddComponent<PintGlass>();
             SetRef(glass, "liquid", liquid.transform);
             SetRef(glass, "head", head.transform);
-            SetRef(glass, "glassRenderer", root.GetComponent<Renderer>());
+            SetRef(glass, "glassRenderer", ArtGlassLook(root, m.Glass));
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, GlassPrefabPath);
             Object.DestroyImmediate(root);
@@ -372,16 +373,23 @@ namespace BarOwner.EditorTools
             ConfigureNetworkTransform(nt, syncPitchRoll: false);
             nt.AuthorityMode = NetworkTransform.AuthorityModes.Server;
 
-            Primitive(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.56f, 0.85f, 0.56f), m.Dark, keepCollider: false);
-            Primitive(PrimitiveType.Cube, "Apron", root.transform, new Vector3(0f, 0.75f, 0.25f), new Vector3(0.42f, 0.7f, 0.06f), m.Ceiling, keepCollider: false);
-            Primitive(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 1.78f, 0f), new Vector3(0.32f, 0.32f, 0.32f), m.Skin, keepCollider: false);
-            Primitive(PrimitiveType.Cube, "Eyes", root.transform, new Vector3(0f, 1.82f, 0.15f), new Vector3(0.18f, 0.04f, 0.04f), m.Dark, keepCollider: false);
+            var staffVisual = new GameObject("Visual").transform;
+            staffVisual.SetParent(root.transform, false);
+            var staffModel = AddNpcModel(staffVisual);
+            if (staffModel == null)
+            {
+                Primitive(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0f, 0.85f, 0f), new Vector3(0.56f, 0.85f, 0.56f), m.Dark, keepCollider: false);
+                Primitive(PrimitiveType.Cube, "Apron", root.transform, new Vector3(0f, 0.75f, 0.25f), new Vector3(0.42f, 0.7f, 0.06f), m.Ceiling, keepCollider: false);
+                Primitive(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0f, 1.78f, 0f), new Vector3(0.32f, 0.32f, 0.32f), m.Skin, keepCollider: false);
+                Primitive(PrimitiveType.Cube, "Eyes", root.transform, new Vector3(0f, 1.82f, 0.15f), new Vector3(0.18f, 0.04f, 0.04f), m.Dark, keepCollider: false);
+            }
             var glass = Primitive(PrimitiveType.Cylinder, "CarriedGlass", root.transform, new Vector3(0.32f, 1.05f, 0.2f),
                 new Vector3(0.085f, 0.075f, 0.085f), m.Glass, keepCollider: false);
             var liquid = Primitive(PrimitiveType.Cylinder, "Liquid", glass.transform, new Vector3(0f, -0.5f, 0f),
                 new Vector3(0.86f, 0.5f, 0.86f), m.Liquid, keepCollider: false);
             liquid.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             liquid.SetActive(false);
+            if (staffModel != null) ArtGlassLook(glass, m.Glass);
             glass.SetActive(false);
 
             // A tray held out in front, for carrying several glasses (up to 6 shown).
@@ -395,6 +403,7 @@ namespace BarOwner.EditorTools
                 var g = Primitive(PrimitiveType.Cylinder, $"TrayGlass_{i}", root.transform, new Vector3(0f, 1.085f, 0.42f) + local,
                     new Vector3(0.085f, 0.075f, 0.085f), m.Glass, keepCollider: false);
                 g.transform.SetParent(tray.transform, true);
+                if (staffModel != null) ArtGlassLook(g, m.Glass);
                 g.SetActive(false);
                 trayGlasses[i] = g;
             }
@@ -420,6 +429,7 @@ namespace BarOwner.EditorTools
             status.gameObject.AddComponent<Outline>().effectColor = Color.black;
 
             var worker = root.AddComponent<StaffWorker>();
+            if (staffModel != null) SetRef(worker, "model", staffModel);
             SetRef(worker, "nameTag", nameTag);
             SetRef(worker, "statusText", status);
             SetRef(worker, "carriedGlass", glass);
@@ -496,16 +506,34 @@ namespace BarOwner.EditorTools
             // Everything visible hangs off a pivot at the feet so it can sway when they're drunk.
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
-            var body = Primitive(PrimitiveType.Capsule, "Body", visual, new Vector3(0f, 0.85f, 0f),
-                new Vector3(0.6f, 0.85f, 0.6f), m.Customer, keepCollider: false);
-            Primitive(PrimitiveType.Sphere, "Head", visual, new Vector3(0f, 1.78f, 0f),
-                new Vector3(0.32f, 0.32f, 0.32f), m.Skin, keepCollider: false);
-            var hair = Primitive(PrimitiveType.Sphere, "Hair", visual, new Vector3(0f, 1.86f, -0.02f),
-                new Vector3(0.34f, 0.2f, 0.34f), m.Dark, keepCollider: false);
-            Primitive(PrimitiveType.Cube, "Eyes", visual, new Vector3(0f, 1.82f, 0.15f),
-                new Vector3(0.18f, 0.04f, 0.04f), m.Dark, keepCollider: false);
-            var pint = Primitive(PrimitiveType.Cylinder, "HeldPint", visual, new Vector3(0.33f, 1.1f, 0.18f),
-                new Vector3(0.085f, 0.075f, 0.085f), m.Liquid, keepCollider: false);
+            var npcModel = AddNpcModel(visual); // the rigged character, when the art is in the project
+            GameObject body = null, hair = null, pint;
+            Renderer pintRenderer;
+            if (npcModel == null)
+            {
+                body = Primitive(PrimitiveType.Capsule, "Body", visual, new Vector3(0f, 0.85f, 0f),
+                    new Vector3(0.6f, 0.85f, 0.6f), m.Customer, keepCollider: false);
+                Primitive(PrimitiveType.Sphere, "Head", visual, new Vector3(0f, 1.78f, 0f),
+                    new Vector3(0.32f, 0.32f, 0.32f), m.Skin, keepCollider: false);
+                hair = Primitive(PrimitiveType.Sphere, "Hair", visual, new Vector3(0f, 1.86f, -0.02f),
+                    new Vector3(0.34f, 0.2f, 0.34f), m.Dark, keepCollider: false);
+                Primitive(PrimitiveType.Cube, "Eyes", visual, new Vector3(0f, 1.82f, 0.15f),
+                    new Vector3(0.18f, 0.04f, 0.04f), m.Dark, keepCollider: false);
+                pint = Primitive(PrimitiveType.Cylinder, "HeldPint", visual, new Vector3(0.33f, 1.1f, 0.18f),
+                    new Vector3(0.085f, 0.075f, 0.085f), m.Liquid, keepCollider: false);
+                pintRenderer = pint.GetComponent<Renderer>();
+            }
+            else
+            {
+                // A real glass with the drink in it; NpcModel puts it in the right hand at runtime.
+                pint = Primitive(PrimitiveType.Cylinder, "HeldPint", visual, new Vector3(0.33f, 1.1f, 0.18f),
+                    new Vector3(0.085f, 0.075f, 0.085f), m.Glass, keepCollider: false);
+                var drink = Primitive(PrimitiveType.Cylinder, "Liquid", pint.transform, new Vector3(0f, -0.2f, 0f),
+                    new Vector3(0.86f, 0.76f, 0.86f), m.Liquid, keepCollider: false);
+                drink.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                ArtGlassLook(pint, m.Glass);
+                pintRenderer = drink.GetComponent<Renderer>();
+            }
             pint.SetActive(false);
 
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -543,9 +571,10 @@ namespace BarOwner.EditorTools
             tagCanvas.gameObject.SetActive(false);
 
             var customer = root.AddComponent<Customer>();
-            SetRef(customer, "bodyRenderer", body.GetComponent<Renderer>());
+            if (npcModel != null) SetRef(customer, "model", npcModel);
+            if (body != null) SetRef(customer, "bodyRenderer", body.GetComponent<Renderer>());
             SetRef(customer, "visualRoot", visual);
-            SetRef(customer, "hairRenderer", hair.GetComponent<Renderer>());
+            if (hair != null) SetRef(customer, "hairRenderer", hair.GetComponent<Renderer>());
             SetRef(customer, "nameTagRoot", tagCanvas.gameObject);
             SetRef(customer, "nameTag", tagText);
             SetRef(customer, "speechRoot", speechCanvas.gameObject);
@@ -554,7 +583,7 @@ namespace BarOwner.EditorTools
             SetRef(customer, "patienceFill", fill.rectTransform);
             SetRef(customer, "patienceImage", fill);
             SetRef(customer, "heldPint", pint);
-            SetRef(customer, "heldPintRenderer", pint.GetComponent<Renderer>());
+            SetRef(customer, "heldPintRenderer", pintRenderer);
 
             SetLayerRecursive(root, GameLayers.NpcIndex);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, CustomerPrefabPath);

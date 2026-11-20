@@ -39,6 +39,7 @@ namespace BarOwner.Customers
 
         public bool IsUnderage => Age < 18;
         public string FullName => $"{First} {Last}";
+        public bool IsFemale => Characters.NpcNames.IsFemale(First);
         public int BirthYear => GameYear - CardAge;
 
         private static readonly string[] FirstNames =

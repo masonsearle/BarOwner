@@ -64,6 +64,7 @@ namespace BarOwner.Customers
     public class Customer : NetworkBehaviour, IInteractable, ITalkable
     {
         [Header("Visuals")]
+        [SerializeField, Tooltip("The rigged character (both sexes). When set, the primitive body below isn't used.")] private Characters.NpcModel model;
         [SerializeField] private Renderer bodyRenderer;
         [SerializeField] private Renderer hairRenderer;
         [SerializeField] private Transform visualRoot;
@@ -121,6 +122,8 @@ namespace BarOwner.Customers
         // How their night's going (0 miserable .. 1 having a great time): shown when you talk to them,
         // decides tips, whether they stay for another and the review they leave.
         private readonly NetworkVariable<float> _mood = new(0.6f);
+        private readonly NetworkVariable<byte> _seatKind = new(); // 0 standing, 1 chair/sofa/bench, 2 stool (picks the sit clip)
+        private bool _snapped; // SERVER: sat exactly on the seat, agent parked
         public float Mood => _mood.Value;
         private LifeEvent _lifeEvent;
         private readonly List<string> _liked = new();
@@ -264,6 +267,7 @@ namespace BarOwner.Customers
             _type.OnValueChanged += OnTypeChanged;
             _regularName.OnValueChanged += OnNameChanged;
             ApplyLook();
+            if (model != null && heldPint != null) model.Attach(heldPint.transform); // in the hand of whichever body is shown
             RefreshVisuals();
 
             if (IsServer)
@@ -352,8 +356,40 @@ namespace BarOwner.Customers
 
         private void Update()
         {
-            if (IsServer && IsSpawned && _director != null) ServerTick();
+            if (IsServer && IsSpawned && _director != null) { ServerTick(); ServerSeatSnap(); }
             ClientTick();
+        }
+
+        /// <summary>
+        /// SERVER: once a seated customer has walked up to their seat and stopped, put them exactly on it (the sit
+        /// clips assume the root is on the seat transform) and park the agent; let go as soon as they move off.
+        /// </summary>
+        private void ServerSeatSnap()
+        {
+            bool want = _seated && _agent.enabled && _agent.isOnNavMesh
+                        && (_state.Value == CustomerState.Drinking || _state.Value == CustomerState.WaitingAtTable)
+                        && _mingleTarget == null && _activity == Activity.None && !_agent.pathPending
+                        && _agent.velocity.sqrMagnitude < 0.04f
+                        && new Vector2(_agent.nextPosition.x - _seatPosition.x, _agent.nextPosition.z - _seatPosition.z).sqrMagnitude < 0.9f * 0.9f;
+            if (want && !_snapped)
+            {
+                _snapped = true;
+                _agent.updatePosition = false;
+                _seatKind.Value = _director.ServerSeatKind(this);
+            }
+            else if (!want && _snapped)
+            {
+                _snapped = false;
+                _seatKind.Value = 0;
+                if (_agent.enabled) _agent.updatePosition = true; // back to wherever the agent stopped
+                return;
+            }
+            if (_snapped)
+            {
+                Vector3 face = _faceDirection;
+                face.y = 0f;
+                transform.SetPositionAndRotation(_seatPosition, face.sqrMagnitude > 0.001f ? Quaternion.LookRotation(face) : transform.rotation);
+            }
         }
 
         private void ServerTick()
@@ -1382,6 +1418,15 @@ namespace BarOwner.Customers
                     patienceImage.color = p > 0.5f ? Color.Lerp(Color.yellow, Color.green, (p - 0.5f) * 2f) : Color.Lerp(Color.red, Color.yellow, p * 2f);
             }
 
+            if (model != null)
+            {
+                bool seated = _seatKind.Value != 0;
+                model.SetState(_holding.Value != DrinkType.None, seated, _seatKind.Value == 2, false, sips: true);
+                model.Mood = _mood.Value;
+                model.Drunk = _drunk.Value;
+                model.Talking = speechRoot != null && speechRoot.activeSelf && _reactionUntil > 0f;
+            }
+
             // Drunk sway (troublemakers lurch about even more).
             if (visualRoot != null)
             {
@@ -1440,6 +1485,20 @@ namespace BarOwner.Customers
         {
             var traits = Traits;
             var rng = new System.Random(_seed.Value);
+            if (model != null && model.HasModel)
+            {
+                var id = Identity;
+                model.Show(Characters.NpcNames.IsFemale(DisplayName));
+                bool casual = _type.Value is CustomerType.Lad or CustomerType.Student or CustomerType.SportsFan;
+                Color top = traits.Outfits[rng.Next(traits.Outfits.Length)];
+                model.Dress(new System.Random(_seed.Value * 31 + 7), Characters.NpcOutfit.Customer, HairColour(_type.Value, id.HairShade), top,
+                    older: _type.Value == CustomerType.Pensioner || id.Age >= 60, shorts: casual && rng.Next(4) == 0);
+                float h = (0.95f + 0.1f * (float)rng.NextDouble()) * Mathf.Lerp(1f, traits.Height, 0.5f) * (id.IsUnderage ? 0.96f : 1f);
+                transform.localScale = Vector3.one;
+                // Uniform, on the model only: a non-uniform scale squashes a skinned character.
+                if (visualRoot != null) visualRoot.localScale = Vector3.one * h;
+                return;
+            }
             if (bodyRenderer != null)
             {
                 bodyRenderer.GetPropertyBlock(_props);

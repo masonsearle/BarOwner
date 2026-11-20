@@ -236,7 +236,7 @@ namespace BarOwner.Bar
         {
             bool pouring = IsPouring;
             if (stream != null) stream.SetActive(pouring);
-            if (handle != null) handle.localRotation = Quaternion.Euler(pouring ? 35f : 0f, 0f, 0f);
+            if (handle != null) handle.localRotation = Quaternion.Euler(pouring ? -35f : 0f, 0f, 0f);
 
             // Staff stand the glass on the drip tray while it fills.
             bool staffGlass = _pourer.Value == StaffPourer;

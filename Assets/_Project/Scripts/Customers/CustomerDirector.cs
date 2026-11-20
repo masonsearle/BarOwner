@@ -400,6 +400,18 @@ namespace BarOwner.Customers
             return true;
         }
 
+        /// <summary>SERVER: what they're sat on, for the sit animation: 1 = chair/sofa/bench, 2 = bar stool.</summary>
+        public byte ServerSeatKind(Customer c)
+        {
+            foreach (var s in _seats)
+            {
+                if (s.Occupant != c || s.Seat == null) continue;
+                var p = s.Seat.GetComponentInParent<Placeable>();
+                return (byte)(p != null && !p.IsDecor && p.Furniture == FurnitureType.Stool ? 2 : 1);
+            }
+            return 1;
+        }
+
         /// <summary>
         /// Where a seated customer puts their glass: the nearest surface at table/bar height in front of
         /// them (table, high table, the bar...), or the floor beside them if there isn't one.

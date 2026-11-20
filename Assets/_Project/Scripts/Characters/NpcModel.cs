@@ -1,0 +1,374 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace BarOwner.Characters
+{
+    public enum NpcOutfit : byte { Customer, BarStaff, Bouncer }
+
+    /// <summary>
+    /// The rigged character (Art/Characters/NPC_Male / NPC_Female) under a customer or member of staff.
+    /// Holds both models and shows one; dresses it from the swappable parts (Slot_Sex_Style meshes);
+    /// picks the animation from simple state the owner hands it each frame (holding / seated / stool / pouring,
+    /// speed measured from how far it moved, so it works the same on every machine); attaches held things to
+    /// the right-hand socket; and drives the face blend shapes (blink, sleepy, smile, frown, talking).
+    /// Purely visual: nothing here is networked.
+    /// </summary>
+    public class NpcModel : MonoBehaviour
+    {
+        [SerializeField] private GameObject male;
+        [SerializeField] private GameObject female;
+        [SerializeField, Tooltip("The speed the walk cycle was keyed at (m/s).")] private float walkClipSpeed = 1.1f;
+        [SerializeField, Tooltip("Rotation of a held glass inside the hand socket (socket Y = up of the glass).")]
+        private Vector3 heldLocalEuler = Vector3.zero;
+        [SerializeField] private float crossFade = 0.25f;
+
+        // Animator states (named after the clips in NPC.controller).
+        public const string StandIdle = "Stand_Idle", StandHoldPint = "Stand_HoldPint", StandCarryPint = "Stand_CarryPint",
+            Walk = "Walk", WalkCarryPint = "Walk_CarryPint", SitIdle = "Sit_Idle", SitDrink = "Sit_Drink",
+            SitStoolIdle = "SitStool_Idle", SitStoolDrink = "SitStool_Drink", PourLoop = "Pour_Loop";
+
+        private static readonly int SpeedId = Animator.StringToHash("Speed");
+        private static readonly int WalkSpeedId = Animator.StringToHash("WalkSpeed");
+        private static readonly int HoldingId = Animator.StringToHash("Holding");
+        private static readonly int SeatedId = Animator.StringToHash("Seated");
+        private static readonly int StoolId = Animator.StringToHash("Stool");
+        private static readonly int PouringId = Animator.StringToHash("Pouring");
+
+        private GameObject _active;
+        private Animator _animator;
+        private SkinnedMeshRenderer _body;
+        private Transform _rightHand;
+        private bool _isFemale;
+        private readonly Dictionary<string, SkinnedMeshRenderer> _parts = new();
+        private readonly List<Transform> _held = new();
+        private readonly Dictionary<Transform, Vector3> _heldWorldScale = new();
+        private readonly List<(Transform item, Vector3 offset)> _followers = new();
+        private MaterialPropertyBlock _block;
+
+        // State from the owner.
+        private bool _holding, _seated, _stool, _pouring, _sips = true;
+        private string _current;
+        private Vector3 _lastPosition;
+        private float _speed;
+        private bool _walking;
+
+        // Face.
+        public float Mood { get; set; } = 0.6f;    // 0..1
+        public float Drunk { get; set; }          // 0..1
+        public bool Talking { get; set; }
+        private int _blink = -1, _sleepy = -1, _smile = -1, _frown = -1, _open = -1;
+        private float _nextBlinkAt, _blinkStart = -1f, _mouthFlipAt;
+        private bool _mouthOpen;
+
+        public bool HasModel => male != null || female != null;
+        public bool IsFemale => _isFemale;
+        public Transform RightHand => _rightHand;
+
+        private void Awake()
+        {
+            _block = new MaterialPropertyBlock();
+            Show(male != null ? false : true);
+        }
+
+        private void OnEnable() { _lastPosition = transform.position; _current = null; }
+
+        // ---------------------------------------------------------------- which body
+
+        /// <summary>Use the female or male model (falls back to whichever exists). Held things move hands with it.</summary>
+        public void Show(bool isFemale)
+        {
+            GameObject want = isFemale && female != null ? female : male != null ? male : female;
+            if (want == null) return;
+            if (_active == want && _animator != null) return;
+            _isFemale = want == female;
+            if (male != null) male.SetActive(want == male);
+            if (female != null) female.SetActive(want == female);
+            _active = want;
+            _animator = want.GetComponentInChildren<Animator>(true);
+            if (_animator != null) { _animator.applyRootMotion = false; _animator.keepAnimatorStateOnDisable = false; }
+            _rightHand = FindDeep(want.transform, "Socket_RightHand") ?? FindDeep(want.transform, "RightHand");
+
+            _parts.Clear();
+            _body = null;
+            foreach (var smr in want.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr.sharedMesh != null && smr.sharedMesh.blendShapeCount > 0 && (_body == null || smr.sharedMesh.blendShapeCount > _body.sharedMesh.blendShapeCount))
+                    _body = smr;
+                _parts[smr.gameObject.name] = smr;
+            }
+            if (_body != null) _parts.Remove(_body.gameObject.name);
+            CacheBlendShapes();
+
+            foreach (var t in _held) if (t != null) PutInHand(t);
+            _current = null;
+        }
+
+        // ---------------------------------------------------------------- dressing
+
+        private static readonly string[] MaleHair = { "Crop", "Quiff", "Mop", "Horseshoe" };
+        private static readonly string[] FemaleHair = { "Bob", "Long", "Ponytail", "Bun" };
+        private static readonly string[] Facial = { "Beard", "Tache", "Goatee" };
+        private static readonly string[] Tops = { "TShirt", "Jumper", "Vest" };
+
+        public static readonly Color[] SkinTones =
+        {
+            new(0.98f, 0.84f, 0.72f), new(0.94f, 0.76f, 0.62f), new(0.86f, 0.66f, 0.5f),
+            new(0.72f, 0.52f, 0.36f), new(0.55f, 0.38f, 0.25f), new(0.4f, 0.27f, 0.18f),
+        };
+        private static readonly Color[] Bottoms =
+        {
+            new(0.22f, 0.32f, 0.52f), new(0.16f, 0.24f, 0.4f), new(0.1f, 0.1f, 0.11f), new(0.55f, 0.5f, 0.36f), new(0.3f, 0.3f, 0.32f),
+        };
+        private static readonly Color[] ShoeColours =
+        {
+            new(0.08f, 0.08f, 0.08f), new(0.25f, 0.17f, 0.1f), new(0.85f, 0.85f, 0.85f), new(0.15f, 0.15f, 0.2f),
+        };
+
+        /// <summary>
+        /// Pick hair, facial hair and clothes from the seeded random (the same on every machine) and tint them.
+        /// Uniformed staff get their role's fixed pieces; hair/face stay personal.
+        /// </summary>
+        public void Dress(System.Random rng, NpcOutfit outfit, Color hairColour, Color topColour, bool older, bool shorts)
+        {
+            if (_active == null) return;
+            string sex = _isFemale ? "F" : "M";
+            foreach (var p in _parts.Values) p.gameObject.SetActive(false);
+
+            // Hair (older blokes thin on top), facial hair (men, ~40%).
+            if (_isFemale) Wear($"Hair_F_{FemaleHair[rng.Next(FemaleHair.Length)]}", hairColour);
+            else
+            {
+                int bald = older ? 3 : 1; // out of 10
+                if (rng.Next(10) >= bald) Wear($"Hair_M_{(older && rng.Next(2) == 0 ? "Horseshoe" : MaleHair[rng.Next(MaleHair.Length)])}", hairColour);
+                else if (older) Wear("Hair_M_Horseshoe", hairColour);
+                if (rng.Next(10) < 4) Wear($"Facial_M_{Facial[rng.Next(Facial.Length)]}", hairColour);
+            }
+
+            Color skin = SkinTones[rng.Next(SkinTones.Length)];
+            Color bottom = Bottoms[rng.Next(Bottoms.Length)];
+            Color shoes = ShoeColours[rng.Next(ShoeColours.Length)];
+            switch (outfit)
+            {
+                case NpcOutfit.BarStaff:
+                    Wear($"Staff_{sex}_Polo", null); Wear($"Staff_{sex}_PoloCollar", null);
+                    Wear($"Staff_{sex}_Apron", null); Wear($"Staff_{sex}_ApronTie", null);
+                    Wear($"Bottom_{sex}_Trousers", new Color(0.067f, 0.067f, 0.067f));
+                    Wear($"Shoes_{sex}_Trainers", new Color(0.02f, 0.02f, 0.02f));
+                    break;
+                case NpcOutfit.Bouncer:
+                    Wear($"Bouncer_{sex}_Jacket", null); Wear($"Bouncer_{sex}_Collar", null); Wear($"Bouncer_{sex}_Armband", null);
+                    Wear($"Bottom_{sex}_Trousers", new Color(0.04f, 0.04f, 0.04f));
+                    Wear($"Shoes_{sex}_Boots", new Color(0.03f, 0.03f, 0.03f));
+                    break;
+                default:
+                    Wear($"Top_{sex}_{Tops[rng.Next(Tops.Length)]}", topColour);
+                    Wear($"Bottom_{sex}_{(shorts ? "Shorts" : "Trousers")}", bottom);
+                    Wear($"Shoes_{sex}_{(rng.Next(3) == 0 ? "Boots" : "Trainers")}", shoes);
+                    break;
+            }
+            TintSkin(skin);
+        }
+
+        private void Wear(string part, Color? tint)
+        {
+            if (!_parts.TryGetValue(part, out var smr)) return;
+            smr.gameObject.SetActive(true);
+            if (!tint.HasValue) { smr.SetPropertyBlock(null); return; }
+            _block.Clear();
+            _block.SetColor("_BaseColor", tint.Value);
+            _block.SetColor("_Color", tint.Value);
+            smr.SetPropertyBlock(_block);
+        }
+
+        private void TintSkin(Color skin)
+        {
+            if (_body == null) return;
+            var mats = _body.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].name.Contains("Skin")) continue;
+                _block.Clear();
+                _block.SetColor("_BaseColor", skin);
+                _block.SetColor("_Color", skin);
+                _body.SetPropertyBlock(_block, i);
+            }
+        }
+
+        // ---------------------------------------------------------------- hands
+
+        /// <summary>Carry this in the right hand (it follows to whichever body is shown).</summary>
+        public void Attach(Transform item)
+        {
+            if (item == null) return;
+            if (!_held.Contains(item)) { _held.Add(item); _heldWorldScale[item] = item.lossyScale; }
+            PutInHand(item);
+        }
+
+        /// <summary>Keep this level, at the hand's position plus an offset in the character's space (a tray).</summary>
+        public void FollowHand(Transform item, Vector3 offset)
+        {
+            if (item != null) _followers.Add((item, offset));
+        }
+
+        private void PutInHand(Transform item)
+        {
+            if (_rightHand == null) return;
+            item.SetParent(_rightHand, false);
+            item.localPosition = Vector3.zero;
+            item.localRotation = Quaternion.Euler(heldLocalEuler);
+            // Keep its real size whatever scale the rig's bones import with.
+            if (_heldWorldScale.TryGetValue(item, out var world))
+            {
+                Vector3 parent = _rightHand.lossyScale;
+                item.localScale = new Vector3(world.x / Mathf.Max(parent.x, 1e-5f), world.y / Mathf.Max(parent.y, 1e-5f), world.z / Mathf.Max(parent.z, 1e-5f));
+            }
+        }
+
+        // ---------------------------------------------------------------- animation
+
+        /// <summary>Call every frame from the owner with what the character is doing.</summary>
+        public void SetState(bool holding, bool seated, bool stool, bool pouring, bool sips)
+        {
+            _holding = holding;
+            _seated = seated;
+            _stool = stool;
+            _pouring = pouring;
+            _sips = sips;
+        }
+
+        private void Update()
+        {
+            Vector3 p = transform.position;
+            Vector3 delta = p - _lastPosition;
+            delta.y = 0f;
+            _lastPosition = p;
+            float dt = Mathf.Max(Time.deltaTime, 0.0001f);
+            float instant = delta.magnitude / dt;
+            if (instant > 6f) instant = 0f; // a teleport (snapping onto a seat), not a sprint
+            _speed = Mathf.Lerp(_speed, instant, 1f - Mathf.Exp(-10f * dt));
+            if (_walking ? _speed < 0.12f : _speed > 0.3f) _walking = !_walking;
+
+            if (_animator == null || !_animator.isActiveAndEnabled || _animator.runtimeAnimatorController == null) return;
+
+            string want;
+            if (_pouring) want = PourLoop;
+            else if (_seated) want = _stool ? (_holding ? SitStoolDrink : SitStoolIdle) : (_holding ? SitDrink : SitIdle);
+            else if (_walking) want = _holding ? WalkCarryPint : Walk;
+            else want = _holding ? (_sips ? StandHoldPint : StandCarryPint) : StandIdle;
+
+            _animator.SetFloat(SpeedId, _speed);
+            _animator.SetFloat(WalkSpeedId, Mathf.Clamp(_speed / walkClipSpeed, 0.6f, 2f));
+            _animator.SetBool(HoldingId, _holding);
+            _animator.SetBool(SeatedId, _seated);
+            _animator.SetBool(StoolId, _stool);
+            _animator.SetBool(PouringId, _pouring);
+
+            if (want == _current) return;
+            int hash = Animator.StringToHash(want);
+            if (!_animator.HasState(0, hash)) return;
+            // First pose: start part-way through so a room full of people doesn't breathe in step.
+            if (_current == null) _animator.Play(hash, 0, Random.value);
+            else _animator.CrossFadeInFixedTime(hash, crossFade);
+            _current = want;
+        }
+
+        // ---------------------------------------------------------------- face (after the Animator has written its curves)
+
+        private void CacheBlendShapes()
+        {
+            _blink = _sleepy = _smile = _frown = _open = -1;
+            if (_body == null) return;
+            var mesh = _body.sharedMesh;
+            int Find(string n)
+            {
+                int i = mesh.GetBlendShapeIndex(n);
+                if (i >= 0) return i;
+                for (int k = 0; k < mesh.blendShapeCount; k++)
+                    if (mesh.GetBlendShapeName(k).EndsWith(n)) return k;
+                return -1;
+            }
+            _blink = Find("Blink"); _sleepy = Find("Sleepy"); _smile = Find("Smile"); _frown = Find("Frown"); _open = Find("Open");
+        }
+
+        private void LateUpdate()
+        {
+            foreach (var (item, offset) in _followers)
+            {
+                if (item == null || !item.gameObject.activeSelf) continue;
+                Vector3 hand = _rightHand != null ? _rightHand.position : transform.position + Vector3.up;
+                Quaternion yaw = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+                item.SetPositionAndRotation(hand + yaw * offset, yaw);
+            }
+
+            if (_body == null || !_body.gameObject.activeInHierarchy) return;
+            float now = Time.time;
+
+            // Blink: a quick 0 → 100 → 0 every few seconds.
+            float blink = 0f;
+            if (_blinkStart < 0f && now >= _nextBlinkAt) _blinkStart = now;
+            if (_blinkStart >= 0f)
+            {
+                float t = (now - _blinkStart) / 0.14f;
+                if (t >= 1f) { _blinkStart = -1f; _nextBlinkAt = now + Random.Range(2f, 6f); }
+                else blink = Mathf.Sin(t * Mathf.PI) * 100f;
+            }
+
+            // Mouth flaps while they're talking.
+            if (Talking && now >= _mouthFlipAt) { _mouthOpen = !_mouthOpen; _mouthFlipAt = now + Random.Range(0.08f, 0.18f); }
+            if (!Talking) _mouthOpen = false;
+
+            Set(_blink, blink);
+            Set(_sleepy, Mathf.Clamp01(Drunk) * 80f);
+            Set(_smile, Mathf.Clamp01((Mood - 0.55f) * 3f) * 100f);
+            Set(_frown, Mathf.Clamp01((0.42f - Mood) * 3f) * 100f);
+            Set(_open, _mouthOpen ? 60f : 0f);
+        }
+
+        private void Set(int index, float weight)
+        {
+            if (index >= 0) _body.SetBlendShapeWeight(index, weight);
+        }
+
+        private static Transform FindDeep(Transform root, string name)
+        {
+            if (root.name == name) return root;
+            foreach (Transform child in root)
+            {
+                var found = FindDeep(child, name);
+                if (found != null) return found;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Which first names are women's (customers' and staff names), for picking the model.</summary>
+    public static class NpcNames
+    {
+        private static readonly HashSet<string> Female = new()
+        {
+            "Sue", "Maureen", "Jan", "Lynn", "Brenda", "Pam", "Carol", "Denise", "Shirley", "Aisha", "Niamh", "Chloe",
+            "Priya", "Megan", "Sophie", "Jess", "Holly", "Fatima", "Grace", "Ellie", "Hannah", "Zara", "Amy",
+            "Sharon", "Tracy", "Bev", "Shaz", "Jo", "Kerry", "Mandy", "Leanne", "Stacey", "Gemma", "Paula",
+            "Karen", "Julie", "Debbie", "Lisa", "Sarah", "Emma", "Laura", "Rachel", "Nicola", "Kelly", "Lauren", "Jade",
+        };
+
+        /// <summary>True if the first word of the name is a woman's name.</summary>
+        public static bool IsFemale(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            int space = name.IndexOf(' ');
+            return Female.Contains(space > 0 ? name.Substring(0, space) : name);
+        }
+
+        /// <summary>A stable hash (the same on every machine, unlike string.GetHashCode).</summary>
+        public static int StableHash(string s)
+        {
+            unchecked
+            {
+                int h = (int)2166136261;
+                foreach (char c in s ?? "") h = (h ^ c) * 16777619;
+                return h;
+            }
+        }
+    }
+}

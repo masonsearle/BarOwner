@@ -66,12 +66,14 @@ namespace BarOwner.EditorTools
                         box.center = new Vector3(0f, 0.2f, 0f); box.size = new Vector3(1.0f, 0.4f, 0.55f);
                         break;
                     case FurnitureType.Chair:
-                        Fit("chairCushion", new Vector3(0.45f, 0.9f, 0.45f), 180f, m.WoodDark);
+                        if (ArtProp(root.transform, "Prop_Chair", Vector3.zero) == null)
+                            Fit("chairCushion", new Vector3(0.45f, 0.9f, 0.45f), 180f, m.WoodDark);
                         box.center = new Vector3(0f, 0.45f, 0f); box.size = new Vector3(0.45f, 0.9f, 0.45f);
                         Seat(Vector3.zero);
                         break;
                     case FurnitureType.Stool:
-                        Fit("stoolBar", new Vector3(0.4f, 0.75f, 0.4f), 0f, m.WoodDark);
+                        if (ArtProp(root.transform, "Prop_Stool", Vector3.zero) == null)
+                            Fit("stoolBar", new Vector3(0.4f, 0.75f, 0.4f), 0f, m.WoodDark);
                         box.center = new Vector3(0f, 0.375f, 0f); box.size = new Vector3(0.4f, 0.75f, 0.4f);
                         Seat(Vector3.zero);
                         break;
@@ -281,9 +283,12 @@ namespace BarOwner.EditorTools
         /// <summary>1 m of bar counter. Customers on the +Z side, staff on -Z; a fixture sits on top.</summary>
         private static void BuildBarCounter(GameObject root, Palette m, BoxCollider box)
         {
-            Primitive(PrimitiveType.Cube, "Counter", root.transform, new Vector3(0f, 0.525f, 0f), new Vector3(1f, 1.05f, 0.6f), m.Wood, false);
-            Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 1.08f, 0.05f), new Vector3(1.02f, 0.06f, 0.8f), m.WoodDark, false);
-            Primitive(PrimitiveType.Cube, "FootRail", root.transform, new Vector3(0f, 0.15f, 0.36f), new Vector3(1f, 0.05f, 0.05f), m.Brass, false);
+            if (ArtProp(root.transform, "Prop_BarCounter", Vector3.zero) == null)
+            {
+                Primitive(PrimitiveType.Cube, "Counter", root.transform, new Vector3(0f, 0.525f, 0f), new Vector3(1f, 1.05f, 0.6f), m.Wood, false);
+                Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 1.08f, 0.05f), new Vector3(1.02f, 0.06f, 0.8f), m.WoodDark, false);
+                Primitive(PrimitiveType.Cube, "FootRail", root.transform, new Vector3(0f, 0.15f, 0.36f), new Vector3(1f, 0.05f, 0.05f), m.Brass, false);
+            }
             box.center = new Vector3(0f, 0.555f, 0.05f); box.size = new Vector3(1f, 1.11f, 0.8f);
             var piece = root.AddComponent<BarPiece>();
             var so = new SerializedObject(piece);
@@ -297,8 +302,11 @@ namespace BarOwner.EditorTools
         /// <summary>1 m of back bar (a cabinet against the wall). Staff stand on its +Z side.</summary>
         private static void BuildBackBar(GameObject root, Palette m, BoxCollider box)
         {
-            Primitive(PrimitiveType.Cube, "Cabinet", root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1f, 0.9f, 0.45f), m.WoodDark, false);
-            Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 0.915f, 0f), new Vector3(1.0f, 0.03f, 0.47f), m.Wood, false);
+            if (ArtProp(root.transform, "Prop_BackBar", Vector3.zero) == null)
+            {
+                Primitive(PrimitiveType.Cube, "Cabinet", root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1f, 0.9f, 0.45f), m.WoodDark, false);
+                Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 0.915f, 0f), new Vector3(1.0f, 0.03f, 0.47f), m.Wood, false);
+            }
             box.center = new Vector3(0f, 0.465f, 0f); box.size = new Vector3(1f, 0.93f, 0.45f);
             var piece = root.AddComponent<BarPiece>();
             var so = new SerializedObject(piece);
@@ -315,13 +323,27 @@ namespace BarOwner.EditorTools
             Material handleMat = drink == DrinkType.Bitter ? m.HandleBitter : drink == DrinkType.Cider ? m.HandleCider : m.HandleLager;
             Material streamMat = drink == DrinkType.Bitter ? m.StreamBitter : drink == DrinkType.Cider ? m.StreamCider : m.StreamLager;
 
-            Primitive(PrimitiveType.Cube, "Post", root.transform, new Vector3(0f, 0.18f, 0f), new Vector3(0.05f, 0.36f, 0.05f), m.Brass, false);
-            Primitive(PrimitiveType.Cube, "Crossbar", root.transform, new Vector3(0f, 0.36f, 0f), new Vector3(0.18f, 0.07f, 0.09f), m.Brass, false);
-            Primitive(PrimitiveType.Cube, "DripTray", root.transform, new Vector3(0f, 0.01f, -0.12f), new Vector3(0.3f, 0.02f, 0.2f), m.Dark, false);
-
             var pivot = Child(root, "HandlePivot", new Vector3(0f, 0.395f, 0f), Quaternion.identity);
-            Primitive(PrimitiveType.Cube, "Handle", pivot, new Vector3(0f, 0.09f, 0f), new Vector3(0.035f, 0.16f, 0.035f), handleMat, false);
-            Primitive(PrimitiveType.Cube, "SpoutVisual", root.transform, new Vector3(0f, 0.33f, -0.1f), new Vector3(0.03f, 0.08f, 0.03f), m.Brass, false);
+            string artName = drink == DrinkType.Bitter ? "Prop_TapBitter" : drink == DrinkType.Cider ? "Prop_TapCider" : "Prop_TapLager";
+            var art = ArtProp(root.transform, artName, Vector3.zero);
+            Transform artHandle = art != null ? FindChildDeep(art.transform, artName + "_Handle") : null;
+            if (art != null && artHandle != null)
+            {
+                // The handle mesh's origin is its pivot: hang it off HandlePivot so BeerTap can pull it.
+                PrefabUtility.UnpackPrefabInstance(art, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+                artHandle.SetParent(pivot, true);
+                if ((artHandle.localPosition).sqrMagnitude > 0.01f * 0.01f)
+                    Debug.LogWarning($"[Art] {artName}_Handle's origin is {artHandle.localPosition} from the tap's HandlePivot (expected 0,0.395,0 on the tap)");
+            }
+            else
+            {
+                if (art != null) Object.DestroyImmediate(art);
+                Primitive(PrimitiveType.Cube, "Post", root.transform, new Vector3(0f, 0.18f, 0f), new Vector3(0.05f, 0.36f, 0.05f), m.Brass, false);
+                Primitive(PrimitiveType.Cube, "Crossbar", root.transform, new Vector3(0f, 0.36f, 0f), new Vector3(0.18f, 0.07f, 0.09f), m.Brass, false);
+                Primitive(PrimitiveType.Cube, "DripTray", root.transform, new Vector3(0f, 0.01f, -0.12f), new Vector3(0.3f, 0.02f, 0.2f), m.Dark, false);
+                Primitive(PrimitiveType.Cube, "Handle", pivot, new Vector3(0f, 0.09f, 0f), new Vector3(0.035f, 0.16f, 0.035f), handleMat, false);
+                Primitive(PrimitiveType.Cube, "SpoutVisual", root.transform, new Vector3(0f, 0.33f, -0.1f), new Vector3(0.03f, 0.08f, 0.03f), m.Brass, false);
+            }
             var spout = Child(root, "Spout", new Vector3(0f, 0.29f, -0.12f), Quaternion.identity);
 
             var stream = Primitive(PrimitiveType.Cylinder, "Stream", root.transform, new Vector3(0f, 0.155f, -0.12f), new Vector3(0.012f, 0.135f, 0.012f), streamMat, false);
@@ -332,6 +354,7 @@ namespace BarOwner.EditorTools
             var trayLiquid = Primitive(PrimitiveType.Cylinder, "Liquid", trayGlass.transform, new Vector3(0f, -0.5f, 0f), new Vector3(0.86f, 0.5f, 0.86f), m.Liquid, false);
             trayLiquid.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             trayLiquid.SetActive(false);
+            ArtGlassLook(trayGlass, m.Glass);
             trayGlass.SetActive(false);
 
             // Collider round the post only: the drip tray in front must stay clear, or a glass put down
@@ -359,6 +382,7 @@ namespace BarOwner.EditorTools
                 for (int i = 0; i < 6; i++)
                     rackGlasses.Add(Primitive(PrimitiveType.Cylinder, $"RackGlass_{rackGlasses.Count}", root.transform,
                         new Vector3(-0.25f + i * 0.1f, 0.175f, -0.08f + row * 0.16f), new Vector3(0.085f, 0.075f, 0.085f), m.Glass, false));
+            foreach (var g in rackGlasses) ArtGlassLook(g, m.Glass);
 
             var label = WorldCanvas("Label", root.transform, new Vector3(0f, 0.42f, 0f), new Vector2(300f, 60f), 0.0025f);
             var text = UiElement<Text>("Text", label, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 60f));

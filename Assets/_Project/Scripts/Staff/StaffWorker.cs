@@ -25,6 +25,8 @@ namespace BarOwner.Staff
     {
         private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder }
 
+        [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
+        [SerializeField, Tooltip("Where Pour_Loop wants them: this far behind the tap, facing it.")] private float pourStandBack = 0.45f;
         [SerializeField] private Text nameTag;
         [SerializeField] private Text statusText;
         [SerializeField] private GameObject carriedGlass;
@@ -42,6 +44,10 @@ namespace BarOwner.Staff
         private readonly NetworkVariable<float> _glassFill = new();
         private readonly NetworkVariable<DrinkType> _glassDrink = new();
         private readonly NetworkVariable<byte> _carryCount = new(); // glasses on the tray (2+)
+        private readonly NetworkVariable<bool> _pouring = new();
+        private readonly NetworkVariable<StaffRole> _role = new();
+        private float _pourBlend; // SERVER: 0 = where the agent stopped, 1 = in pouring position at the tap
+        private Vector3 _pourSpot;
 
         // Server-only.
         private NavMeshAgent _agent;
@@ -82,6 +88,8 @@ namespace BarOwner.Staff
             _agent = GetComponent<NavMeshAgent>();
             _agent.enabled = false;
             _props = new MaterialPropertyBlock();
+            // The tray stays level, held out in front at hand height.
+            if (model != null && model.HasModel && carriedTray != null) model.FollowHand(carriedTray.transform, new Vector3(-0.12f, 0.02f, 0.22f));
         }
 
         /// <summary>Staff working right now (every machine: the HUD counts them).</summary>
@@ -90,7 +98,9 @@ namespace BarOwner.Staff
         public override void OnNetworkSpawn()
         {
             All.Add(this);
-            _name.OnValueChanged += (_, v) => { if (nameTag != null) nameTag.text = v.ToString(); };
+            _name.OnValueChanged += (_, v) => { if (nameTag != null) nameTag.text = v.ToString(); ApplyLook(); };
+            _role.OnValueChanged += (_, _) => ApplyLook();
+            ApplyLook();
             _status.OnValueChanged += (_, v) => { if (statusText != null) statusText.text = v.ToString(); };
             _carrying.OnValueChanged += (_, _) => RefreshGlass();
             _glassFill.OnValueChanged += (_, _) => RefreshGlass();
@@ -124,6 +134,7 @@ namespace BarOwner.Staff
             _data = data;
             _slot = slot;
             _name.Value = data.Name;
+            _role.Value = data.JobRole;
             _agent.speed = (1.3f + 0.25f * data.Speed) * MoraleFactor;
             SetStatus(data.JobRole == StaffRole.Bouncer ? "Bouncer on the door" : "Arriving for shift");
             if (data.JobRole == StaffRole.Bouncer) MoveTo(manager.SecurityPosition);
@@ -171,7 +182,10 @@ namespace BarOwner.Staff
 
         private void Update()
         {
+            if (model != null)
+                model.SetState(_carrying.Value, false, false, _pouring.Value, sips: false);
             if (!IsServer || !IsSpawned || _manager == null) return;
+            ServerPourPosition();
 
             switch (_task)
             {
@@ -817,7 +831,47 @@ namespace BarOwner.Staff
             _status.Value = new FixedString64Bytes(text);
         }
 
+        /// <summary>
+        /// SERVER: Pour_Loop wants them right up at the tap (0.45 m behind it, facing it), closer than the bar's
+        /// staff point the agent can reach. Ease the body in while pouring and back to the agent afterwards.
+        /// </summary>
+        private void ServerPourPosition()
+        {
+            if (!_agent.enabled) return;
+            bool pouring = _task == Task.Pouring && _tap != null;
+            _pouring.Value = pouring;
+            _pourBlend = Mathf.MoveTowards(_pourBlend, pouring ? 1f : 0f, Time.deltaTime * 3f);
+            if (_pourBlend <= 0f)
+            {
+                if (!_agent.updatePosition) _agent.updatePosition = true;
+                return;
+            }
+            _agent.updatePosition = false;
+            if (pouring)
+            {
+                Vector3 forward = _tap.transform.forward; // towards the customers
+                forward.y = 0f;
+                forward = forward.sqrMagnitude > 0.001f ? forward.normalized : Vector3.forward;
+                _pourSpot = _tap.transform.position - forward * pourStandBack;
+            }
+            Vector3 from = _agent.nextPosition;
+            Vector3 spot = new(_pourSpot.x, from.y, _pourSpot.z);
+            transform.position = Vector3.Lerp(from, spot, Mathf.SmoothStep(0f, 1f, _pourBlend));
+        }
+
         // ================================================================ visuals (everyone)
+
+        private void ApplyLook()
+        {
+            if (model == null || !model.HasModel) return;
+            string name = _name.Value.ToString();
+            int seed = Characters.NpcNames.StableHash(name);
+            model.Show(Characters.NpcNames.IsFemale(name));
+            var outfit = _role.Value == StaffRole.Bouncer ? Characters.NpcOutfit.Bouncer : Characters.NpcOutfit.BarStaff;
+            var rng = new System.Random(seed);
+            model.Dress(rng, outfit, Customer.HairColour(CustomerType.Local, rng.Next(Identity.HairColours)), Color.black, older: false, shorts: false);
+            if (carriedGlass != null) model.Attach(carriedGlass.transform);
+        }
 
         private void RefreshGlass()
         {
