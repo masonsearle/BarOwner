@@ -225,6 +225,7 @@ namespace BarOwner.Economy
 
         /// <summary>Net money from the fruit machine (customers' losses banked, minus anything you lost playing).</summary>
         public void ServerRecordGaming(int pence) => _gaming += pence;
+        public void ServerRecordTip(int pence) => _tips += pence;
         private int _gaming;
         public void ServerRecordTroubleStarted() => _troubleStarted++;
         public void ServerRecordUnresolvedTrouble() => _troubleUnresolved++;

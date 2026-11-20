@@ -1,4 +1,5 @@
 using BarOwner.UI;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,14 +7,17 @@ namespace BarOwner.EditorTools
 {
     public static partial class GreyboxBarBuilder
     {
-        /// <summary>The talk-to-a-customer screen: driving licence, notes, conversation and buttons.</summary>
+        /// <summary>
+        /// The talk panel: the licence (drawn at runtime by LicenceCard), notes about them, the conversation log, three
+        /// things to say, and ask-to-leave / bye.
+        /// </summary>
         private static void BuildTalkPanel(Transform canvas, Font font)
         {
             var res = UiResources();
 
             // Dim the game behind it a little (and catch clicks).
             var dim = UiElement<Image>("TalkPanel", canvas, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(4000f, 4000f));
-            dim.color = new Color(0f, 0f, 0f, 0.35f);
+            dim.color = new Color(0f, 0f, 0f, 0.4f);
             dim.raycastTarget = true;
             var root = dim.transform;
 
@@ -28,81 +32,69 @@ namespace BarOwner.EditorTools
                 return t;
             }
 
-            // ---- the licence (pink UK photocard)
-            var card = UiElement<Image>("Licence", root, new Vector2(0.5f, 0.5f), new Vector2(-330f, 110f), new Vector2(560f, 350f));
-            card.sprite = res.standard;
-            card.type = Image.Type.Sliced;
-            card.color = new Color(0.98f, 0.82f, 0.86f);
-            var band = UiElement<Image>("Band", card.transform, new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(560f, 56f));
-            band.color = new Color(0.86f, 0.45f, 0.58f);
-            var title = MakeText("Title", card.transform, new Vector2(0f, 147f), new Vector2(520f, 50f), 30, new Color(0.25f, 0.05f, 0.12f), TextAnchor.MiddleLeft);
-            title.fontStyle = FontStyle.Bold;
+            // ---- the licence (drawn at runtime)
+            var licenceGo = new GameObject("Licence", typeof(RectTransform));
+            var licenceRt = (RectTransform)licenceGo.transform;
+            licenceRt.SetParent(root, false);
+            licenceRt.anchoredPosition = new Vector2(-330f, 170f);
+            licenceRt.sizeDelta = new Vector2(560f, 350f);
+            var licence = licenceGo.AddComponent<LicenceCard>();
+            SetRef(licence, "font", font);
 
-            var photo = UiElement<Image>("Photo", card.transform, new Vector2(0.5f, 0.5f), new Vector2(-190f, -25f), new Vector2(150f, 190f));
-            photo.color = new Color(0.82f, 0.86f, 0.9f);
-            var body = UiElement<Image>("Body", photo.transform, new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(120f, 60f));
-            var head = UiElement<Image>("Head", photo.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(70f, 80f));
-            head.sprite = res.knob;
-            var hair = UiElement<Image>("Hair", photo.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 45f), new Vector2(76f, 34f));
-            hair.sprite = res.knob;
-
-            var hologram = UiElement<Image>("Hologram", card.transform, new Vector2(0.5f, 0.5f), new Vector2(-135f, -95f), new Vector2(60f, 60f));
-            hologram.sprite = res.knob;
-            hologram.color = new Color(0.75f, 0.95f, 1f, 0.55f);
-
-            var fields = MakeText("Fields", card.transform, new Vector2(85f, -25f), new Vector2(360f, 260f), 19, new Color(0.15f, 0.08f, 0.1f), TextAnchor.UpperLeft);
-            fields.lineSpacing = 1.25f;
-
-            MakeText("Hint", root, new Vector2(-330f, -88f), new Vector2(560f, 30f), 17, new Color(1f, 0.9f, 0.8f, 0.8f), TextAnchor.MiddleCenter)
-                .text = "Check: date of birth · expiry (4b) · spelling · hologram · does the photo look like them?";
+            MakeText("Hint", root, new Vector2(-330f, -24f), new Vector2(600f, 26f), 16, new Color(1f, 0.9f, 0.8f, 0.8f), TextAnchor.MiddleCenter)
+                .text = "Check: date of birth (3) · expiry (4b) · spelling · hologram · does the photo look like them?";
 
             // ---- notes about them
-            var notesBg = UiElement<Image>("NotesBg", root, new Vector2(0.5f, 0.5f), new Vector2(320f, 110f), new Vector2(620f, 350f));
-            notesBg.color = new Color(0.1f, 0.07f, 0.05f, 0.95f);
+            var notesBg = UiElement<Image>("NotesBg", root, new Vector2(0.5f, 0.5f), new Vector2(320f, 170f), new Vector2(620f, 350f));
+            notesBg.sprite = res.standard;
+            notesBg.type = Image.Type.Sliced;
+            notesBg.color = new Color(0.12f, 0.085f, 0.06f, 0.96f);
             var notes = MakeText("Notes", notesBg.transform, Vector2.zero, new Vector2(570f, 320f), 22, new Color(1f, 0.93f, 0.8f), TextAnchor.UpperLeft);
 
             // ---- conversation
-            var chatBg = UiElement<Image>("ChatBg", root, new Vector2(0.5f, 0.5f), new Vector2(0f, -210f), new Vector2(1240f, 210f));
-            chatBg.color = new Color(0.1f, 0.07f, 0.05f, 0.92f);
-            var chat = MakeText("Dialogue", chatBg.transform, Vector2.zero, new Vector2(1190f, 190f), 21, Color.white, TextAnchor.LowerLeft);
+            var chatBg = UiElement<Image>("ChatBg", root, new Vector2(0.5f, 0.5f), new Vector2(0f, -170f), new Vector2(1240f, 240f));
+            chatBg.sprite = res.standard;
+            chatBg.type = Image.Type.Sliced;
+            chatBg.color = new Color(0.08f, 0.06f, 0.045f, 0.94f);
+            var chat = MakeText("Dialogue", chatBg.transform, Vector2.zero, new Vector2(1190f, 222f), 21, Color.white, TextAnchor.LowerLeft);
+            chat.horizontalOverflow = HorizontalWrapMode.Wrap;
+            chat.verticalOverflow = VerticalWrapMode.Truncate;
 
-            Button MakeButton(string label, float x)
+            Button MakeButton(string label, Vector2 pos, Vector2 size, Color colour, TextAnchor align)
             {
                 var go = DefaultControls.CreateButton(res);
                 go.name = $"Button_{label}";
                 var rt = (RectTransform)go.transform;
                 rt.SetParent(root, false);
-                rt.anchoredPosition = new Vector2(x, -350f);
-                rt.sizeDelta = new Vector2(236f, 48f);
-                go.GetComponent<Image>().color = new Color(0.95f, 0.78f, 0.45f);
+                rt.anchoredPosition = pos;
+                rt.sizeDelta = size;
+                go.GetComponent<Image>().color = colour;
                 var t = go.GetComponentInChildren<Text>();
                 t.text = label;
                 t.font = font;
-                t.fontSize = 20;
+                t.fontSize = 21;
+                t.alignment = align;
+                t.supportRichText = true;
                 t.color = new Color(0.15f, 0.08f, 0.03f);
+                var trt = t.rectTransform;
+                trt.offsetMin = new Vector2(18f, 0f);
+                trt.offsetMax = new Vector2(-12f, 0f);
                 return go.GetComponent<Button>();
             }
 
-            var hows = MakeButton("How's your night?", -500f);
-            var opinion = MakeButton("Thoughts on the pub?", -250f);
-            var about = MakeButton("About you", 0f);
-            var leave = MakeButton("Ask them to leave", 250f);
-            var close = MakeButton("Bye  [F / Esc]", 500f);
-            leave.GetComponent<Image>().color = new Color(0.9f, 0.5f, 0.4f);
+            // Three things to say (1 / 2 / 3), with leave and bye on the right.
+            var options = new Button[3];
+            for (int i = 0; i < 3; i++)
+                options[i] = MakeButton($"Option{i + 1}", new Vector2(-150f, -322f - i * 52f), new Vector2(940f, 46f), new Color(0.98f, 0.86f, 0.6f), TextAnchor.MiddleLeft);
+            var leave = MakeButton("Ask them to leave", new Vector2(480f, -322f), new Vector2(280f, 46f), new Color(0.9f, 0.5f, 0.4f), TextAnchor.MiddleCenter);
+            var close = MakeButton("Bye  [F / Esc]", new Vector2(480f, -374f), new Vector2(280f, 46f), new Color(0.85f, 0.8f, 0.72f), TextAnchor.MiddleCenter);
 
             var panel = canvas.gameObject.AddComponent<CustomerPanel>();
             SetRef(panel, "root", dim.gameObject);
-            SetRef(panel, "cardTitle", title);
-            SetRef(panel, "cardFields", fields);
-            SetRef(panel, "photoBody", body);
-            SetRef(panel, "photoHead", head);
-            SetRef(panel, "photoHair", hair);
-            SetRef(panel, "hologram", hologram);
+            SetRef(panel, "licence", licence);
             SetRef(panel, "notes", notes);
             SetRef(panel, "dialogue", chat);
-            SetRef(panel, "howsNightButton", hows);
-            SetRef(panel, "opinionButton", opinion);
-            SetRef(panel, "aboutButton", about);
+            SetRefs(panel, "optionButtons", options);
             SetRef(panel, "askToLeaveButton", leave);
             SetRef(panel, "closeButton", close);
             dim.gameObject.SetActive(false);

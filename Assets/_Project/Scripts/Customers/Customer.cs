@@ -40,16 +40,6 @@ namespace BarOwner.Customers
         Mates = 2,
     }
 
-    /// <summary>Things you can say to a customer from the talk panel.</summary>
-    public enum TalkTopic : byte
-    {
-        Greet = 0,
-        HowsYourNight = 1,
-        Opinion = 2,
-        AboutYou = 3,
-        AskToLeave = 4,
-    }
-
     /// <summary>
     /// A pub customer. The SERVER runs the brain (NavMeshAgent pathing, patience, ordering, paying,
     /// chatting); clients only see the synced state: position, speech bubbles, patience bar, pint in
@@ -213,6 +203,11 @@ namespace BarOwner.Customers
         public int Visits => _visits.Value;
         public CustomerType Type => _type.Value;
         public int Seed => _seed.Value;
+        public Characters.NpcModel Model => model;
+        /// <summary>The draw Dress uses for this customer's look (the licence photo predicts from it without a model).</summary>
+        public System.Random LookRandom() => new(_seed.Value * 31 + 7);
+        public bool LooksOlder => _type.Value == CustomerType.Pensioner || Identity.Age >= 60;
+        public Color TopColour { get { var t = Traits; var rng = new System.Random(_seed.Value); return t.Outfits[rng.Next(t.Outfits.Length)]; } }
         public int GroupId => _groupId.Value;
         public GroupKind Group => _groupKind.Value;
         private CustomerTraits Traits => CustomerTypes.Traits(_type.Value);
@@ -1079,73 +1074,6 @@ namespace BarOwner.Customers
             if (Arrived()) FaceTowards(_mingleTarget.transform.position - transform.position);
         }
 
-        // ---------------------------------------------------------------- talking to players
-
-        /// <summary>CLIENT: ask them something (from the talk panel). The answer comes back as a speech line.</summary>
-        public void ClientAsk(TalkTopic topic) => AskRpc(topic);
-
-        [Rpc(SendTo.Server)]
-        private void AskRpc(TalkTopic topic, RpcParams rpcParams = default)
-        {
-            if (_state.Value == CustomerState.Leaving) return;
-            var sender = NetworkManager.ConnectedClients.TryGetValue(rpcParams.Receive.SenderClientId, out var client) ? client.PlayerObject : null;
-            if (sender == null || Vector3.Distance(sender.transform.position, transform.position) > 4f) return;
-
-            _talkedUntil = Time.time + 12f;
-            _pendingAt = 0f;
-            var id = Identity;
-            string line;
-            switch (topic)
-            {
-                case TalkTopic.Greet:
-                    line = IsTroublemaker ? Shout("What do YOU want?!")
-                        : id.IsFake && Random.value < 0.5f ? "Oh! Er... hi. Is there a problem?"
-                        : IsRegular ? (Random.value < 0.5f ? "Alright! Usual spot, usual pint." : "Good to see you!")
-                        : Chatter.Slur(Random.value < 0.5f ? "Alright?" : "Hiya.", _drunk.Value);
-                    break;
-                case TalkTopic.HowsYourNight:
-                    bool waiting = _state.Value == CustomerState.Ordering || _state.Value == CustomerState.Queueing;
-                    line = Chatter.HowsYourNight(waiting ? _patience.Value : 1f, _drunk.Value, IsTroublemaker, _drinksHad);
-                    if (!IsTroublemaker && _mood.Value < 0.3f && _gripes.Count > 0) line = $"Honestly? Not great. {char.ToUpperInvariant(_gripes[0][0])}{_gripes[0].Substring(1)}.";
-                    else if (!IsTroublemaker && Random.value < 0.35f && Gossip.TryPick(out var news)) line += $" Here, did you hear {news}?";
-                    break;
-                case TalkTopic.Opinion:
-                    if (IsTroublemaker) { line = Shout("This place is a DUMP, that's what I think!"); break; }
-                    var ledger = PubLedger.Instance;
-                    DrinkType drink = _wants.Value != DrinkType.None ? _wants.Value : _lastDrink;
-                    int trouble = 0;
-                    foreach (var c in All) if (c != this && c.IsTroublemaker) trouble++;
-                    var context = new Chatter.OpinionContext
-                    {
-                        Type = _type.Value,
-                        Drink = drink,
-                        PriceRatio = ledger != null ? ledger.PriceRatio(drink) : 1f,
-                        Tolerance = EffectiveTolerance(),
-                        WorstMood = _worstMoodAtServe,
-                        HasBeenServed = _drinksHad > 0 || _holding.Value != DrinkType.None,
-                        Ambience = Atmosphere.Instance != null ? Atmosphere.Instance.Normalised : 0f,
-                        Troublemakers = trouble,
-                        Tonight = Tonight,
-                        Drunk = _drunk.Value,
-                        IsRegular = IsRegular,
-                    };
-                    line = Chatter.Opinion(context);
-                    break;
-                case TalkTopic.AboutYou:
-                    line = IsTroublemaker ? Shout("None of your business!")
-                        : id.IsFake && Random.value < 0.4f ? $"I'm... {id.CardAge}. Definitely {id.CardAge}. At uni."
-                        : _lifeEvent != LifeEvent.None && Random.value < 0.7f ? Chatter.Slur(LifeEvents.Line(_lifeEvent), _drunk.Value)
-                        : Chatter.Slur(Chatter.AboutMe(id, IsRegular, _visits.Value), _drunk.Value);
-                    break;
-                case TalkTopic.AskToLeave:
-                    ServerAskedToLeave();
-                    return;
-                default:
-                    return;
-            }
-            ReactRpc(line);
-        }
-
         /// <summary>You asked them to leave: right call for troublemakers and kids, rude for anyone else.</summary>
         private void ServerAskedToLeave()
         {
@@ -1382,7 +1310,6 @@ namespace BarOwner.Customers
             if (speech != null) speech.text = line;
             _reactionUntil = Time.time + Mathf.Clamp(1.5f + line.Length * 0.045f, 2.5f, 6f);
             RefreshVisuals();
-            CustomerPanel.OnCustomerSaid(this, line);
         }
 
         private void ClientTick()
@@ -1480,8 +1407,8 @@ namespace BarOwner.Customers
                 model.Show(Characters.NpcNames.IsFemale(DisplayName));
                 bool casual = _type.Value is CustomerType.Lad or CustomerType.Student or CustomerType.SportsFan;
                 Color top = traits.Outfits[rng.Next(traits.Outfits.Length)];
-                model.Dress(new System.Random(_seed.Value * 31 + 7), Characters.NpcOutfit.Customer, HairColour(_type.Value, id.HairShade), top,
-                    older: _type.Value == CustomerType.Pensioner || id.Age >= 60, shorts: casual && rng.Next(4) == 0);
+                model.Dress(LookRandom(), Characters.NpcOutfit.Customer, HairColour(_type.Value, id.HairShade), top,
+                    older: LooksOlder, shorts: casual && rng.Next(4) == 0);
                 float h = (0.95f + 0.1f * (float)rng.NextDouble()) * Mathf.Lerp(1f, traits.Height, 0.5f) * (id.IsUnderage ? 0.96f : 1f);
                 transform.localScale = Vector3.one;
                 // Uniform, on the model only: a non-uniform scale squashes a skinned character.

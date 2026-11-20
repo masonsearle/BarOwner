@@ -62,6 +62,14 @@ namespace BarOwner.Characters
         private bool _mouthOpen;
 
         public bool HasModel => male != null || female != null;
+
+        // What Dress picked (the licence photo draws the same face).
+        public bool Dressed { get; private set; }
+        public string HairStyle { get; private set; }   // Crop, Quiff, Mop, Horseshoe, Bob, Long, Ponytail, Bun; null = bald
+        public string FacialStyle { get; private set; } // Beard, Tache, Goatee; null = clean-shaven
+        public Color SkinColour { get; private set; }
+        public Color HairColour { get; private set; }
+        public Color TopColour { get; private set; }
         public bool IsFemale => _isFemale;
         public Transform RightHand => _rightHand;
 
@@ -111,6 +119,24 @@ namespace BarOwner.Characters
         private static readonly string[] Facial = { "Beard", "Tache", "Goatee" };
         private static readonly string[] Tops = { "TShirt", "Jumper", "Vest" };
 
+        /// <summary>
+        /// The hair, facial hair and skin <see cref="Dress"/> would pick from this random (same draws, same order), for
+        /// when there's no rigged model to ask (the licence photo still matches the greybox customer's seed).
+        /// </summary>
+        public static (string hair, string facial, Color skin) PredictLook(System.Random rng, bool female, bool older)
+        {
+            string hair = null, facial = null;
+            if (female) hair = FemaleHair[rng.Next(FemaleHair.Length)];
+            else
+            {
+                int bald = older ? 3 : 1;
+                if (rng.Next(10) >= bald) hair = older && rng.Next(2) == 0 ? "Horseshoe" : MaleHair[rng.Next(MaleHair.Length)];
+                else if (older) hair = "Horseshoe";
+                if (rng.Next(10) < 4) facial = Facial[rng.Next(Facial.Length)];
+            }
+            return (hair, facial, SkinTones[rng.Next(SkinTones.Length)]);
+        }
+
         public static readonly Color[] SkinTones =
         {
             new(0.98f, 0.84f, 0.72f), new(0.94f, 0.76f, 0.62f), new(0.86f, 0.66f, 0.5f),
@@ -134,18 +160,25 @@ namespace BarOwner.Characters
             if (_active == null) return;
             string sex = _isFemale ? "F" : "M";
             foreach (var p in _parts.Values) p.gameObject.SetActive(false);
+            HairStyle = null;
+            FacialStyle = null;
+            HairColour = hairColour;
+            TopColour = topColour;
 
             // Hair (older blokes thin on top), facial hair (men, ~40%).
-            if (_isFemale) Wear($"Hair_F_{FemaleHair[rng.Next(FemaleHair.Length)]}", hairColour);
+            if (_isFemale) { HairStyle = FemaleHair[rng.Next(FemaleHair.Length)]; Wear($"Hair_F_{HairStyle}", hairColour); }
             else
             {
                 int bald = older ? 3 : 1; // out of 10
-                if (rng.Next(10) >= bald) Wear($"Hair_M_{(older && rng.Next(2) == 0 ? "Horseshoe" : MaleHair[rng.Next(MaleHair.Length)])}", hairColour);
-                else if (older) Wear("Hair_M_Horseshoe", hairColour);
-                if (rng.Next(10) < 4) Wear($"Facial_M_{Facial[rng.Next(Facial.Length)]}", hairColour);
+                if (rng.Next(10) >= bald) HairStyle = older && rng.Next(2) == 0 ? "Horseshoe" : MaleHair[rng.Next(MaleHair.Length)];
+                else if (older) HairStyle = "Horseshoe";
+                if (HairStyle != null) Wear($"Hair_M_{HairStyle}", hairColour);
+                if (rng.Next(10) < 4) { FacialStyle = Facial[rng.Next(Facial.Length)]; Wear($"Facial_M_{FacialStyle}", hairColour); }
             }
 
             Color skin = SkinTones[rng.Next(SkinTones.Length)];
+            SkinColour = skin;
+            Dressed = true;
             Color bottom = Bottoms[rng.Next(Bottoms.Length)];
             Color shoes = ShoeColours[rng.Next(ShoeColours.Length)];
             switch (outfit)
