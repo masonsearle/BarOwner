@@ -416,7 +416,7 @@ namespace BarOwner.Customers
             string[] days = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
             for (int ahead = 1; ahead <= 7; ahead++)
             {
-                int weekday = Staff.StaffData.WeekdayOf(clock.Day + ahead);
+                int weekday = Staff.StaffNames.WeekdayOf(clock.Day + ahead);
                 var theme = schedule.ThemeFor(weekday);
                 if (theme != ThemeNight.None) return $"{ThemeNights.Name(theme).ToLowerInvariant()} {(ahead == 1 ? "tomorrow" : $"on {days[weekday]}")}";
             }
