@@ -295,6 +295,12 @@ namespace BarOwner.Characters
             else if (_seated) want = _stool ? (_holding ? SitStoolDrink : SitStoolIdle) : (_holding ? SitDrink : SitIdle);
             else if (_walking) want = _holding ? WalkCarryPint : Walk;
             else want = _holding ? (_sips ? StandHoldPint : StandCarryPint) : StandIdle;
+            // Saying something (a speech bubble is up): gesture while talking, once the clips exist.
+            if (Talking && !_walking && !_pouring)
+            {
+                string talk = _seated ? (_stool ? "SitStool_Talk" : "Sit_Talk") : "Talk_Gesture";
+                if (_animator.HasState(0, Animator.StringToHash(talk))) want = talk;
+            }
             if (_override != null && _animator.HasState(0, Animator.StringToHash(_override))) want = _override;
 
             _animator.SetFloat(SpeedId, _speed);
