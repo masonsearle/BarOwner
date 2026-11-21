@@ -43,6 +43,13 @@ namespace BarOwner.EditorTools
             dishCol.size = new Vector3(1f, 2f, 1f);
             var food = Primitive(PrimitiveType.Sphere, "Food", plate.transform, new Vector3(0f, 0.03f, 0f), new Vector3(0.17f, 0.06f, 0.13f), m.Ceiling, false);
             foreach (var r in new[] { label, rawFood, food }) r.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+
+            // The modelled box, raw tray and plated dishes (the box keeps its coloured dish label).
+            if (ArtSkin(box.transform, "Prop_FoodBox", new Vector3(0f, -0.12f, 0f), 0f, "Box") != null)
+                label.GetComponent<Renderer>().enabled = true; // (it's a child of the box, so it was hidden with it)
+            var rawArt = ArtSkin(raw.transform, "Prop_RawTray", new Vector3(0f, -0.015f, 0f), 0f);
+            Renderer rawFoodRenderer = rawArt != null ? rawArt.GetComponentInChildren<Renderer>() : rawFood.GetComponent<Renderer>();
+            var plateDish = BuildDishVisual(plate.transform, dish, food.GetComponent<Renderer>());
             raw.SetActive(false);
             plate.SetActive(false);
             box.SetActive(false);
@@ -52,7 +59,8 @@ namespace BarOwner.EditorTools
             SetRef(item, "boxVisual", box);
             SetRef(item, "boxLabel", label.GetComponent<Renderer>());
             SetRef(item, "rawVisual", raw);
-            SetRef(item, "rawFood", rawFood.GetComponent<Renderer>());
+            SetRef(item, "rawFood", rawFoodRenderer);
+            if (plateDish != null) SetRef(item, "plateDish", plateDish);
             SetRef(item, "plateVisual", plate);
             SetRef(item, "plateFood", food.GetComponent<Renderer>());
 
@@ -105,6 +113,7 @@ namespace BarOwner.EditorTools
                     Primitive(PrimitiveType.Cube, "Body", root.transform, new Vector3(0f, 0.95f, 0f), new Vector3(0.75f, 1.9f, 0.7f), m.Metal, false);
                     Primitive(PrimitiveType.Cube, "DoorLine", root.transform, new Vector3(0f, 1.25f, -0.352f), new Vector3(0.74f, 0.015f, 0.01f), m.Dark, false);
                     Primitive(PrimitiveType.Cube, "Handle", root.transform, new Vector3(0.3f, 1.0f, -0.37f), new Vector3(0.03f, 0.5f, 0.03f), m.Dark, false);
+                    ArtSkin(root, "Prop_KitchenFridge");
                     box.center = new Vector3(0f, 0.95f, 0f); box.size = new Vector3(0.75f, 1.9f, 0.7f);
                     var fridge = root.AddComponent<KitchenFridge>();
                     SetRef(fridge, "label", KitLabel(root, 2.25f, 28));
@@ -136,6 +145,8 @@ namespace BarOwner.EditorTools
                         foodGo = Primitive(PrimitiveType.Cube, "Food", root.transform, new Vector3(0f, 1.0f, -0.1f), new Vector3(0.26f, 0.05f, 0.18f), m.Ceiling, false);
                     }
                     foodGo.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                    // Modelled station (the food shape stays: the code shows it in the basket / on the plate / in the oven).
+                    ArtSkin(root, kind == StationKind.Grill ? "Prop_Grill" : kind == StationKind.Oven ? "Prop_Oven" : "Prop_Fryer", "Body", "Door", "Window", "Plate", "Oil", "Basket");
                     foodGo.SetActive(false);
                     var smoke = new GameObject("Smoke");
                     smoke.transform.SetParent(root.transform, false);
@@ -163,6 +174,7 @@ namespace BarOwner.EditorTools
                         Primitive(PrimitiveType.Cube, "Post", root.transform, new Vector3(x, 1.35f, 0.2f), new Vector3(0.04f, 0.8f, 0.04f), m.Metal, false);
                     Primitive(PrimitiveType.Cube, "HeatLamp", root.transform, new Vector3(0f, 1.73f, 0.05f), new Vector3(1.4f, 0.06f, 0.35f), m.Dark, false);
                     Primitive(PrimitiveType.Cube, "Rail", root.transform, new Vector3(0f, 1.62f, -0.12f), new Vector3(1.3f, 0.02f, 0.02f), m.Metal, false);
+                    ArtSkin(root, "Prop_KitchenPass");
                     var plateSpot = Child(root, "PlateSpot", new Vector3(0f, 0.97f, -0.05f), Quaternion.identity);
                     box.center = new Vector3(0f, 0.475f, 0f); box.size = new Vector3(1.4f, 0.95f, 0.6f);
                     var pass = root.AddComponent<KitchenPass>();
@@ -181,6 +193,7 @@ namespace BarOwner.EditorTools
         {
             var chalk = new Color(0.95f, 0.95f, 0.9f);
             FramePanel(f, board, "Chalkboard", 0f, 1.6f, 1.5f, 1.25f, m.Dark, 0.01f);
+            BoardArt(board, "Prop_MenuBoard", "Chalkboard");
             FrameText(f, board, "Title", 0f, 2.12f, new Vector2(600f, 60f), 40, "MENU", chalk, bold: true);
             var labels = new Text[Dishes.All.Length];
             for (int i = 0; i < Dishes.All.Length; i++)

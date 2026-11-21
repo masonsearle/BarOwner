@@ -81,6 +81,10 @@ namespace BarOwner.EditorTools
                 Primitive(PrimitiveType.Cylinder, $"Pocket_{k}", root.transform, new Vector3(p.x, PoolRules.ClothY + 0.001f, p.y), new Vector3(r * 2f, 0.002f, r * 2f), m.Dark, false);
             }
 
+            // The modelled table has its own cushions and pockets (the physics ones above stay, unseen).
+            bool artTable = HasArt("Prop_PoolTable");
+            if (artTable) HideGreybox(root.transform, "Cushion_*", "Pocket_*");
+
             // Balls (racked; the server re-racks on spawn).
             var rack = PoolRules.RackPositions();
             var ballsRoot = new GameObject("Balls").transform;
@@ -98,6 +102,8 @@ namespace BarOwner.EditorTools
                 rb.angularDamping = 0f;
                 rb.constraints = RigidbodyConstraints.FreezePositionY | RigidbodyConstraints.FreezeRotation;
                 rb.isKinematic = true; // the server turns physics on for its copy
+                // Modelled ball (tinted per ball in code; the white spot on the cue ball).
+                ArtSkin(b.transform, i == 0 ? "Prop_PoolBallSpot" : "Prop_PoolBall", Vector3.zero, 0f);
                 balls[i] = b.transform;
             }
 
@@ -108,7 +114,11 @@ namespace BarOwner.EditorTools
             shaft.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             var butt = Primitive(PrimitiveType.Cylinder, "Butt", cue, new Vector3(0f, 0f, -1.3f), new Vector3(0.032f, 0.15f, 0.032f), m.WoodDark, false);
             butt.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            // Prop_Cue's tip is its origin with the body along +Z; ours points the tip along +Z, so turn it round.
+            ArtSkin(cue, "Prop_Cue", Vector3.zero, 180f);
             foreach (var r in cue.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            // A cube of chalk on the rail.
+            if (artTable) ArtSkin(root.transform, "Prop_Chalk", new Vector3(PoolRules.HalfLength + 0.02f, 0.886f, PoolRules.HalfWidth + 0.03f), 20f, "__nothing__");
             cue.gameObject.SetActive(false);
 
             LineRenderer Line(string name, Color colour)

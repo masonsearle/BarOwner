@@ -281,6 +281,7 @@ namespace BarOwner.Building
         private BoxCollider[] navBlockers;
         [SerializeField, Tooltip("Renderers that take the wall finish (paint/wallpaper), for walls.")] private Renderer[] finishRenderers;
         [SerializeField, Tooltip("Wall finish materials, indexed by WallFinish.")] private Material[] finishMaterials;
+        [SerializeField, Tooltip("Which material slot of each finish renderer is the wallpaper (same order as finishRenderers).")] private int[] finishSlots;
 
         private readonly NetworkVariable<byte> _finish = new(0);
 
@@ -297,7 +298,16 @@ namespace BarOwner.Building
         private void ApplyFinish(byte previous, byte current)
         {
             if (finishRenderers == null || finishMaterials == null || current >= finishMaterials.Length || finishMaterials[current] == null) return;
-            foreach (var r in finishRenderers) if (r != null) r.sharedMaterial = finishMaterials[current];
+            for (int i = 0; i < finishRenderers.Length; i++)
+            {
+                var r = finishRenderers[i];
+                if (r == null) continue;
+                int slot = finishSlots != null && i < finishSlots.Length ? finishSlots[i] : 0;
+                var mats = r.sharedMaterials;
+                if (slot < 0 || slot >= mats.Length) continue;
+                mats[slot] = finishMaterials[current];
+                r.sharedMaterials = mats;
+            }
         }
         public bool HasSeats => seats != null && seats.Length > 0;
         public bool BlocksNav => blocksNav;

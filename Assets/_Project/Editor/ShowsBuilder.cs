@@ -62,6 +62,25 @@ namespace BarOwner.EditorTools
             Primitive(PrimitiveType.Cylinder, "Cymbal", drums.transform, new Vector3(0.5f, 1.05f, 0.4f), new Vector3(0.45f, 0.005f, 0.45f), m.Brass, false);
             Primitive(PrimitiveType.Cylinder, "CymbalStand", drums.transform, new Vector3(0.5f, 0.52f, 0.4f), new Vector3(0.02f, 0.52f, 0.02f), m.Metal, false);
 
+            // Art pass 2: the modelled kit, placed where the clips expect it.
+            // Mic: 0.45 m in front of the singer, turned round so the mic points back at them (stands face -Z).
+            ArtSkin(mic.transform, "Prop_MicStand", new Vector3(0f, 0f, 0.45f), 180f);
+            // Guitar / bass: modelled in the worn pose; origin at performer (0, 1.0, 0.20), no tilt.
+            foreach (var (holder, prop) in new[] { (guitar, "Prop_Guitar"), (bass, "Prop_Bass") })
+            {
+                if (!HasArt(prop)) continue;
+                holder.transform.localPosition = new Vector3(0f, 1.0f, 0.20f);
+                holder.transform.localRotation = Quaternion.identity;
+                for (int i = holder.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(holder.transform.GetChild(i).gameObject);
+                ArtSkin(holder.transform, prop, Vector3.zero, 0f);
+            }
+            // Drum kit: its stool is at its origin, which is the drummer's root.
+            if (HasArt("Prop_DrumKit"))
+            {
+                for (int i = drums.transform.childCount - 1; i >= 0; i--) Object.DestroyImmediate(drums.transform.GetChild(i).gameObject);
+                ArtSkin(drums.transform, "Prop_DrumKit", Vector3.zero, 0f);
+            }
+
             var performer = root.AddComponent<Performer>();
             SetRef(performer, "model", model);
             SetRef(performer, "mic", mic);

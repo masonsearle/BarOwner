@@ -13,6 +13,7 @@ namespace BarOwner.Customers
     {
         [Header("Pool")]
         [SerializeField, Tooltip("A cue in the hand while they play.")] private GameObject heldCue;
+        [SerializeField, Tooltip("A dart in the hand while they line up (Prop_DartHeld).")] private GameObject heldDart;
 
         public const byte PoseNone = 0, PoseCue = 1, PoseAim = 2, PoseShoot = 3, PoseCheer = 4, PoseGroan = 5;
         private readonly NetworkVariable<byte> _pose = new();
@@ -201,6 +202,11 @@ namespace BarOwner.Customers
         {
             bool posing = PoolPosing;
             if (heldCue != null && heldCue.activeSelf != posing) heldCue.SetActive(posing);
+            // Pool_Wait holds the cue upright with its butt on the floor: slide it down the hand.
+            if (model != null && heldCue != null) model.SetHeldOffset(heldCue.transform, _pose.Value == PoseCue ? new Vector3(0f, -0.70f, 0f) : Vector3.zero);
+            // The dart's in the hand while lining up; it leaves on the throw.
+            bool dart = _pose.Value == 6;
+            if (heldDart != null && heldDart.activeSelf != dart) heldDart.SetActive(dart);
             if (model == null) return;
             model.SetOverride(_pose.Value switch
             {

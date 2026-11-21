@@ -222,11 +222,12 @@ namespace BarOwner.UI
                 hair = female ? (hair == "Long" ? "Bob" : "Long") : (hair == "Crop" ? "Mop" : hair == null ? "Quiff" : "Crop");
 
             Color top = c.TopColour;
-            Build(_photo, _photoParts, hair, facial, skin, hairColour, top, 1f);
-            Build(_ghost, _ghostParts, hair, facial, skin, hairColour, top, 0f);
+            string glasses = model != null && model.Dressed ? model.GlassesStyle : null; // (no hats on a licence photo)
+            Build(_photo, _photoParts, hair, facial, skin, hairColour, top, 1f, glasses);
+            Build(_ghost, _ghostParts, hair, facial, skin, hairColour, top, 0f, glasses);
         }
 
-        private void Build(RectTransform parent, List<Image> into, string hair, string facial, Color skin, Color hairColour, Color top, float colour)
+        private void Build(RectTransform parent, List<Image> into, string hair, string facial, Color skin, Color hairColour, Color top, float colour, string glasses = null)
         {
             // Licence photos are a bit washed out; the ghost is a faint grey copy.
             Color Wash(Color k)
@@ -267,6 +268,17 @@ namespace BarOwner.UI
             // Face: brows, eyes, nose, mouth (no smiling on a licence photo).
             R(new Vector2(-12f, 19f), new Vector2(14f, 3f), hairColour * 0.9f);
             R(new Vector2(12f, 19f), new Vector2(14f, 3f), hairColour * 0.9f);
+            // Glasses: a dark frame with a pale lens behind each eye, and a bridge.
+            if (glasses != null)
+            {
+                Color frame = new(0.12f, 0.1f, 0.1f), lens = new(0.85f, 0.9f, 0.95f);
+                foreach (float x in new[] { -12f, 12f })
+                {
+                    if (glasses == "Round") { E(new Vector2(x, 11f), new Vector2(18f, 15f), frame); E(new Vector2(x, 11f), new Vector2(14f, 11f), lens); }
+                    else { R(new Vector2(x, 11f), new Vector2(18f, 13f), frame); R(new Vector2(x, 11f), new Vector2(14f, 9f), lens); }
+                }
+                R(new Vector2(0f, 12f), new Vector2(7f, 2f), frame);
+            }
             E(new Vector2(-12f, 11f), new Vector2(8f, 6f), Color.white);
             E(new Vector2(12f, 11f), new Vector2(8f, 6f), Color.white);
             E(new Vector2(-12f, 11f), new Vector2(4.5f, 4.5f), new Color(0.15f, 0.12f, 0.1f));

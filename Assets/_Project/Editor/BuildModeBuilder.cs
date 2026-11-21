@@ -54,15 +54,15 @@ namespace BarOwner.EditorTools
                 switch (type)
                 {
                     case FurnitureType.Table:
-                        Fit("tableRound", new Vector3(0.95f, 0.75f, 0.95f), 0f, m.Wood);
+                        if (ArtProp(root.transform, "Prop_Table", Vector3.zero) == null) Fit("tableRound", new Vector3(0.95f, 0.75f, 0.95f), 0f, m.Wood);
                         box.center = new Vector3(0f, 0.375f, 0f); box.size = new Vector3(0.95f, 0.75f, 0.95f);
                         break;
                     case FurnitureType.HighTable:
-                        Fit("tableRound", new Vector3(0.8f, 1.05f, 0.8f), 0f, m.Wood);
+                        if (ArtProp(root.transform, "Prop_HighTable", Vector3.zero) == null) Fit("tableRound", new Vector3(0.8f, 1.05f, 0.8f), 0f, m.Wood);
                         box.center = new Vector3(0f, 0.525f, 0f); box.size = new Vector3(0.8f, 1.05f, 0.8f);
                         break;
                     case FurnitureType.CoffeeTable:
-                        Fit("tableCoffee", new Vector3(1.0f, 0.4f, 0.55f), 0f, m.WoodDark);
+                        if (ArtProp(root.transform, "Prop_CoffeeTable", Vector3.zero) == null) Fit("tableCoffee", new Vector3(1.0f, 0.4f, 0.55f), 0f, m.WoodDark);
                         box.center = new Vector3(0f, 0.2f, 0f); box.size = new Vector3(1.0f, 0.4f, 0.55f);
                         break;
                     case FurnitureType.Chair:
@@ -78,7 +78,7 @@ namespace BarOwner.EditorTools
                         Seat(Vector3.zero);
                         break;
                     case FurnitureType.Sofa:
-                        Fit("loungeSofa", new Vector3(1.8f, 0.8f, 0.85f), 180f, m.Customer);
+                        if (ArtProp(root.transform, "Prop_Sofa", Vector3.zero) == null) Fit("loungeSofa", new Vector3(1.8f, 0.8f, 0.85f), 180f, m.Customer);
                         box.center = new Vector3(0f, 0.4f, 0f); box.size = new Vector3(1.8f, 0.8f, 0.85f);
                         Seat(new Vector3(-0.45f, 0f, 0.1f));
                         Seat(new Vector3(0.45f, 0f, 0.1f));
@@ -92,6 +92,7 @@ namespace BarOwner.EditorTools
                         Primitive(PrimitiveType.Cube, "Skirting", root.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.12f, 0.15f), m.WoodDark, false);
                         if (type == FurnitureType.HalfWall)
                             Primitive(PrimitiveType.Cube, "Cap", root.transform, new Vector3(0f, h + 0.02f, 0f), new Vector3(1f, 0.04f, 0.2f), m.Wood, false);
+                        ArtSkin(root, type == FurnitureType.Wall ? "Prop_Wall" : "Prop_HalfWall");
                         box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(1f, h, 0.12f);
                         break;
                     }
@@ -103,6 +104,7 @@ namespace BarOwner.EditorTools
                             Block("Post", root.transform, new Vector3(x, 1.575f, 0f), new Vector3(0.12f, 3.15f, 0.12f), m.Wallpaper);
                         Block("Header", root.transform, new Vector3(0f, 2.65f, 0f), new Vector3(1f, 1.0f, 0.12f), m.Wallpaper);
                         Primitive(PrimitiveType.Cube, "Frame", root.transform, new Vector3(0f, 2.13f, 0f), new Vector3(0.82f, 0.06f, 0.16f), m.WoodDark, false);
+                        ArtSkin(root, "Prop_Doorway");
                         box.center = new Vector3(0f, 1.575f, 0f); box.size = new Vector3(1f, 3.15f, 0.12f);
                         box.isTrigger = true;
                         break;
@@ -121,6 +123,7 @@ namespace BarOwner.EditorTools
                         Primitive(PrimitiveType.Cube, "Sill", root.transform, new Vector3(0f, sill + 0.02f, 0f), new Vector3(0.86f, 0.04f, 0.2f), m.WoodDark, false);
                         Primitive(PrimitiveType.Cube, "Pane", root.transform, new Vector3(0f, (sill + top) / 2f, 0f), new Vector3(0.8f, top - sill, 0.02f), m.WindowGlass, false);
                         Primitive(PrimitiveType.Cube, "Skirting", root.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.12f, 0.15f), m.WoodDark, false);
+                        ArtSkin(root, "Prop_Window");
                         box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(1f, h, 0.12f);
                         break;
                     }
@@ -152,6 +155,7 @@ namespace BarOwner.EditorTools
                         foreach (var (dx, dz) in new[] { (-1.1f, -0.55f), (1.1f, -0.55f), (-1.1f, 0.55f), (1.1f, 0.55f) })
                             Primitive(PrimitiveType.Cube, "Leg", root.transform, new Vector3(dx, 0.32f, dz), new Vector3(0.14f, 0.64f, 0.14f), m.WoodDark, false);
                         foreach (var c in root.GetComponentsInChildren<Collider>()) if (c != box) Object.DestroyImmediate(c);
+                        ArtSkin(root, "Prop_PoolTable");
                         box.center = new Vector3(0f, 0.4f, 0f); box.size = new Vector3(2.5f, 0.8f, 1.4f);
                         foreach (var p in new[] { new Vector3(0f, 0f, 1.3f), new Vector3(0f, 0f, -1.3f), new Vector3(1.9f, 0f, 0f), new Vector3(-1.9f, 0f, 0f) })
                             Seat(p).localRotation = Quaternion.LookRotation(-p);
@@ -162,9 +166,12 @@ namespace BarOwner.EditorTools
                     case FurnitureType.PicnicTable:
                     {
                         // Table with a bench each side: two seats per bench, facing the table.
-                        Prop(root.transform, "table", Vector3.zero, 0f, new Vector3(1.8f, 0.75f, 0.8f), m.Wood, collider: false);
-                        Prop(root.transform, "bench", new Vector3(0f, 0f, -0.75f), 0f, new Vector3(1.8f, 0.45f, 0.35f), m.Wood, collider: false);
-                        Prop(root.transform, "bench", new Vector3(0f, 0f, 0.75f), 180f, new Vector3(1.8f, 0.45f, 0.35f), m.Wood, collider: false);
+                        if (ArtProp(root.transform, "Prop_PicnicTable", Vector3.zero) == null)
+                        {
+                            Prop(root.transform, "table", Vector3.zero, 0f, new Vector3(1.8f, 0.75f, 0.8f), m.Wood, collider: false);
+                            Prop(root.transform, "bench", new Vector3(0f, 0f, -0.75f), 0f, new Vector3(1.8f, 0.45f, 0.35f), m.Wood, collider: false);
+                            Prop(root.transform, "bench", new Vector3(0f, 0f, 0.75f), 180f, new Vector3(1.8f, 0.45f, 0.35f), m.Wood, collider: false);
+                        }
                         box.center = new Vector3(0f, 0.375f, 0f); box.size = new Vector3(1.8f, 0.75f, 1.85f);
                         foreach (float x in new[] { -0.5f, 0.5f })
                         {
@@ -202,6 +209,7 @@ namespace BarOwner.EditorTools
                     case FurnitureType.Till:
                         Primitive(PrimitiveType.Cube, "Till", root.transform, new Vector3(0f, 0.125f, 0f), new Vector3(0.38f, 0.25f, 0.3f), m.Dark, false);
                         Primitive(PrimitiveType.Cube, "Screen", root.transform, new Vector3(0f, 0.3f, -0.05f), new Vector3(0.24f, 0.14f, 0.03f), m.Hazard, false);
+                        ArtSkin(root, "Prop_Till");
                         box.center = new Vector3(0f, 0.18f, 0f); box.size = new Vector3(0.4f, 0.36f, 0.32f);
                         AddFixture(root, BarFixtureKind.Till);
                         break;
@@ -228,6 +236,10 @@ namespace BarOwner.EditorTools
                         gwText.fontSize = 30;
                         gwText.alignment = TextAnchor.MiddleCenter;
                         gwText.color = new Color(0.6f, 1f, 0.6f);
+                        // The modelled washer has its own running light; use that one.
+                        var washerArt = ArtSkin(root, "Prop_Glasswasher", "Body", "Door", "Handle", "RunningLight");
+                        var artLight = ArtChild(washerArt, "RunningLight");
+                        if (artLight != null) { Object.DestroyImmediate(running); running = artLight.gameObject; running.SetActive(false); }
                         box.center = new Vector3(0f, 0.25f, 0f); box.size = new Vector3(0.6f, 0.5f, 0.55f);
                         AddFixture(root, BarFixtureKind.Glasswasher);
                         var washer = root.AddComponent<GlasswasherFixture>();
@@ -236,7 +248,7 @@ namespace BarOwner.EditorTools
                         break;
                     }
                     default: // Bench
-                        Fit("bench", new Vector3(1.4f, 0.45f, 0.4f), 0f, m.Wood);
+                        if (ArtProp(root.transform, "Prop_Bench", Vector3.zero) == null) Fit("bench", new Vector3(1.4f, 0.45f, 0.4f), 0f, m.Wood);
                         box.center = new Vector3(0f, 0.225f, 0f); box.size = new Vector3(1.4f, 0.45f, 0.4f);
                         Seat(new Vector3(-0.35f, 0f, 0f));
                         Seat(new Vector3(0.35f, 0f, 0f));
@@ -257,9 +269,23 @@ namespace BarOwner.EditorTools
                 if (navBlockers != null) SetRefs(placeable, "navBlockers", navBlockers.Cast<Object>().ToArray());
                 if (FurnitureCatalog.IsStructure(type))
                 {
-                    // The papered/painted parts of a wall piece, and what it can be finished in (indexed by WallFinish).
-                    var skins = root.GetComponentsInChildren<Renderer>().Where(r => r.sharedMaterial == m.Wallpaper).Cast<Object>().ToArray();
-                    SetRefs(placeable, "finishRenderers", skins);
+                    // The papered/painted parts of a wall piece (every visible renderer slot in the wallpaper material: the
+                    // greybox panels, or the art's Prop_Wallpaper faces), and what it can be finished in (by WallFinish).
+                    var skins = new List<Object>();
+                    var slots = new List<int>();
+                    foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (!r.enabled) continue;
+                        var mats = r.sharedMaterials;
+                        for (int i = 0; i < mats.Length; i++)
+                            if (mats[i] == m.Wallpaper) { skins.Add(r); slots.Add(i); }
+                    }
+                    SetRefs(placeable, "finishRenderers", skins.ToArray());
+                    var slotProp = new SerializedObject(placeable);
+                    var arr = slotProp.FindProperty("finishSlots");
+                    arr.arraySize = slots.Count;
+                    for (int i = 0; i < slots.Count; i++) arr.GetArrayElementAtIndex(i).intValue = slots[i];
+                    slotProp.ApplyModifiedPropertiesWithoutUndo();
                     SetRefs(placeable, "finishMaterials", m.Wallpaper, m.PaintCream, m.RedPaper, m.WoodDark, m.Brick, m.Tiles);
                 }
 
@@ -386,6 +412,7 @@ namespace BarOwner.EditorTools
         private static void BuildRackFixture(GameObject root, Palette m, BoxCollider box, GameObject glassPrefab)
         {
             Primitive(PrimitiveType.Cube, "Rack", root.transform, new Vector3(0f, 0.05f, 0f), new Vector3(0.62f, 0.1f, 0.36f), m.Metal, false);
+            ArtSkin(root, "Prop_GlassRack", "Rack");
             var rackGlasses = new List<GameObject>();
             for (int row = 0; row < 2; row++)
                 for (int i = 0; i < 6; i++)
@@ -419,6 +446,7 @@ namespace BarOwner.EditorTools
             Primitive(PrimitiveType.Cylinder, "Tap", root.transform, new Vector3(-0.46f, 0.15f, 0f), new Vector3(0.04f, 0.15f, 0.04f), m.Metal, false);
             Primitive(PrimitiveType.Cube, "Drainer", root.transform, new Vector3(0.27f, 0.01f, 0f), new Vector3(0.45f, 0.02f, 0.4f), m.Metal, false);
             var spray = Primitive(PrimitiveType.Cylinder, "Spray", root.transform, new Vector3(-0.22f, 0.17f, 0f), new Vector3(0.04f, 0.12f, 0.04f), m.Glass, false);
+            ArtSkin(root, "Prop_GlassSink", "Basin", "Tap", "Drainer"); // keeps the water and the spray
             spray.SetActive(false);
             var spots = new List<Transform>();
             for (int row = 0; row < 2; row++)
@@ -479,6 +507,7 @@ namespace BarOwner.EditorTools
                 spoke.transform.localRotation = Quaternion.Euler(0f, 0f, 9f + s * 18f);
             }
             var face = Child(boardRoot.gameObject, "Face", Vector3.zero, Quaternion.identity);
+            ArtSkin(root, "Prop_Dartboard", "Backboard", "Surround", "Board");
 
             // Three darts (moved into place by the board when thrown).
             var darts = new Object[3];
@@ -489,6 +518,7 @@ namespace BarOwner.EditorTools
                 Primitive(PrimitiveType.Cylinder, "Barrel", dart.transform, new Vector3(0f, 0f, 0.04f), new Vector3(0.012f, 0.04f, 0.012f), m.Metal, false)
                     .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 Primitive(PrimitiveType.Cube, "Flight", dart.transform, new Vector3(0f, 0f, 0.1f), new Vector3(0.04f, 0.002f, 0.04f), i == 0 ? m.Customer : i == 1 ? m.Hazard : m.Felt, false);
+                ArtSkin(dart.transform, "Prop_Dart", Vector3.zero, 0f);
                 dart.SetActive(false);
                 darts[i] = dart;
             }
@@ -499,6 +529,7 @@ namespace BarOwner.EditorTools
             Primitive(PrimitiveType.Cylinder, "Barrel", flying.transform, new Vector3(0f, 0f, 0.04f), new Vector3(0.012f, 0.04f, 0.012f), m.Metal, false)
                 .transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             Primitive(PrimitiveType.Cube, "Flight", flying.transform, new Vector3(0f, 0f, 0.1f), new Vector3(0.04f, 0.002f, 0.04f), m.Customer, false);
+            ArtSkin(flying.transform, "Prop_Dart", Vector3.zero, 0f);
             flying.SetActive(false);
             var reticle = new GameObject("Reticle");
             reticle.transform.SetParent(root.transform, false);
@@ -511,6 +542,7 @@ namespace BarOwner.EditorTools
 
             // Score chalkboard beside the board.
             Primitive(PrimitiveType.Cube, "Chalkboard", root.transform, new Vector3(-0.45f, 1.6f, 0.055f), new Vector3(0.85f, 0.6f, 0.01f), m.Dark, false);
+            AlignFront(ArtSkin(root, "Prop_DartsChalkboard", "Chalkboard"), root.transform, 0.058f); // the scores are drawn at 0.062
             var canvas = WorldCanvas("DartsScores", root.transform, new Vector3(-0.45f, 1.6f, 0.062f), new Vector2(820f, 560f), 0.001f);
             var bill = canvas.GetComponent<Billboard>();
             if (bill != null) Object.DestroyImmediate(bill);
@@ -560,6 +592,10 @@ namespace BarOwner.EditorTools
             Primitive(PrimitiveType.Cube, "Door", root.transform, new Vector3(gap / 2f + 0.03f, 0.95f, -d / 2f + 0.4f), new Vector3(0.04f, 1.8f, 0.76f), m.Cubicle, false);
             // Kenney models face -Z at yaw 0: the toilet faces out of the door.
             Prop(root.transform, "toilet", new Vector3(0f, 0f, 0.36f), 0f, new Vector3(0.45f, 0.8f, 0.7f), m.Ceiling, collider: false);
+            // The modelled cubicle's door is closed at 0: swing it open inwards so customers can walk in.
+            var cubicleArt = ArtSkin(root, "Prop_ToiletCubicle");
+            var artDoor = ArtChild(cubicleArt, "Door");
+            if (artDoor != null) artDoor.localRotation = Quaternion.Euler(0f, 90f, 0f) * artDoor.localRotation;
 
             box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(w, h, d);
             box.isTrigger = true;
@@ -581,6 +617,7 @@ namespace BarOwner.EditorTools
         {
             Prop(root.transform, "bathroomSink", Vector3.zero, 0f, new Vector3(0.55f, 0.9f, 0.45f), m.Ceiling, collider: false);
             Prop(root.transform, "bathroomMirror", new Vector3(0f, 1.3f, 0.2f), 0f, new Vector3(0.6f, 0.7f, 0.04f), m.Mirror, collider: false);
+            ArtSkin(root, "Prop_HandBasin");
             box.center = new Vector3(0f, 0.45f, 0f); box.size = new Vector3(0.55f, 0.9f, 0.45f);
             var basin = root.AddComponent<HandBasin>();
             SetRef(basin, "standSpot", Child(root, "StandSpot", new Vector3(0f, 0f, -0.6f), Quaternion.identity));
@@ -591,6 +628,7 @@ namespace BarOwner.EditorTools
         {
             Prop(root.transform, "desk", Vector3.zero, 0f, new Vector3(1.4f, 0.75f, 0.7f), m.WoodDark, collider: false);
             Prop(root.transform, "chairDesk", new Vector3(0f, 0f, -0.6f), 180f, new Vector3(0.55f, 1f, 0.55f), m.Dark, collider: false);
+            if (ArtSkin(root, "Prop_OfficeDesk") != null) ArtSkin(root.transform, "Prop_OfficeChair", new Vector3(0f, 0f, -0.6f), 180f, "__nothing__");
             var laptop = Prop(root.transform, "laptop", new Vector3(-0.4f, 0.76f, -0.15f), 0f, new Vector3(0.36f, 0.25f, 0.26f), m.Dark, collider: true);
             laptop.name = "Laptop";
             laptop.AddComponent<LaptopTerminal>();

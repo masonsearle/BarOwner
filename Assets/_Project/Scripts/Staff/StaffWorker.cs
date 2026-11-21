@@ -36,6 +36,7 @@ namespace BarOwner.Staff
         [SerializeField, Tooltip("Tray shown when carrying several glasses.")] private GameObject carriedTray;
         [SerializeField] private GameObject[] trayGlasses;
         [SerializeField] private float handOverReach = 2.4f;
+        [SerializeField, Tooltip("Mop in the hand while cleaning (Prop_Mop, grip at the origin).")] private GameObject heldMop;
         [SerializeField, Tooltip("Seconds a finished pint waits for someone to want it before going down the sink.")]
         private float pintShelfLife = 12f;
 
@@ -47,6 +48,10 @@ namespace BarOwner.Staff
         private readonly NetworkVariable<byte> _carryCount = new(); // glasses on the tray (2+)
         private readonly NetworkVariable<bool> _pouring = new();
         private readonly NetworkVariable<StaffRole> _role = new();
+        private readonly NetworkVariable<byte> _work = new(); // what the hands are doing, for the clips (WorkAnim)
+        private float _shoveUntil;
+
+        private enum WorkAnim : byte { None, Wash, Mop, Cook, Door }
         private float _pourBlend; // SERVER: 0 = where the agent stopped, 1 = in pouring position at the tap
         private Vector3 _pourSpot;
 
@@ -90,7 +95,7 @@ namespace BarOwner.Staff
             _agent.enabled = false;
             _props = new MaterialPropertyBlock();
             // The tray stays level, held out in front at hand height.
-            if (model != null && model.HasModel && carriedTray != null) model.FollowHand(carriedTray.transform, new Vector3(-0.12f, 0.02f, 0.22f));
+            if (model != null && model.HasModel && carriedTray != null) model.FollowHand(carriedTray.transform, new Vector3(-0.13f, 0.01f, 0f)); // Stand_Tray/Walk_Tray: palms under the middle, hands ±0.13
         }
 
         /// <summary>Staff working right now (every machine: the HUD counts them).</summary>
@@ -186,8 +191,19 @@ namespace BarOwner.Staff
 
         private void Update()
         {
-            if (model != null)
-                model.SetState(_carrying.Value || _carryFood.Value != Kitchen.DishType.None, false, false, _pouring.Value, sips: false);
+            ClientWorkVisuals();
+            if (IsServer && IsSpawned)
+            {
+                var work = _task switch
+                {
+                    Task.Washing => WorkAnim.Wash,
+                    Task.Cleaning => WorkAnim.Mop,
+                    Task.ChefToStation or Task.ChefTakeOut => WorkAnim.Cook,
+                    Task.None when _role.Value == StaffRole.Bouncer => WorkAnim.Door,
+                    _ => WorkAnim.None,
+                };
+                if (_work.Value != (byte)work) _work.Value = (byte)work;
+            }
             if (!IsServer || !IsSpawned || _manager == null) return;
             ServerPourPosition();
 
@@ -338,6 +354,7 @@ namespace BarOwner.Staff
                     if (_customer == null || !_customer.IsSpawned || !_customer.IsTroublemaker) { SetStatus(""); DropTask(); break; }
                     if (HorizontalDistance(_customer.transform.position) < 1.6f)
                     {
+                        ShoveRpc();
                         _customer.ServerEject(byBouncer: true);
                         SetStatus("Out you go, sunshine.");
                         DropTask();
@@ -883,12 +900,46 @@ namespace BarOwner.Staff
             string name = _name.Value.ToString();
             int seed = Characters.NpcNames.StableHash(name);
             model.Show(Characters.NpcNames.IsFemale(name));
-            var outfit = _role.Value == StaffRole.Bouncer ? Characters.NpcOutfit.Bouncer : Characters.NpcOutfit.BarStaff;
+            var outfit = _role.Value switch
+            {
+                StaffRole.Bouncer => Characters.NpcOutfit.Bouncer,
+                StaffRole.Chef => Characters.NpcOutfit.Chef,
+                _ => Characters.NpcOutfit.BarStaff,
+            };
             var rng = new System.Random(seed);
             model.Dress(rng, outfit, Customer.HairColour(CustomerType.Local, rng.Next(Identity.HairColours)), Color.black, older: false, shorts: false);
+            // Bouncers are built for the door.
+            bool bouncer = _role.Value == StaffRole.Bouncer;
+            model.SetBulk(bouncer ? 100f : 0f);
+            model.transform.localScale = Vector3.one * (bouncer ? 1.05f : 1f);
             if (carriedGlass != null) model.Attach(carriedGlass.transform);
             if (carriedPlate != null) model.Attach(carriedPlate.transform);
+            if (heldMop != null) model.Attach(heldMop.transform);
         }
+
+        /// <summary>The clip for what they're doing (washing up, mopping, cooking, on the door, a tray), the mop, and a shove.</summary>
+        private void ClientWorkVisuals()
+        {
+            var work = (WorkAnim)_work.Value;
+            bool mopping = work == WorkAnim.Mop;
+            if (heldMop != null && heldMop.activeSelf != mopping) heldMop.SetActive(mopping);
+            if (model == null) return;
+            bool tray = _carryCount.Value >= 2;
+            model.SetState(_carrying.Value || _carryFood.Value != Kitchen.DishType.None, false, false, _pouring.Value, sips: false);
+            model.SetWalkStyle(tray ? "Walk_Tray" : null);
+            model.SetStandStyle(work switch
+            {
+                WorkAnim.Wash => "Wash_Glass",
+                WorkAnim.Mop => "Mop",
+                WorkAnim.Cook => "Cook_Loop",
+                WorkAnim.Door => "Bouncer_Stance",
+                _ => tray ? "Stand_Tray" : null,
+            });
+            model.SetOverride(Time.time < _shoveUntil ? "Shove" : null);
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void ShoveRpc() => _shoveUntil = Time.time + 0.65f;
 
         private void RefreshGlass()
         {

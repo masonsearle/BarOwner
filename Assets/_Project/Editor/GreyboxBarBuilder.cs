@@ -62,6 +62,7 @@ namespace BarOwner.EditorTools
 
             var mats = new Palette();
             PrepareCharacterArt();
+            PrepareArtMaterials(mats);
             GameObject playerPrefab = BuildPlayerPrefab(mats);
             GameObject glassPrefab = BuildGlassPrefab(mats);
             GameObject customerPrefab = BuildCustomerPrefab(mats);
@@ -303,6 +304,25 @@ namespace BarOwner.EditorTools
                         break;
                 }
 
+                // Art pass 2: the modelled piece over the greybox / Kenney one.
+                string artName = type switch
+                {
+                    DecorType.Plant => "Prop_Plant", DecorType.FloorLamp => "Prop_FloorLamp", DecorType.Rug => "Prop_Rug",
+                    DecorType.Jukebox => "Prop_Jukebox", DecorType.Television => "Prop_Television", DecorType.MicStand => "Prop_MicStand",
+                    DecorType.FruitMachine => "Prop_FruitMachine", _ => "Prop_Amplifier",
+                };
+                if (ArtSkin(root, artName) != null && type == DecorType.Television)
+                {
+                    // The match goes on the modelled screen (its face is at z -0.031).
+                    var picture = root.transform.Find("Picture");
+                    if (picture != null)
+                    {
+                        picture.GetComponent<Renderer>().enabled = true;
+                        picture.localPosition = new Vector3(0f, 1.0f, -0.035f);
+                        picture.localScale = new Vector3(0.94f, 0.52f, 0.004f);
+                    }
+                }
+
                 AddNetworkPhysics(root, mass, DecorCatalog.Name(type));
                 if (type == DecorType.FruitMachine) BuildFruitMachineFace(root);
                 // Tonight's stage kit: E runs the quiz / karaoke / band / match when it's the night for it.
@@ -323,7 +343,9 @@ namespace BarOwner.EditorTools
         private static void BuildFruitMachineFace(GameObject root)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            var canvas = WorldCanvas("Screen", root.transform, new Vector3(0f, 1.22f, -0.315f), new Vector2(600f, 360f), 0.001f);
+            // (Behind the modelled machine's glass, in front of its dark backing; in front of the greybox glass.)
+            float z = HasArt("Prop_FruitMachine") ? -0.25f : -0.315f;
+            var canvas = WorldCanvas("Screen", root.transform, new Vector3(0f, 1.2f, z), new Vector2(600f, 360f), 0.001f);
             Object.DestroyImmediate(canvas.GetComponent<Billboard>());
             var reels = new Text[3];
             for (int i = 0; i < 3; i++)
@@ -440,12 +462,23 @@ namespace BarOwner.EditorTools
             carriedPlate.transform.localPosition = new Vector3(0.3f, 1.05f, 0.25f);
             Primitive(PrimitiveType.Cylinder, "Plate", carriedPlate.transform, Vector3.zero, new Vector3(0.26f, 0.012f, 0.26f), m.Foam, keepCollider: false);
             var plateFood = Primitive(PrimitiveType.Sphere, "Food", carriedPlate.transform, new Vector3(0f, 0.03f, 0f), new Vector3(0.17f, 0.06f, 0.13f), m.Ceiling, keepCollider: false);
+            var carriedDish = BuildDishVisual(carriedPlate.transform, carriedPlate.transform.Find("Plate").gameObject, plateFood.GetComponent<Renderer>());
             carriedPlate.SetActive(false);
+            // A mop for cleaning (grip at the origin, handle along +Y).
+            GameObject heldMop = null;
+            {
+                var holder = new GameObject("HeldMop");
+                holder.transform.SetParent(root.transform, false);
+                if (ArtSkin(holder.transform, "Prop_Mop", Vector3.zero, 0f) != null) { heldMop = holder; holder.SetActive(false); }
+                else Object.DestroyImmediate(holder);
+            }
 
             var worker = root.AddComponent<StaffWorker>();
             if (staffModel != null) SetRef(worker, "model", staffModel);
             SetRef(worker, "carriedPlate", carriedPlate);
             SetRef(worker, "carriedPlateFood", plateFood.GetComponent<Renderer>());
+            if (carriedDish != null) SetRef(worker, "carriedDish", carriedDish);
+            if (heldMop != null) SetRef(worker, "heldMop", heldMop);
             SetRef(worker, "nameTag", nameTag);
             SetRef(worker, "statusText", status);
             SetRef(worker, "carriedGlass", glass);
@@ -474,6 +507,8 @@ namespace BarOwner.EditorTools
             mc.convex = true;
 
             var band = KegBand(root.transform, m);
+            // Modelled keg (the coloured drink band stays: it says what's in it).
+            if (ArtSkin(root.transform, "Prop_Keg", Vector3.zero, 0f, "__nothing__") != null) root.GetComponent<Renderer>().enabled = false;
             AddNetworkPhysics(root, 30f, "Keg");
             var keg = root.AddComponent<Keg>();
             SetRef(keg, "band", band);
@@ -555,8 +590,9 @@ namespace BarOwner.EditorTools
             // Their meal on the table while they eat (placed in the world by the customer).
             var meal = new GameObject("Meal");
             meal.transform.SetParent(root.transform, false);
-            Primitive(PrimitiveType.Cylinder, "Plate", meal.transform, Vector3.zero, new Vector3(0.26f, 0.012f, 0.26f), m.Foam, keepCollider: false);
+            var mealPlate = Primitive(PrimitiveType.Cylinder, "Plate", meal.transform, Vector3.zero, new Vector3(0.26f, 0.012f, 0.26f), m.Foam, keepCollider: false);
             var mealFood = Primitive(PrimitiveType.Sphere, "Food", meal.transform, new Vector3(0f, 0.03f, 0f), new Vector3(0.17f, 0.06f, 0.13f), m.Ceiling, keepCollider: false);
+            var mealDish = BuildDishVisual(meal.transform, mealPlate, mealFood.GetComponent<Renderer>());
             meal.SetActive(false);
 
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -613,8 +649,26 @@ namespace BarOwner.EditorTools
             heldCue.transform.SetParent(visual, false);
             heldCue.transform.localPosition = new Vector3(0.3f, 1.0f, 0.15f);
             Primitive(PrimitiveType.Cylinder, "Shaft", heldCue.transform, new Vector3(0f, 0.375f, 0f), new Vector3(0.022f, 0.725f, 0.022f), m.Wood, keepCollider: false);
+            ArtSkin(heldCue.transform, "Prop_CueHeld", Vector3.zero, 0f);
             heldCue.SetActive(false);
             SetRef(customer, "heldCue", heldCue);
+            if (mealDish != null) SetRef(customer, "mealDish", mealDish);
+            // Held props from art pass 2 (grip at the origin; NpcModel puts them in the hands at runtime).
+            GameObject Held(string prop)
+            {
+                var holder = new GameObject(prop.Replace("Prop_", "Held"));
+                holder.transform.SetParent(visual, false);
+                if (ArtSkin(holder.transform, prop, Vector3.zero, 0f) == null) { Object.DestroyImmediate(holder); return null; }
+                foreach (var r in holder.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                holder.SetActive(false);
+                return holder;
+            }
+            var heldDart = Held("Prop_DartHeld");
+            var heldKnife = Held("Prop_Knife");
+            var heldFork = Held("Prop_Fork");
+            if (heldDart != null) SetRef(customer, "heldDart", heldDart);
+            if (heldKnife != null) SetRef(customer, "heldKnife", heldKnife);
+            if (heldFork != null) SetRef(customer, "heldFork", heldFork);
             SetRef(customer, "mealFood", mealFood.GetComponent<Renderer>());
 
             SetLayerRecursive(root, GameLayers.NpcIndex);

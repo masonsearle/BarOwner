@@ -58,7 +58,8 @@ namespace BarOwner.Events
                 _ => "Play_Drums",
             };
             // Drummers sit on the stool; nobody's holding a pint on stage.
-            model.SetState(holding: false, seated: _role.Value == Role.Drums, stool: true, pouring: false, sips: false);
+            // The drummer's root is the drum stool (seat ~0.5 m, chair height) for Play_Drums and Sit_Idle alike.
+            model.SetState(holding: false, seated: _role.Value == Role.Drums, stool: false, pouring: false, sips: false);
             model.SetOverride(clip);
         }
 
@@ -74,7 +75,7 @@ namespace BarOwner.Events
             if (placeholderBody != null) placeholderBody.SetActive(false);
             var rng = new System.Random(_seed.Value);
             model.Show(rng.Next(3) == 0);
-            model.Dress(rng, NpcOutfit.Customer, Customer.HairColour(CustomerType.Student, rng.Next(Identity.HairColours)),
+            model.Dress(rng, NpcOutfit.Band, Customer.HairColour(CustomerType.Student, rng.Next(Identity.HairColours)),
                 Color.HSVToRGB((float)rng.NextDouble(), 0.3f, 0.2f), older: false, shorts: false);
         }
     }

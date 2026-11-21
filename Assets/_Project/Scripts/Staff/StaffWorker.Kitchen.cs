@@ -17,6 +17,7 @@ namespace BarOwner.Staff
         [Header("Kitchen")]
         [SerializeField, Tooltip("A plate (or raw portion) in the hand.")] private GameObject carriedPlate;
         [SerializeField] private Renderer carriedPlateFood;
+        [SerializeField, Tooltip("The modelled dishes on that plate (when the art is in).")] private DishVisual carriedDish;
 
         private readonly NetworkVariable<DishType> _carryFood = new();
         private readonly NetworkVariable<FoodKind> _carryFoodKind = new();
@@ -371,7 +372,10 @@ namespace BarOwner.Staff
             if (carriedPlate == null) return;
             bool show = _carryFood.Value != DishType.None;
             carriedPlate.SetActive(show);
-            if (!show || carriedPlateFood == null) return;
+            if (!show) return;
+            bool raw = _carryFoodKind.Value == FoodKind.Raw;
+            if (carriedDish != null) { carriedDish.Show(_carryFood.Value, raw ? Dishes.RawColour(_carryFood.Value) : Dishes.Colour(_carryFood.Value), cooked: !raw); return; }
+            if (carriedPlateFood == null) return;
             carriedPlateFood.GetPropertyBlock(_props);
             _props.SetColor("_BaseColor", _carryFoodKind.Value == FoodKind.Raw ? Dishes.RawColour(_carryFood.Value) : Dishes.Colour(_carryFood.Value));
             carriedPlateFood.SetPropertyBlock(_props);

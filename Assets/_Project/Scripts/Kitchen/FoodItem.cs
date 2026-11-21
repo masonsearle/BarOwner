@@ -28,6 +28,7 @@ namespace BarOwner.Kitchen
         [SerializeField] private Renderer rawFood;
         [SerializeField] private GameObject plateVisual;
         [SerializeField] private Renderer plateFood;
+        [SerializeField, Tooltip("The modelled dishes on the plate (when the art is in).")] private DishVisual plateDish;
         [SerializeField] private float boxMass = 6f;
         [SerializeField] private float plateMass = 0.8f;
 
@@ -84,16 +85,13 @@ namespace BarOwner.Kitchen
             if (plateVisual != null) plateVisual.SetActive(kind == FoodKind.Plated || kind == FoodKind.Burnt);
             Paint(boxLabel, Dishes.Colour(_dish.Value));
             Paint(rawFood, Dishes.RawColour(_dish.Value));
-            Paint(plateFood, kind == FoodKind.Burnt ? Dishes.Burnt : Dishes.Colour(_dish.Value));
+            Color plated = kind == FoodKind.Burnt ? Dishes.Burnt : Dishes.Colour(_dish.Value);
+            if (plateDish != null) plateDish.Show(_dish.Value, plated);
+            else Paint(plateFood, plated);
             if (_grabbable != null && _grabbable.Body != null) _grabbable.Body.mass = kind == FoodKind.Box ? boxMass : plateMass;
         }
 
-        private void Paint(Renderer r, Color c)
-        {
-            if (r == null) return;
-            r.GetPropertyBlock(_props);
-            _props.SetColor("_BaseColor", c);
-            r.SetPropertyBlock(_props);
-        }
+        // (Art meshes: only the food / label slot is tinted, not the steel tray or cardboard.)
+        private void Paint(Renderer r, Color c) => Characters.ArtTint.Tint(r, c, "Food");
     }
 }

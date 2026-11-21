@@ -169,7 +169,12 @@ namespace BarOwner.Events
             _npc = best;
             _singer.Value = new GameSeat { Kind = GameSeat.Customer, Id = best.NetworkObjectId, Name = new FixedString32Bytes(best.DisplayName.Split(' ')[0]) };
             var schedule = Schedule;
-            Vector3 spot = schedule.StagePosition + schedule.AudienceDirection * 0.45f;
+            // Sing faces the room *through* the stand: stand 0.45 m behind the mic (stage side). If that's
+            // inside a wall, the front will do.
+            Vector3 spot = schedule.StagePosition - schedule.AudienceDirection * 0.45f;
+            if (!UnityEngine.AI.NavMesh.SamplePosition(spot, out var onFloor, 0.25f, UnityEngine.AI.NavMesh.AllAreas))
+                spot = schedule.StagePosition + schedule.AudienceDirection * 0.45f;
+            else spot = onFloor.position;
             best.ServerStartPerform(spot, schedule.AudienceDirection, songSeconds + 12f); // + the count-in and applause
             _phase.Value = Phase.WalkingUp;
             _phaseUntil = Time.time + 15f;

@@ -39,18 +39,14 @@ namespace BarOwner.Games.Pool
         {
             _bodies = new Rigidbody[balls.Length];
             _renderers = new Renderer[balls.Length];
-            var block = new MaterialPropertyBlock();
             for (int i = 0; i < balls.Length; i++)
             {
                 if (balls[i] == null) continue;
                 _bodies[i] = balls[i].GetComponent<Rigidbody>();
-                _renderers[i] = balls[i].GetComponentInChildren<Renderer>();
-                if (_renderers[i] != null)
-                {
-                    block.Clear();
-                    block.SetColor("_BaseColor", PoolRules.BallColour(i));
-                    _renderers[i].SetPropertyBlock(block);
-                }
+                // The visible one: the modelled ball (greybox sphere's renderer is off when the art's in).
+                _renderers[i] = null;
+                foreach (var r in balls[i].GetComponentsInChildren<Renderer>()) if (r.enabled) { _renderers[i] = r; break; }
+                Characters.ArtTint.Tint(_renderers[i], PoolRules.BallColour(i), "PoolBall");
                 var rb = _bodies[i];
                 if (rb == null) continue;
                 rb.isKinematic = !IsServer;

@@ -18,6 +18,9 @@ namespace BarOwner.Customers
     {
         [Header("Food")]
         [SerializeField, Tooltip("A plate on the table while they eat.")] private GameObject mealVisual;
+        [SerializeField, Tooltip("The modelled dishes on that plate (when the art is in).")] private DishVisual mealDish;
+        [SerializeField, Tooltip("Knife (right hand) and fork (left hand) while eating.")] private GameObject heldKnife;
+        [SerializeField] private GameObject heldFork;
         [SerializeField] private Renderer mealFood;
         [SerializeField, Tooltip("Seconds they'll wait for food before giving up (scaled by patience).")] private float foodPatienceSeconds = 160f;
         [SerializeField] private Vector2 eatSeconds = new(40f, 70f);
@@ -196,7 +199,8 @@ namespace BarOwner.Customers
             if (mealVisual.activeSelf != show)
             {
                 mealVisual.SetActive(show);
-                if (show && mealFood != null)
+                if (show && mealDish != null) mealDish.Show(_eating.Value, Dishes.Colour(_eating.Value));
+                else if (show && mealFood != null)
                 {
                     mealFood.GetPropertyBlock(_props);
                     _props.SetColor("_BaseColor", Dishes.Colour(_eating.Value));

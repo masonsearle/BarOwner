@@ -40,6 +40,14 @@ namespace BarOwner.EditorTools
             }
         }
 
+        /// <summary>The modelled board in place of the greybox backing, its face just behind the drawn text and buttons.</summary>
+        private static void BoardArt(Transform board, string prop, string greyboxPanel)
+        {
+            // Only on a board built round its own origin (the placeable prefabs), not on one drawn onto a room wall.
+            if (board.parent != null) return;
+            AlignFront(ArtSkin(board, prop, Vector3.zero, 0f, greyboxPanel), board, 0.02f);
+        }
+
         private static void Footprint(BoxCollider box, float centreHeight, float width, float height)
         {
             box.center = new Vector3(0f, centreHeight, 0.04f);
@@ -51,6 +59,7 @@ namespace BarOwner.EditorTools
         {
             var ink = BoardInk;
             FramePanel(f, board, "Cork", 0f, 1.68f, 3.6f, 1.45f, m.Crate, 0.01f);
+            BoardArt(board, "Prop_Board_Staff", "Cork");
             FrameText(f, board, "Title", 0f, 2.27f, new Vector2(1200f, 60f), 44, "STAFF NOTICEBOARD", ink, bold: true);
             FrameText(f, board, "ApplicantsHeader", -0.95f, 2.12f, new Vector2(700f, 40f), 28, "WANTED: BAR STAFF (applicants today)", ink, align: TextAnchor.MiddleLeft);
             FrameText(f, board, "StaffHeader", 0.75f, 2.12f, new Vector2(560f, 40f), 28, "YOUR STAFF & ROTA", ink, align: TextAnchor.MiddleLeft);
@@ -103,6 +112,7 @@ namespace BarOwner.EditorTools
         {
             var ink = BoardInk;
             FramePanel(f, board, "Backing", 0f, 1.33f, 1.0f, 1.25f, m.WoodDark, 0.01f);
+            BoardArt(board, "Prop_Board_Orders", "Backing");
             FrameText(f, board, "Title", 0f, 1.85f, new Vector2(400f, 60f), 38, "BREWERY ORDERS", Color.white, bold: true);
             DrinkType[] drinks = { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider };
             for (int i = 0; i < drinks.Length; i++)
@@ -123,6 +133,7 @@ namespace BarOwner.EditorTools
         private static void BuildEventsBoardOn(WallFrame f, Transform board, Palette m)
         {
             FramePanel(f, board, "Backing", 0f, 1.55f, 1.6f, 1.45f, m.Dark, 0.01f);
+            BoardArt(board, "Prop_Board_Events", "Backing");
             FrameText(f, board, "Title", 0f, 2.15f, new Vector2(700f, 60f), 36, "THEME NIGHTS (weekly)", Color.white, bold: true);
             for (int d = 0; d < 7; d++)
             {
@@ -140,6 +151,7 @@ namespace BarOwner.EditorTools
         {
             var ink = BoardInk;
             FramePanel(f, board, "Backing", 0f, 1.5f, 1.25f, 1.55f, m.Ceiling, 0.01f);
+            BoardArt(board, "Prop_Board_Catalogue", "Backing");
             FrameText(f, board, "Title", 0f, 2.18f, new Vector2(520f, 60f), 36, "FURNITURE CATALOGUE", ink, bold: true);
             for (int i = 0; i < DecorCatalog.All.Length; i++)
             {
@@ -157,6 +169,7 @@ namespace BarOwner.EditorTools
         private static void BuildUpgradesBoardOn(WallFrame f, Transform board, Palette m)
         {
             FramePanel(f, board, "Backing", 0f, 1.5f, 1.55f, 1.55f, m.Hazard, 0.01f);
+            BoardArt(board, "Prop_Board_Upgrades", "Backing");
             FrameText(f, board, "Title", 0f, 2.18f, new Vector2(700f, 60f), 34, "UPGRADES", BoardInk, bold: true);
             for (int i = 0; i < Expansions.All.Length; i++)
             {
@@ -176,6 +189,7 @@ namespace BarOwner.EditorTools
         {
             var chalk = new Color(0.95f, 0.95f, 0.9f);
             FramePanel(f, board, "Chalkboard", 0f, 1.62f, 1.0f, 0.8f, m.Dark, 0.01f);
+            BoardArt(board, "Prop_Board_Prices", "Chalkboard");
             FrameText(f, board, "Title", 0f, 1.93f, new Vector2(400f, 60f), 40, "PRICES", chalk, bold: true);
             DrinkType[] drinks = { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider };
             var labels = new Text[drinks.Length];

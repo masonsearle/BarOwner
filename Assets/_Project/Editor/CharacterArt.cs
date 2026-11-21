@@ -71,6 +71,12 @@ namespace BarOwner.EditorTools
                 if (exists) continue;
                 var state = machine.AddState(stateName, new Vector3(560f, 60f * extra++, 0f));
                 state.motion = clip;
+                // Walking variants play at the speed they're actually moving, like Walk.
+                if (stateName.Contains("Walk") || stateName == "Escort")
+                {
+                    state.speedParameterActive = true;
+                    state.speedParameter = "WalkSpeed";
+                }
             }
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
@@ -158,6 +164,7 @@ namespace BarOwner.EditorTools
             go.transform.SetParent(parent, false);
             go.transform.localPosition = localPosition;
             foreach (var c in go.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            RemapArtMaterials(go);
             return go;
         }
 

@@ -265,6 +265,9 @@ namespace BarOwner.Customers
             ApplyLook();
             if (model != null && heldPint != null) model.Attach(heldPint.transform); // in the hand of whichever body is shown
             if (model != null && heldCue != null) model.Attach(heldCue.transform);
+            if (model != null && heldDart != null) model.Attach(heldDart.transform);
+            if (model != null && heldKnife != null) model.Attach(heldKnife.transform);
+            if (model != null && heldFork != null) model.AttachLeft(heldFork.transform);
             RefreshVisuals();
 
             if (IsServer)
@@ -1341,6 +1344,13 @@ namespace BarOwner.Customers
                 model.Mood = _mood.Value;
                 model.Drunk = _drunk.Value;
                 model.Talking = speechRoot != null && speechRoot.activeSelf && _reactionUntil > 0f;
+                // How they walk, wait and sit: legless, desperate for the loo, tucking into their dinner.
+                bool eating = seated && IsEating;
+                model.SetWalkStyle(_drunk.Value >= 0.65f || IsTroublemaker ? "Drunk_Walk" : null);
+                model.SetStandStyle(_state.Value == CustomerState.UsingToilet ? "Toilet_Wait" : null);
+                model.SetSitStyle(eating ? "Sit_Eat" : null);
+                if (heldKnife != null && heldKnife.activeSelf != eating) heldKnife.SetActive(eating);
+                if (heldFork != null && heldFork.activeSelf != eating) heldFork.SetActive(eating);
             }
 
             // Drunk sway (troublemakers lurch about even more).
@@ -1407,8 +1417,30 @@ namespace BarOwner.Customers
                 model.Show(Characters.NpcNames.IsFemale(DisplayName));
                 bool casual = _type.Value is CustomerType.Lad or CustomerType.Student or CustomerType.SportsFan;
                 Color top = traits.Outfits[rng.Next(traits.Outfits.Length)];
+                // Hats and glasses by type (their own random, so the hair/face draw the licence photo copies doesn't move).
+                var extra = new System.Random(_seed.Value * 13 + 5);
+                string hat = null;
+                float hatChance = _type.Value switch
+                {
+                    CustomerType.Pensioner => 0.35f, CustomerType.Lad => 0.25f, CustomerType.SportsFan => 0.3f,
+                    CustomerType.Student => 0.2f, CustomerType.Local => 0.15f, _ => 0.04f,
+                };
+                if (extra.NextDouble() < hatChance)
+                    hat = _type.Value switch
+                    {
+                        CustomerType.Pensioner or CustomerType.Local => extra.Next(4) == 0 ? "Beanie" : "FlatCap",
+                        CustomerType.Lad or CustomerType.SportsFan => extra.Next(3) == 0 ? "Beanie" : "Cap",
+                        _ => extra.Next(2) == 0 ? "Beanie" : "Cap",
+                    };
+                Color[] hatColours = { new(0.15f, 0.15f, 0.18f), new(0.35f, 0.25f, 0.15f), new(0.12f, 0.2f, 0.4f), new(0.5f, 0.12f, 0.12f), new(0.25f, 0.3f, 0.22f), new(0.6f, 0.58f, 0.52f) };
+                Color hatColour = hatColours[extra.Next(hatColours.Length)];
+                float glassesChance = LooksOlder ? 0.5f : _type.Value == CustomerType.OfficeWorker ? 0.3f : _type.Value == CustomerType.Student ? 0.2f : 0.1f;
+                string glasses = extra.NextDouble() < glassesChance ? (extra.Next(2) == 0 ? "Round" : "Square") : null;
+                bool skirt = !casual && extra.Next(4) == 0;
                 model.Dress(LookRandom(), Characters.NpcOutfit.Customer, HairColour(_type.Value, id.HairShade), top,
-                    older: LooksOlder, shorts: casual && rng.Next(4) == 0);
+                    older: LooksOlder, shorts: casual && rng.Next(4) == 0, hat: hat, hatColour: hatColour, glasses: glasses, skirt: skirt);
+                // A few of the lads are built like brick outhouses.
+                model.SetBulk(_type.Value == CustomerType.Lad ? (float)(extra.NextDouble() * 40.0) : 0f);
                 float h = (0.95f + 0.1f * (float)rng.NextDouble()) * Mathf.Lerp(1f, traits.Height, 0.5f) * (id.IsUnderage ? 0.96f : 1f);
                 transform.localScale = Vector3.one;
                 // Uniform, on the model only: a non-uniform scale squashes a skinned character.

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BarOwner.Characters
 {
-    public enum NpcOutfit : byte { Customer, BarStaff, Bouncer }
+    public enum NpcOutfit : byte { Customer, BarStaff, Bouncer, Chef, Band }
 
     /// <summary>
     /// The rigged character (Art/Characters/NPC_Male / NPC_Female) under a customer or member of staff.
@@ -37,7 +37,11 @@ namespace BarOwner.Characters
         private GameObject _active;
         private Animator _animator;
         private SkinnedMeshRenderer _body;
-        private Transform _rightHand;
+        private Transform _rightHand, _leftHand;
+        private readonly List<Transform> _heldLeft = new();
+        private readonly Dictionary<Transform, Vector3> _heldOffset = new();
+        private string _walkStyle, _standStyle, _sitStyle;
+        private float _bulk;
         private bool _isFemale;
         private readonly Dictionary<string, SkinnedMeshRenderer> _parts = new();
         private readonly List<Transform> _held = new();
@@ -67,6 +71,8 @@ namespace BarOwner.Characters
         public bool Dressed { get; private set; }
         public string HairStyle { get; private set; }   // Crop, Quiff, Mop, Horseshoe, Bob, Long, Ponytail, Bun; null = bald
         public string FacialStyle { get; private set; } // Beard, Tache, Goatee; null = clean-shaven
+        public string GlassesStyle { get; private set; } // Round, Square; null = none
+        public string HatStyle { get; private set; }     // Beanie, Cap, FlatCap; null = none
         public Color SkinColour { get; private set; }
         public Color HairColour { get; private set; }
         public Color TopColour { get; private set; }
@@ -96,6 +102,7 @@ namespace BarOwner.Characters
             _animator = want.GetComponentInChildren<Animator>(true);
             if (_animator != null) { _animator.applyRootMotion = false; _animator.keepAnimatorStateOnDisable = false; }
             _rightHand = FindDeep(want.transform, "Socket_RightHand") ?? FindDeep(want.transform, "RightHand");
+            _leftHand = FindDeep(want.transform, "Socket_LeftHand") ?? FindDeep(want.transform, "LeftHand");
 
             _parts.Clear();
             _body = null;
@@ -109,6 +116,8 @@ namespace BarOwner.Characters
             CacheBlendShapes();
 
             foreach (var t in _held) if (t != null) PutInHand(t);
+            foreach (var t in _heldLeft) if (t != null) PutInHand(t, left: true);
+            ApplyBulk();
             _current = null;
         }
 
@@ -155,7 +164,8 @@ namespace BarOwner.Characters
         /// Pick hair, facial hair and clothes from the seeded random (the same on every machine) and tint them.
         /// Uniformed staff get their role's fixed pieces; hair/face stay personal.
         /// </summary>
-        public void Dress(System.Random rng, NpcOutfit outfit, Color hairColour, Color topColour, bool older, bool shorts)
+        public void Dress(System.Random rng, NpcOutfit outfit, Color hairColour, Color topColour, bool older, bool shorts,
+            string hat = null, Color? hatColour = null, string glasses = null, bool skirt = false)
         {
             if (_active == null) return;
             string sex = _isFemale ? "F" : "M";
@@ -194,13 +204,68 @@ namespace BarOwner.Characters
                     Wear($"Bottom_{sex}_Trousers", new Color(0.04f, 0.04f, 0.04f));
                     Wear($"Shoes_{sex}_Boots", new Color(0.03f, 0.03f, 0.03f));
                     break;
+                case NpcOutfit.Chef:
+                    // Whites (falls back to the bar uniform if the chef parts aren't in the file).
+                    if (_parts.ContainsKey($"Chef_{sex}_Jacket"))
+                    {
+                        Wear($"Chef_{sex}_Jacket", null); Wear($"Chef_{sex}_JacketCollar", null); Wear($"Chef_{sex}_Buttons", null); Wear($"Chef_{sex}_Hat", null);
+                    }
+                    else { Wear($"Staff_{sex}_Polo", null); Wear($"Staff_{sex}_PoloCollar", null); Wear($"Staff_{sex}_Apron", null); Wear($"Staff_{sex}_ApronTie", null); }
+                    Wear($"Bottom_{sex}_Trousers", new Color(0.12f, 0.12f, 0.14f));
+                    Wear($"Shoes_{sex}_Trainers", new Color(0.02f, 0.02f, 0.02f));
+                    break;
+                case NpcOutfit.Band:
+                    Wear($"Band_{sex}_Tee", null); Wear($"Band_{sex}_TeePrint", null);
+                    if (rng.Next(3) != 0) { Wear($"Band_{sex}_Jacket", null); Wear($"Band_{sex}_JacketCollar", null); }
+                    Wear($"Bottom_{sex}_Trousers", new Color(0.08f, 0.09f, 0.14f));
+                    Wear($"Shoes_{sex}_Boots", new Color(0.03f, 0.03f, 0.03f));
+                    break;
                 default:
                     Wear($"Top_{sex}_{Tops[rng.Next(Tops.Length)]}", topColour);
-                    Wear($"Bottom_{sex}_{(shorts ? "Shorts" : "Trousers")}", bottom);
+                    if (skirt && _isFemale && _parts.ContainsKey("Bottom_F_Skirt")) Wear("Bottom_F_Skirt", bottom);
+                    else Wear($"Bottom_{sex}_{(shorts ? "Shorts" : "Trousers")}", bottom);
                     Wear($"Shoes_{sex}_{(rng.Next(3) == 0 ? "Boots" : "Trainers")}", shoes);
                     break;
             }
+            // Hats and glasses (the caller decides who wears what; uniforms keep their own hats).
+            HatStyle = null;
+            GlassesStyle = null;
+            if (!string.IsNullOrEmpty(hat) && outfit != NpcOutfit.Chef && _parts.ContainsKey($"Hat_{sex}_{hat}"))
+            {
+                HatStyle = hat;
+                Wear($"Hat_{sex}_{hat}", hatColour ?? new Color(0.2f, 0.2f, 0.22f));
+            }
+            if (!string.IsNullOrEmpty(glasses) && _parts.ContainsKey($"Glasses_{sex}_{glasses}"))
+            {
+                GlassesStyle = glasses;
+                Wear($"Glasses_{sex}_{glasses}", null); // frame and lens keep their own materials
+            }
             TintSkin(skin);
+            ApplyBulk();
+        }
+
+        // ---------------------------------------------------------------- build (the Bulk blend shape: bouncers, big lads)
+
+        /// <summary>0..100 on the body and every clothing part that has a "Bulk" shape (clothes grow with the body).</summary>
+        public void SetBulk(float weight)
+        {
+            _bulk = Mathf.Clamp(weight, 0f, 100f);
+            ApplyBulk();
+        }
+
+        private void ApplyBulk()
+        {
+            if (_active == null) return;
+            foreach (var smr in _active.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                var mesh = smr.sharedMesh;
+                if (mesh == null || mesh.blendShapeCount == 0) continue;
+                int i = mesh.GetBlendShapeIndex("Bulk");
+                if (i < 0)
+                    for (int k = 0; k < mesh.blendShapeCount; k++)
+                        if (mesh.GetBlendShapeName(k).EndsWith("Bulk")) { i = k; break; }
+                if (i >= 0) smr.SetBlendShapeWeight(i, _bulk);
+            }
         }
 
         private void Wear(string part, Color? tint)
@@ -238,22 +303,46 @@ namespace BarOwner.Characters
             PutInHand(item);
         }
 
+        /// <summary>In the left hand (a fork).</summary>
+        public void AttachLeft(Transform item)
+        {
+            if (item == null) return;
+            if (!_heldLeft.Contains(item)) { _heldLeft.Add(item); _heldWorldScale[item] = item.lossyScale; }
+            PutInHand(item, left: true);
+        }
+
+        /// <summary>Shift a held item inside the hand (socket space): the cue slides down so its butt rests on the floor in Pool_Wait.</summary>
+        public void SetHeldOffset(Transform item, Vector3 offset)
+        {
+            if (item == null) return;
+            _heldOffset[item] = offset;
+            if (item.parent != null && (item.parent == _rightHand || item.parent == _leftHand)) item.localPosition = InHand(item.parent, offset);
+        }
+
+        /// <summary>A metres offset in the socket's axes, whatever scale the rig's bones imported with.</summary>
+        private static Vector3 InHand(Transform hand, Vector3 metres)
+        {
+            Vector3 s = hand.lossyScale;
+            return new Vector3(metres.x / Mathf.Max(s.x, 1e-5f), metres.y / Mathf.Max(s.y, 1e-5f), metres.z / Mathf.Max(s.z, 1e-5f));
+        }
+
         /// <summary>Keep this level, at the hand's position plus an offset in the character's space (a tray).</summary>
         public void FollowHand(Transform item, Vector3 offset)
         {
             if (item != null) _followers.Add((item, offset));
         }
 
-        private void PutInHand(Transform item)
+        private void PutInHand(Transform item, bool left = false)
         {
-            if (_rightHand == null) return;
-            item.SetParent(_rightHand, false);
-            item.localPosition = Vector3.zero;
+            var hand = left ? _leftHand : _rightHand;
+            if (hand == null) return;
+            item.SetParent(hand, false);
+            item.localPosition = _heldOffset.TryGetValue(item, out var offset) ? InHand(hand, offset) : Vector3.zero;
             item.localRotation = Quaternion.Euler(heldLocalEuler);
             // Keep its real size whatever scale the rig's bones import with.
             if (_heldWorldScale.TryGetValue(item, out var world))
             {
-                Vector3 parent = _rightHand.lossyScale;
+                Vector3 parent = hand.lossyScale;
                 item.localScale = new Vector3(world.x / Mathf.Max(parent.x, 1e-5f), world.y / Mathf.Max(parent.y, 1e-5f), world.z / Mathf.Max(parent.z, 1e-5f));
             }
         }
@@ -276,6 +365,15 @@ namespace BarOwner.Characters
         /// </summary>
         public void SetOverride(string state) => _override = string.IsNullOrEmpty(state) ? null : state;
 
+        /// <summary>Clip to use instead of Walk while moving (Drunk_Walk, Walk_Tray, Escort). Null = normal.</summary>
+        public void SetWalkStyle(string state) => _walkStyle = string.IsNullOrEmpty(state) ? null : state;
+        /// <summary>Clip to use when standing still (Bouncer_Stance, Toilet_Wait, Stand_Tray, Mop, Wash_Glass, Cook_Loop). Null = normal.</summary>
+        public void SetStandStyle(string state) => _standStyle = string.IsNullOrEmpty(state) ? null : state;
+        /// <summary>Clip to use when seated (Sit_Eat). Null = normal.</summary>
+        public void SetSitStyle(string state) => _sitStyle = string.IsNullOrEmpty(state) ? null : state;
+
+        private bool Has(string state) => state != null && _animator.HasState(0, Animator.StringToHash(state));
+
         private void Update()
         {
             Vector3 p = transform.position;
@@ -295,11 +393,14 @@ namespace BarOwner.Characters
             else if (_seated) want = _stool ? (_holding ? SitStoolDrink : SitStoolIdle) : (_holding ? SitDrink : SitIdle);
             else if (_walking) want = _holding ? WalkCarryPint : Walk;
             else want = _holding ? (_sips ? StandHoldPint : StandCarryPint) : StandIdle;
+            // Styles: how they walk / stand / sit right now (drunk, carrying a tray, on the door, eating...).
+            string style = _pouring ? null : _seated ? _sitStyle : _walking ? _walkStyle : _standStyle;
+            if (Has(style)) want = style;
             // Saying something (a speech bubble is up): gesture while talking, once the clips exist.
-            if (Talking && !_walking && !_pouring)
+            else if (Talking && !_walking && !_pouring)
             {
                 string talk = _seated ? (_stool ? "SitStool_Talk" : "Sit_Talk") : "Talk_Gesture";
-                if (_animator.HasState(0, Animator.StringToHash(talk))) want = talk;
+                if (Has(talk)) want = talk;
             }
             if (_override != null && _animator.HasState(0, Animator.StringToHash(_override))) want = _override;
 
