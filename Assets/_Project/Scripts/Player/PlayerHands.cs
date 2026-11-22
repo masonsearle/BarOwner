@@ -7,9 +7,9 @@ namespace BarOwner.Player
     /// <summary>
     /// The player's floating hands (no arms). The owner works out where they go every frame: hanging by your side
     /// (out of view) when they're doing nothing, swinging as you walk; gripping whatever you're carrying with one
-    /// hand (both hands on a heavy thing like a keg); pulling a tap handle, scrubbing a spill, squeezing the sink sprayer or pressing whatever
-    /// you hold [E] on; a quick poke when you use something, a fling when you throw, a wave when you start
-    /// a chat. Both hands hang under the camera pivot and everyone sees them exactly where you have them. The pose
+    /// hand (both hands on a heavy thing like a keg; the left hand while the right pulls a pint); pulling a tap
+    /// handle, scrubbing a spill, squeezing the sink sprayer or pressing whatever you hold [E] on; a quick poke
+    /// when you use something, a fling when you throw, a wave when you start a chat. Both hands hang under the camera pivot and everyone sees them exactly where you have them. The pose
     /// goes to them about 15 times a second.
     /// </summary>
     [RequireComponent(typeof(PlayerMotor))]
@@ -25,6 +25,7 @@ namespace BarOwner.Player
         [SerializeField, Tooltip("How far from your eyes a hand can float out to reach something.")] private float maxReach = 0.85f;
         [SerializeField, Tooltip("Mass (kg) from which you carry with both hands.")] private float twoHandMass = 12f;
         [SerializeField] private float sendRate = 15f;
+        [SerializeField, Tooltip("Half the width the gripping glove wraps (a pint is Ø 0.085).")] private float gripRadius = 0.0425f;
         [SerializeField, Tooltip("Where an idle hand hangs for everyone else (right hand; from your feet).")]
         private Vector3 sideRight = new(0.3f, 0.82f, 0.04f);
 
@@ -100,31 +101,43 @@ namespace BarOwner.Player
             HandPose rPose = HandPose.Relaxed, lPose = HandPose.Relaxed;
             bool rightBusy = false, leftBusy = false;
 
-            // Carrying something: grip it (both hands either side if it's heavy).
+            // Carrying something: grip it (both hands either side if it's heavy). The glove's origin is its grip
+            // point (a pint's centre sits right there), so the hand goes in to the item's edge less a glass radius.
+            // Something light goes in the right hand, or the left while the right works a tap or the like, so you
+            // hold the glass with one hand and pull the pint with the other.
             var held = _interactor.Held;
+            var hold = _interactor.ActiveHold;
+            if (hold != _lastHold) { _lastHold = hold; _holdStarted = Time.time; }
             if (held != null && held.Body != null)
             {
                 Vector3 centre = HeldCentre(held, out float halfWidth);
+                float inset = Mathf.Max(0f, halfWidth - gripRadius);
+                Quaternion grip = Quaternion.LookRotation(flatF, Vector3.up);
                 if (held.Body.mass >= twoHandMass)
                 {
-                    rPos = centre + camR * (halfWidth + 0.03f);
-                    lPos = centre - camR * (halfWidth + 0.03f);
-                    rRot = lRot = Quaternion.LookRotation(flatF, Vector3.up);
+                    rPos = centre + camR * inset;
+                    lPos = centre - camR * inset;
+                    rRot = lRot = grip;
                     rPose = lPose = HandPose.Grip;
                     rightBusy = leftBusy = true;
                 }
+                else if (hold != null)
+                {
+                    lPos = centre - camR * inset;
+                    lRot = grip;
+                    lPose = HandPose.Grip;
+                    leftBusy = true;
+                }
                 else
                 {
-                    rPos = centre + camR * (halfWidth + 0.02f);
-                    rRot = Quaternion.LookRotation(flatF, Vector3.up);
+                    rPos = centre + camR * inset;
+                    rRot = grip;
                     rPose = HandPose.Grip;
                     rightBusy = true;
                 }
             }
 
             // The free hand works whatever you're holding [E] on.
-            var hold = _interactor.ActiveHold;
-            if (hold != _lastHold) { _lastHold = hold; _holdStarted = Time.time; }
             bool useLeft = rightBusy;
             if (hold != null && !(rightBusy && leftBusy))
             {
