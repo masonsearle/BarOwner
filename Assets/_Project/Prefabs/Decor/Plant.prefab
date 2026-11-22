@@ -102,6 +102,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3072245391758681818}
+  - {fileID: 6364133611878376740}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &2089399684160440538
@@ -164,7 +165,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 717211989
+  GlobalObjectIdHash: 422152135
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -275,6 +276,7 @@ MonoBehaviour:
   navBlockers: []
   finishRenderers: []
   finishMaterials: []
+  finishSlots: 
 --- !u!114 &2171053992427833104
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -289,6 +291,68 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BarOwner.Decor.DecorItem
   ShowTopMostFoldoutHeaderGroup: 1
   type: 0
+--- !u!1001 &6907194375757824719
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 7846611190168550400}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+      propertyPath: m_Name
+      value: Prop_Plant
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+--- !u!4 &6364133611878376740 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 7382624cbe019d74a8c1aeb4097ac3f4, type: 3}
+  m_PrefabInstance: {fileID: 6907194375757824719}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &7315302872385997382
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -335,6 +399,14 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 88422d561eda26a4d82cdc1626d80903, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 88422d561eda26a4d82cdc1626d80903, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7337984843794982428, guid: 88422d561eda26a4d82cdc1626d80903, type: 3}
+      propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 88422d561eda26a4d82cdc1626d80903, type: 3}

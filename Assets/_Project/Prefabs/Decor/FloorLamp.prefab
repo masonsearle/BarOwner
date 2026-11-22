@@ -103,6 +103,7 @@ Transform:
   m_Children:
   - {fileID: 1362534457575473998}
   - {fileID: 1110637997983039511}
+  - {fileID: 6481556550027855447}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &3494003364000189197
@@ -165,7 +166,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 717211989
+  GlobalObjectIdHash: 3192894075
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -276,6 +277,7 @@ MonoBehaviour:
   navBlockers: []
   finishRenderers: []
   finishMaterials: []
+  finishSlots: 
 --- !u!114 &7512440884917175572
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -387,6 +389,68 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1001 &6807652812356919740
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1438559001246455440}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+      propertyPath: m_Name
+      value: Prop_FloorLamp
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+--- !u!4 &6481556550027855447 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: cd38bb1edbf30c249b9dc308fd7307e8, type: 3}
+  m_PrefabInstance: {fileID: 6807652812356919740}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &8189597377716731703
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -433,6 +497,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 2cec5930fd7170b489e2c84e49745ce1, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -7511558181221131132, guid: 2cec5930fd7170b489e2c84e49745ce1, type: 3}
+      propertyPath: m_Enabled
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 2cec5930fd7170b489e2c84e49745ce1, type: 3}
