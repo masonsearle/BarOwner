@@ -11,8 +11,16 @@ namespace BarOwner.Bar
     /// hold [E] to spray them clean: they come out on the drainer, then go on the rack. Staff wash up
     /// here too. The glass counts themselves live in the pub's stock (<see cref="GlassSink"/>).
     /// </summary>
-    public class SinkFixture : NetworkBehaviour, IHoldInteractable
+    public class SinkFixture : NetworkBehaviour, IHoldInteractable, IHandPose
     {
+        // The player's hand squeezes the spray nozzle over the basin.
+        public HandAction HandAction => HandAction.Spray;
+        public bool TryGetHandPoint(out Vector3 point)
+        {
+            point = sprayVisual != null ? sprayVisual.transform.position + Vector3.up * 0.1f : transform.position + Vector3.up * 0.25f;
+            return true;
+        }
+
         public static readonly List<SinkFixture> All = new();
 
         [SerializeField, Tooltip("Where washed glasses come out to drain.")] private Transform[] drainerSpots;

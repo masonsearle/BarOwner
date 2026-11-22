@@ -61,6 +61,17 @@ namespace BarOwner.Player
         public Grabbable Held => _held;
         public Transform CameraTransform => cameraTransform;
 
+        // For the floating hands (PlayerHands): what you're doing with them right now.
+        /// <summary>The hold-to-use thing you're working (a tap, the sink, a spill), or null.</summary>
+        public IHoldInteractable ActiveHold => _activeHold;
+        /// <summary>Where the look ray hit something you could use or grab (valid when HasLookPoint).</summary>
+        public Vector3 LookPoint { get; private set; }
+        public bool HasLookPoint { get; private set; }
+        public float LastInteractTime { get; private set; } = -10f;
+        public Vector3 LastInteractPoint { get; private set; }
+        public float LastThrowTime { get; private set; } = -10f;
+        public float LastTalkTime { get; private set; } = -10f;
+
         private void Awake()
         {
             _input = GetComponent<PlayerInputReader>();
@@ -107,6 +118,8 @@ namespace BarOwner.Player
                 else
                 {
                     _lookInteractable.Interact(this);
+                    LastInteractTime = Time.time;
+                    LastInteractPoint = LookPoint;
                 }
             }
             else if (_held == null && _input.GrabPressed && _lookGrabbable != null && _lookGrabbable.CanBeGrabbed)
@@ -116,6 +129,7 @@ namespace BarOwner.Player
             else if (_input.TalkPressed && _lookTalkable != null)
             {
                 _lookTalkable.Talk(this);
+                LastTalkTime = Time.time;
                 PlayerHUD.SetPrompt(null);
                 return;
             }
@@ -177,6 +191,7 @@ namespace BarOwner.Player
 
             if (_input.ThrowPressed)
             {
+                LastThrowTime = Time.time;
                 float speed = maxThrowSpeed / (1f + _held.Body.mass / throwMassReference);
                 Release(cameraTransform.forward * speed + _controller.velocity);
                 return false;
@@ -196,6 +211,7 @@ namespace BarOwner.Player
             _lookGrabbable = null;
             _lookInteractable = null;
             _lookTalkable = null;
+            HasLookPoint = false;
 
             int count = Physics.RaycastNonAlloc(cameraTransform.position, cameraTransform.forward, HitBuffer, Mathf.Max(reach, ILongReach.MaxReach),
                 interactMask, QueryTriggerInteraction.Ignore);
@@ -211,6 +227,8 @@ namespace BarOwner.Player
 
             if (nearest == null) return;
             Collider col = nearest.Value.collider;
+            LookPoint = nearest.Value.point;
+            HasLookPoint = nearest.Value.distance <= Mathf.Max(reach, 1f);
             // Most things need you up close; a few (the dartboard) can be used from further away.
             if (nearest.Value.distance > reach)
             {

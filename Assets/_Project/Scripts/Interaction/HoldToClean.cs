@@ -9,8 +9,12 @@ namespace BarOwner.Interaction
     /// Something dirty you clean by holding [E] on it (a spill, a grubby toilet). Players hold to clean;
     /// staff (cleaners) call <see cref="ServerCleanStep"/>. The server keeps the progress.
     /// </summary>
-    public abstract class HoldToClean : NetworkBehaviour, IHoldInteractable
+    public abstract class HoldToClean : NetworkBehaviour, IHoldInteractable, IHandPose
     {
+        // Scrubbing round the spot you're looking at.
+        public virtual HandAction HandAction => HandAction.Scrub;
+        public virtual bool TryGetHandPoint(out Vector3 point) { point = default; return false; }
+
         /// <summary>Everything that can be cleaned (cleaners look through these).</summary>
         public static readonly List<HoldToClean> AllCleanable = new();
 

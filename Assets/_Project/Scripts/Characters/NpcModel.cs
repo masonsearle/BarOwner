@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace BarOwner.Characters
 {
-    public enum NpcOutfit : byte { Customer, BarStaff, Bouncer, Chef, Band }
+    public enum NpcOutfit : byte { Customer, BarStaff, Bouncer, Chef, Band, Player }
 
     /// <summary>
     /// The rigged character (Art/Characters/NPC_Male / NPC_Female) under a customer or member of staff.
@@ -108,7 +108,9 @@ namespace BarOwner.Characters
             _body = null;
             foreach (var smr in want.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
-                if (smr.sharedMesh != null && smr.sharedMesh.blendShapeCount > 0 && (_body == null || smr.sharedMesh.blendShapeCount > _body.sharedMesh.blendShapeCount))
+                // (The player art's armless body is a part, never the default body.)
+                if (smr.sharedMesh != null && smr.sharedMesh.blendShapeCount > 0 && !smr.gameObject.name.Contains("Armless")
+                    && (_body == null || smr.sharedMesh.blendShapeCount > _body.sharedMesh.blendShapeCount))
                     _body = smr;
                 _parts[smr.gameObject.name] = smr;
             }
@@ -214,6 +216,24 @@ namespace BarOwner.Characters
                     Wear($"Bottom_{sex}_Trousers", new Color(0.12f, 0.12f, 0.14f));
                     Wear($"Shoes_{sex}_Trainers", new Color(0.02f, 0.02f, 0.02f));
                     break;
+                case NpcOutfit.Player:
+                    // The landlord's kit: tee in the player's colour, apron, bar towel, badge (Kit_ parts from the
+                    // player art; until then a coloured T-shirt and the staff apron).
+                    if (_parts.ContainsKey($"Kit_{sex}_Tee"))
+                    {
+                        Wear($"Kit_{sex}_Tee", topColour);
+                        Wear($"Kit_{sex}_Apron", null); Wear($"Kit_{sex}_ApronTie", null);
+                        Wear($"Kit_{sex}_Towel", null);
+                        Wear($"Kit_{sex}_Badge", topColour);
+                    }
+                    else
+                    {
+                        Wear($"Top_{sex}_TShirt", topColour);
+                        Wear($"Staff_{sex}_Apron", null); Wear($"Staff_{sex}_ApronTie", null);
+                    }
+                    Wear($"Bottom_{sex}_Trousers", new Color(0.1f, 0.1f, 0.13f));
+                    Wear($"Shoes_{sex}_Trainers", new Color(0.05f, 0.05f, 0.05f));
+                    break;
                 case NpcOutfit.Band:
                     Wear($"Band_{sex}_Tee", null); Wear($"Band_{sex}_TeePrint", null);
                     if (rng.Next(3) != 0) { Wear($"Band_{sex}_Jacket", null); Wear($"Band_{sex}_JacketCollar", null); }
@@ -242,6 +262,45 @@ namespace BarOwner.Characters
             }
             TintSkin(skin);
             ApplyBulk();
+        }
+
+        // ---------------------------------------------------------------- armless (players: their hands float)
+
+        private bool _armless;
+        private Transform _armL, _armR;
+
+        /// <summary>
+        /// No arms (the player avatar): the armless body (Body_X_Armless) from the player art when it's there,
+        /// otherwise the upper arms are shrunk to nothing every frame so the normal body's arms (and sleeves) vanish.
+        /// </summary>
+        public void SetArmless(bool on)
+        {
+            _armless = on;
+            if (_active == null) return;
+            string sex = _isFemale ? "F" : "M";
+            bool armlessBody = on && _parts.ContainsKey($"Body_{sex}_Armless");
+            if (armlessBody)
+            {
+                var part = _parts[$"Body_{sex}_Armless"];
+                part.gameObject.SetActive(true);
+                if (_body != null && _body.transform != part) _body.enabled = false;
+                var smr = part.GetComponent<SkinnedMeshRenderer>();
+                if (smr != null) { _body = smr; CacheBlendShapes(); }
+                TintSkin(SkinColour);
+                _armL = _armR = null;
+            }
+            else if (on && _animator != null && _animator.isHuman)
+            {
+                _armL = _animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+                _armR = _animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            }
+        }
+
+        private void CollapseArms()
+        {
+            if (!_armless) return;
+            if (_armL != null) _armL.localScale = Vector3.one * 0.0001f;
+            if (_armR != null) _armR.localScale = Vector3.one * 0.0001f;
         }
 
         // ---------------------------------------------------------------- build (the Bulk blend shape: bouncers, big lads)
@@ -440,6 +499,7 @@ namespace BarOwner.Characters
 
         private void LateUpdate()
         {
+            CollapseArms();
             foreach (var (item, offset) in _followers)
             {
                 if (item == null || !item.gameObject.activeSelf) continue;

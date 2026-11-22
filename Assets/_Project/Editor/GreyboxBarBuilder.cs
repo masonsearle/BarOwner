@@ -185,6 +185,8 @@ namespace BarOwner.EditorTools
             SetRef(interactor, "cameraTransform", camGo.transform);
             SetRef(interactor, "holdPoint", holdPoint);
 
+            BuildPlayerLook(root, pivot, body, visor, mats);
+
             SetLayerRecursive(root, GameLayers.PlayerIndex);
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             Object.DestroyImmediate(root);
@@ -1293,6 +1295,8 @@ namespace BarOwner.EditorTools
             public readonly Material Grid = MakeTransparent("BuildGrid", new Color(1f, 1f, 1f, 1f));
             public readonly Material RoomOverlay = MakeTransparent("RoomOverlay", new Color(1f, 1f, 1f, 1f));
             public readonly Material Player = Make("Player", new Color(0.25f, 0.5f, 0.85f));
+            public readonly Material Glove = Make("PlayerGlove", Color.white, smoothness: 0.35f);
+            public readonly Material Towel = Make("BarTowel", new Color(0.92f, 0.9f, 0.84f), smoothness: 0.05f);
 
             private static Material Make(string name, Color color, float smoothness = 0.2f, float metallic = 0f)
             {

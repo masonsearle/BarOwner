@@ -11,8 +11,16 @@ namespace BarOwner.Bar
     /// glass, which is (1) a glass the pouring player is holding near the tap, or (2) a glass sitting
     /// under the spout on the drip tray. Everyone sees the stream and the handle pulled.
     /// </summary>
-    public class BeerTap : NetworkBehaviour, IHoldInteractable
+    public class BeerTap : NetworkBehaviour, IHoldInteractable, IHandPose
     {
+        // The player's hand grips the top of the handle and pulls it.
+        public HandAction HandAction => HandAction.Pull;
+        public bool TryGetHandPoint(out Vector3 point)
+        {
+            point = handle != null ? handle.position + handle.up * 0.13f : transform.position + Vector3.up * 0.5f;
+            return true;
+        }
+
         private const ulong Nobody = ulong.MaxValue;
         private const ulong StaffPourer = ulong.MaxValue - 1;
 

@@ -37,7 +37,8 @@ namespace BarOwner.EditorTools
                 importer.addCollider = false;
                 importer.animationType = ModelImporterAnimationType.None;
                 importer.importAnimation = false;
-                importer.importBlendShapes = false;
+                // (The player's gloves pose with blend shapes; other props don't need them.)
+                importer.importBlendShapes = assetPath.Contains("Player_Hands");
             }
         }
 
@@ -77,7 +78,8 @@ namespace BarOwner.EditorTools
                     bool wrong = character
                         ? importer.animationType != ModelImporterAnimationType.Human || importer.optimizeGameObjects
                           || (importer.importAnimation && importer.clipAnimations.Length == 0 && importer.defaultClipAnimations.Length > 0)
-                        : importer.addCollider || importer.animationType != ModelImporterAnimationType.None;
+                        : importer.addCollider || importer.animationType != ModelImporterAnimationType.None
+                          || (path.Contains("Player_Hands") && !importer.importBlendShapes);
                     if (wrong) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 }
             }
