@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Text;
+using BarOwner.Bar;
 using BarOwner.Economy;
 using BarOwner.Staff;
 using UnityEngine;
