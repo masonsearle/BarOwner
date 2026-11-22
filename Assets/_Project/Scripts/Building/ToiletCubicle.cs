@@ -21,8 +21,34 @@ namespace BarOwner.Building
         [SerializeField, Tooltip("Where a customer stands inside; forward = facing out of the door.")] private Transform useSpot;
         [SerializeField, Tooltip("How far outside the door to wait (m).")] private float queueDistance = 1.3f;
         [SerializeField, Tooltip("Shown once it's dirty.")] private GameObject messVisual;
+        [Header("Door (shuts while someone's in)")]
+        [SerializeField] private Transform door;
+        [SerializeField] private Quaternion doorOpen = Quaternion.identity;
+        [SerializeField] private Quaternion doorClosed = Quaternion.identity;
+        [SerializeField] private float doorSpeed = 4f;
 
         private readonly NetworkVariable<float> _mess = new(0f);
+        private readonly NetworkVariable<bool> _engaged = new(false);
+        private float _doorT;
+
+        /// <summary>Someone's in there with the door shut.</summary>
+        public bool Engaged => _engaged.Value;
+
+        /// <summary>SERVER: a customer's gone in (door shuts) or come out (door opens).</summary>
+        public void ServerSetEngaged(bool engaged)
+        {
+            if (IsServer) _engaged.Value = engaged;
+        }
+
+        protected override void Update()
+        {
+            base.Update();
+            if (door == null) return;
+            float target = _engaged.Value ? 1f : 0f;
+            if (Mathf.Approximately(_doorT, target)) return;
+            _doorT = Mathf.MoveTowards(_doorT, target, Time.deltaTime * doorSpeed);
+            door.localRotation = Quaternion.Slerp(doorOpen, doorClosed, Mathf.SmoothStep(0f, 1f, _doorT));
+        }
 
         public Transform UseSpot => useSpot != null ? useSpot : transform;
 

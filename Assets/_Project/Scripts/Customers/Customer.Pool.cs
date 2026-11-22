@@ -1,3 +1,4 @@
+using BarOwner.Bar;
 using BarOwner.Games.Pool;
 using Unity.Netcode;
 using UnityEngine;
@@ -16,7 +17,13 @@ namespace BarOwner.Customers
         [SerializeField, Tooltip("A dart in the hand while they line up (Prop_DartHeld).")] private GameObject heldDart;
 
         public const byte PoseNone = 0, PoseCue = 1, PoseAim = 2, PoseShoot = 3, PoseCheer = 4, PoseGroan = 5;
+        public const byte PoseWashHands = 11; // at the hand basin after the loo
         private readonly NetworkVariable<byte> _pose = new();
+
+        /// <summary>Where they've put their pint down to play (zero = still in their hand).</summary>
+        private readonly NetworkVariable<Vector3> _glassDown = new(Vector3.zero);
+        private GameObject _glassDownVisual;
+        private bool GlassPutDown => _glassDown.Value != Vector3.zero;
 
         private PoolTable _pool;
         private int _poolStep;
@@ -189,6 +196,49 @@ namespace BarOwner.Customers
             if (pulse && Time.time > _poseUntil) _pose.Value = _activity == Activity.Pool ? PoseCue : PoseNone;
         }
 
+        // ---------------------------------------------------------------- the pint while they play (server)
+
+        /// <summary>
+        /// Playing pool or darts: once they've got to the table/oche they put the pint down (a table or shelf
+        /// nearby, else the floor by the wall) and don't touch it until the game's over, when they pick it back up.
+        /// (The pint waits: UpdatePool/UpdateDarts hold the drinking timer.)
+        /// </summary>
+        private void ServerGlassDownTick()
+        {
+            bool playing = _activity == Activity.Pool || _activity == Activity.DartsGame;
+            if (_holding.Value == DrinkType.None || !playing)
+            {
+                if (GlassPutDown) _glassDown.Value = Vector3.zero;
+                return;
+            }
+            if (!GlassPutDown && Arrived()) _glassDown.Value = FindGlassDownSpot();
+        }
+
+        private Vector3 FindGlassDownSpot()
+        {
+            Vector3 feet = transform.position;
+            for (float r = 0.5f; r <= 1.4f; r += 0.3f)
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i * Mathf.PI / 4f + (_seed.Value % 8) * 0.3f;
+                    Vector3 probe = feet + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r + Vector3.up * 1.6f;
+                    if (!Physics.Raycast(probe, Vector3.down, out var hit, 1.55f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    float height = hit.point.y - feet.y;
+                    if (height < 0.45f || height > 1.3f || Vector3.Dot(hit.normal, Vector3.up) < 0.9f) continue;
+                    var col = hit.collider;
+                    int layer = col.gameObject.layer;
+                    if (layer == Player.GameLayers.Npc || layer == Player.GameLayers.Player) continue;
+                    if (col.GetComponentInParent<PoolTable>() != null || col.GetComponentInParent<Games.DartBoard>() != null) continue;
+                    if (col.attachedRigidbody != null && !col.attachedRigidbody.isKinematic) continue; // not on a loose glass
+                    return hit.point + Vector3.up * 0.08f;
+                }
+            // Nothing to put it on: the floor, a step back and to the side (towards a wall if there's one close).
+            Vector3 side = -transform.right;
+            if (Physics.Raycast(feet + Vector3.up * 0.3f, transform.right, 1.2f, ~0, QueryTriggerInteraction.Ignore)) side = transform.right;
+            Vector3 floor = feet + side * 0.4f - transform.forward * 0.2f;
+            return new Vector3(floor.x, feet.y + 0.08f, floor.z);
+        }
+
         private void EndPool()
         {
             if (_activity == Activity.Pool) _pool?.ServerLeave(this);
@@ -198,8 +248,38 @@ namespace BarOwner.Customers
 
         // ---------------------------------------------------------------- visuals (everyone)
 
+        /// <summary>A copy of the pint in their hand (same drink colour), stood upright where they put it down.</summary>
+        private GameObject MakeGlassDownVisual()
+        {
+            var copy = Instantiate(heldPint, transform);
+            copy.name = "PintPutDown";
+            Vector3 lossy = heldPint.transform.lossyScale, parent = transform.lossyScale;
+            copy.transform.localScale = new Vector3(lossy.x / parent.x, lossy.y / parent.y, lossy.z / parent.z);
+            var from = heldPint.GetComponentsInChildren<Renderer>(true);
+            var to = copy.GetComponentsInChildren<Renderer>(true);
+            var block = new MaterialPropertyBlock();
+            for (int i = 0; i < from.Length && i < to.Length; i++)
+            {
+                from[i].GetPropertyBlock(block);
+                to[i].SetPropertyBlock(block);
+                to[i].gameObject.layer = gameObject.layer;
+            }
+            return copy;
+        }
+
         private void ClientPoolVisuals()
         {
+            // Their pint, put down while they play.
+            bool down = GlassPutDown && _holding.Value != DrinkType.None;
+            if (down && _glassDownVisual == null && heldPint != null) _glassDownVisual = MakeGlassDownVisual();
+            if (_glassDownVisual != null)
+            {
+                if (_glassDownVisual.activeSelf != down) _glassDownVisual.SetActive(down);
+                if (down) _glassDownVisual.transform.SetPositionAndRotation(_glassDown.Value, Quaternion.Euler(0f, _seed.Value % 360, 0f));
+            }
+            bool inHand = _holding.Value != DrinkType.None && !HandsBusy && !GlassPutDown;
+            if (heldPint != null && heldPint.activeSelf != inHand) heldPint.SetActive(inHand);
+
             bool posing = PoolPosing;
             if (heldCue != null && heldCue.activeSelf != posing) heldCue.SetActive(posing);
             // Pool_Wait holds the cue upright with its butt on the floor: slide it down the hand.
@@ -220,6 +300,7 @@ namespace BarOwner.Customers
                 PoseDance => "Dance",
                 PoseSing => "Sing",
                 PoseQuizWrite => "Quiz_Write",
+                PoseWashHands => model.HasClip("Wash_Hands") ? "Wash_Hands" : "Wash_Glass", // (the washing-up clip until the art lands)
                 _ => null,
             });
         }

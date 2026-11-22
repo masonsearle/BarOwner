@@ -78,9 +78,9 @@ namespace BarOwner.Decor
     }
 
     /// <summary>
-    /// A piece of furniture/decor. It's an ordinary <see cref="Grabbable"/> physics object, so you place
-    /// it by carrying it where you want it (Q/R to turn it while holding). Anything standing in a customer
-    /// area counts towards the pub's ambience.
+    /// A piece of furniture/decor, placed and moved in build mode (it's still a <see cref="Grabbable"/> physics
+    /// object underneath, but players can't pick it up by hand). Anything standing in a customer area counts
+    /// towards the pub's ambience.
     /// </summary>
     [RequireComponent(typeof(Grabbable))]
     public class DecorItem : NetworkBehaviour
@@ -90,6 +90,12 @@ namespace BarOwner.Decor
         [SerializeField] private DecorType type;
 
         public DecorType Type => type;
+
+        // Decor is moved in build mode now, not carried about by hand.
+        private void Awake()
+        {
+            if (TryGetComponent(out Grabbable grabbable)) grabbable.PlayersCanCarry = false;
+        }
 
         public override void OnNetworkSpawn() => All.Add(this);
         public override void OnNetworkDespawn() => All.Remove(this);

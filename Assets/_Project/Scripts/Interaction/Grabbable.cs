@@ -80,6 +80,12 @@ namespace BarOwner.Interaction
 
         public bool CanBeGrabbed => IsSpawned && !IsHeld && _pendingRequester == null;
 
+        /// <summary>
+        /// False for things players move in build mode instead (decor: the jukebox, the mic stand...): no "pick up"
+        /// prompt and LMB does nothing. Still a physics object underneath.
+        /// </summary>
+        public bool PlayersCanCarry { get; set; } = true;
+
         /// <summary>Local player asks to pick this up. PlayerInteractor.BeginHold is called once granted.</summary>
         public void RequestGrab(PlayerInteractor requester)
         {

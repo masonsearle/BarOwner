@@ -41,7 +41,7 @@ namespace BarOwner.Events
         /// <summary>The floating board above the stage (null = hidden).</summary>
         public virtual string BoardText => null;
 
-        /// <summary>What E does at the stage kit tonight (null = nothing; the kit can still be picked up).</summary>
+        /// <summary>What E does at the stage kit tonight (null = nothing).</summary>
         public virtual string GetStagePrompt(Player.PlayerInteractor interactor) => null;
         public virtual void StageInteract(Player.PlayerInteractor interactor) { }
 

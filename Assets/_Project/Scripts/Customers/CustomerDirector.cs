@@ -574,7 +574,11 @@ namespace BarOwner.Customers
             ToiletScratch.Clear();
             foreach (var pair in _toiletOccupants)
                 if (pair.Key == null || pair.Value == c || pair.Value == null) ToiletScratch.Add(pair.Key);
-            foreach (var key in ToiletScratch) _toiletOccupants.Remove(key);
+            foreach (var key in ToiletScratch)
+            {
+                _toiletOccupants.Remove(key);
+                if (key != null) key.ServerSetEngaged(false); // (in case they were thrown out mid-visit)
+            }
         }
 
         /// <summary>Free every place this customer held (bar spot, queue slot, seat, cubicle).</summary>

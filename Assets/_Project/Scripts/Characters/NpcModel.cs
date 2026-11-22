@@ -431,6 +431,9 @@ namespace BarOwner.Characters
         /// <summary>Clip to use when seated (Sit_Eat). Null = normal.</summary>
         public void SetSitStyle(string state) => _sitStyle = string.IsNullOrEmpty(state) ? null : state;
 
+        /// <summary>Is there a clip (Animator state) by this name?</summary>
+        public bool HasClip(string state) => _animator != null && Has(state);
+
         private bool Has(string state) => state != null && _animator.HasState(0, Animator.StringToHash(state));
 
         private void Update()

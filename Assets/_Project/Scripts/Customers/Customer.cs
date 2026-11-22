@@ -171,6 +171,8 @@ namespace BarOwner.Customers
         private readonly HashSet<ulong> _met = new();
         private float _bladder;
         private float _nextBladderCheck;
+        [SerializeField, Tooltip("How fast they need the loo just from sitting with a drink (per second, ×(1 + drunk)).")]
+        private float bladderPerSecond = 0.0025f;
         private int _toiletPhase;
         private float _toiletUntil;
         private float _tripStarted;
@@ -356,7 +358,7 @@ namespace BarOwner.Customers
 
         private void Update()
         {
-            if (IsServer && IsSpawned && _director != null) { ServerTick(); ServerSeatSnap(); ServerPoseTick(); }
+            if (IsServer && IsSpawned && _director != null) { ServerTick(); ServerSeatSnap(); ServerPoseTick(); ServerGlassDownTick(); }
             ClientTick();
         }
 
@@ -466,7 +468,9 @@ namespace BarOwner.Customers
                     else if (_mingleTarget != null) UpdateMingle();
                     else if (Arrived()) FaceTowards(_faceDirection);
 
-                    if (_bladder >= 0.8f && _mingleTarget == null && _activity == Activity.None && Time.time >= _nextBladderCheck && clock != null && clock.Phase != PubPhase.ClosingUp)
+                    // A pint goes straight through you, and more so the more you've had.
+                    _bladder += dt * bladderPerSecond * (1f + _drunk.Value);
+                    if (_bladder >= 0.75f && _mingleTarget == null && _activity == Activity.None && Time.time >= _nextBladderCheck && clock != null && clock.Phase != PubPhase.ClosingUp)
                     {
                         _nextBladderCheck = Time.time + 8f;
                         if (_director.HasToilets) { StartToiletTrip(); break; }
@@ -653,7 +657,7 @@ namespace BarOwner.Customers
             _director.ServerSpawnEmptyGlass(_glassDropPoint);
             _holding.Value = DrinkType.None;
             _drinksHad++;
-            _bladder += Random.Range(0.3f, 0.5f);
+            _bladder += Random.Range(0.45f, 0.65f) + _drunk.Value * 0.2f;
             var traits = Traits;
             _drunk.Value = Mathf.Min(1f, _drunk.Value + traits.DrunkPerPint * Random.Range(0.8f, 1.2f));
 
@@ -771,6 +775,8 @@ namespace BarOwner.Customers
         {
             if (clock != null && clock.Phase == PubPhase.ClosingUp)
             {
+                if (_toiletPhase == 2) SetCubicleEngaged(false);
+                if (_pose.Value == PoseWashHands) _pose.Value = PoseNone;
                 _director.ServerReleaseToilet(this);
                 Leave(RegularsBook.VisitOutcome.Meh);
                 return;
@@ -786,33 +792,52 @@ namespace BarOwner.Customers
                         _toiletPhase = 1;
                         MoveTo(_toilet.position);
                     }
-                    else if (Time.time - _tripStarted > 40f) FinishToiletTrip(); // gave up (and they'll moan about it)
+                    else if (Time.time - _tripStarted > 75f)
+                    {
+                        ServerAdjustMood(-0.08f, "queued for the loo", Random.value < 0.5f ? "I've been waiting AGES for the loo!" : "You need more toilets in here.");
+                        FinishToiletTrip(); // gave up
+                    }
                     break;
                 case 1: // walking into the cubicle
                     if (!Arrived()) break;
                     _toiletPhase = 2;
+                    SetCubicleEngaged(true); // door shut
                     _toiletUntil = Time.time + Random.Range(6f, 12f);
                     break;
                 case 2: // ...
                     if (_toilet != null) FaceTowards(_toilet.forward);
                     if (Time.time < _toiletUntil) break;
+                    SetCubicleEngaged(false);
                     _director.ServerReleaseToilet(this);
                     _toiletPhase = 3;
                     MoveTo(_director.HandSinkPosition(transform.position));
                     break;
-                case 3: // washing hands (mostly)
+                case 3: // washing hands (mostly: the odd one skips it)
                     if (!Arrived()) break;
                     _toiletPhase = 4;
-                    _toiletUntil = Time.time + Random.Range(1.5f, 3f);
+                    bool washes = Random.value < 0.85f;
+                    _toiletUntil = Time.time + (washes ? Random.Range(3f, 5f) : 0.5f);
+                    if (washes) _pose.Value = PoseWashHands;
                     break;
                 case 4:
+                    var basin = Building.HandBasin.NearestUsable(transform.position);
+                    if (basin != null) FaceTowards(basin.StandSpot.forward);
                     if (Time.time >= _toiletUntil) FinishToiletTrip();
                     break;
             }
         }
 
+        /// <summary>The cubicle they're in shuts its door while they're in there.</summary>
+        private void SetCubicleEngaged(bool engaged)
+        {
+            var cubicle = _toilet != null ? _toilet.GetComponentInParent<Building.ToiletCubicle>() : null;
+            if (cubicle != null) cubicle.ServerSetEngaged(engaged);
+        }
+
         private void FinishToiletTrip()
         {
+            if (_toiletPhase == 2) SetCubicleEngaged(false);
+            if (_pose.Value == PoseWashHands) _pose.Value = PoseNone;
             _director.ServerReleaseToilet(this);
             _bladder = 0f;
             _drinkUntil += Time.time - _tripStarted; // the pint waited for them
@@ -1340,7 +1365,9 @@ namespace BarOwner.Customers
             if (model != null)
             {
                 bool seated = _seatKind.Value != 0;
-                model.SetState(_holding.Value != DrinkType.None, seated, _seatKind.Value == 2, false, sips: true);
+                // (No pint in hand while they're playing a game: it's on the side.)
+                bool inHand = _holding.Value != DrinkType.None && !HandsBusy && !GlassPutDown;
+                model.SetState(inHand, seated, _seatKind.Value == 2, false, sips: true);
                 model.Mood = _mood.Value;
                 model.Drunk = _drunk.Value;
                 model.Talking = speechRoot != null && speechRoot.activeSelf && _reactionUntil > 0f;
@@ -1395,7 +1422,7 @@ namespace BarOwner.Customers
                 patienceRoot.SetActive(_state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable);
 
             bool holding = _holding.Value != DrinkType.None;
-            if (heldPint != null) heldPint.SetActive(holding && !HandsBusy); // a cue or a dart in their hand
+            if (heldPint != null) heldPint.SetActive(holding && !HandsBusy && !GlassPutDown); // a cue or a dart in their hand, or it's on the side
             if (holding && heldPintRenderer != null)
             {
                 heldPintRenderer.GetPropertyBlock(_props);

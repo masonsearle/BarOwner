@@ -239,6 +239,7 @@ namespace BarOwner.Player
             _lookTalkable = col.GetComponentInParent<ITalkable>();
             if (_lookTalkable != null && string.IsNullOrEmpty(_lookTalkable.GetTalkPrompt(this))) _lookTalkable = null;
             _lookGrabbable = _held == null ? col.GetComponentInParent<Grabbable>() : null;
+            if (_lookGrabbable != null && !_lookGrabbable.PlayersCanCarry) _lookGrabbable = null; // build mode moves it
 
             if (_lookInteractable != null && string.IsNullOrEmpty(_lookInteractable.GetPrompt(this)))
                 _lookInteractable = null;

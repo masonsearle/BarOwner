@@ -7,7 +7,7 @@ namespace BarOwner.Events
 {
     /// <summary>
     /// On the mic stand, amp and telly: when it's tonight's stage, E does tonight's thing (host the quiz, sing, watch
-    /// the match...). Otherwise there's no prompt and it's just furniture you can pick up.
+    /// the match...). Otherwise there's no prompt and it's just furniture (moved in build mode).
     /// </summary>
     public class ShowStage : MonoBehaviour, IInteractable, ILongReach
     {

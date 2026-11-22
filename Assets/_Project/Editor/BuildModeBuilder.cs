@@ -595,7 +595,13 @@ namespace BarOwner.EditorTools
             // The modelled cubicle's door is closed at 0: swing it open inwards so customers can walk in.
             var cubicleArt = ArtSkin(root, "Prop_ToiletCubicle");
             var artDoor = ArtChild(cubicleArt, "Door");
-            if (artDoor != null) artDoor.localRotation = Quaternion.Euler(0f, 90f, 0f) * artDoor.localRotation;
+            Quaternion doorClosed = Quaternion.identity, doorOpen = Quaternion.identity;
+            if (artDoor != null)
+            {
+                doorClosed = artDoor.localRotation;
+                doorOpen = Quaternion.Euler(0f, 90f, 0f) * doorClosed;
+                artDoor.localRotation = doorOpen;
+            }
 
             box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(w, h, d);
             box.isTrigger = true;
@@ -608,6 +614,15 @@ namespace BarOwner.EditorTools
             root.AddComponent<NetworkObject>(); // before the NetworkBehaviour
             var cubicle = root.AddComponent<ToiletCubicle>();
             SetRef(cubicle, "messVisual", mess);
+            if (artDoor != null)
+            {
+                // It swings shut while someone's in (the greybox door just hangs open).
+                SetRef(cubicle, "door", artDoor);
+                var cso = new SerializedObject(cubicle);
+                cso.FindProperty("doorOpen").quaternionValue = doorOpen;
+                cso.FindProperty("doorClosed").quaternionValue = doorClosed;
+                cso.ApplyModifiedPropertiesWithoutUndo();
+            }
             SetRef(cubicle, "useSpot", Child(root, "UseSpot", new Vector3(0f, 0f, -0.2f), Quaternion.LookRotation(Vector3.back)));
             return parts.ToArray();
         }
