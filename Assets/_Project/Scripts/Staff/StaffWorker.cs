@@ -25,7 +25,8 @@ namespace BarOwner.Staff
     public partial class StaffWorker : NetworkBehaviour, BarOwner.Interaction.ITalkable
     {
         private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder,
-            ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood, Downtime }
+            ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood, Downtime,
+            KegFetch, KegToSocket, KegToCage }
 
         [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
         [SerializeField, Tooltip("Where Pour_Loop wants them: this far behind the tap, facing it.")] private float pourStandBack = 0.45f;
@@ -77,6 +78,13 @@ namespace BarOwner.Staff
         private MaterialPropertyBlock _props;
 
         public StaffData Data => _data;
+
+        /// <summary>Is this member of staff here working right now? (By name: that's what clients have.)</summary>
+        public static bool IsOnShift(FixedString32Bytes name)
+        {
+            foreach (var w in All) if (w != null && w.IsSpawned && w._name.Value.Equals(name)) return true;
+            return false;
+        }
         public bool GlassIsFull => _glassFill.Value >= 0.99f;
         public float GlassFill => _glassFill.Value;
         /// <summary>Fed-up staff drag their feet (0.85x at rock bottom, 1.05x when they love it).</summary>
@@ -390,6 +398,12 @@ namespace BarOwner.Staff
                     }
                     break;
 
+                case Task.KegFetch:
+                case Task.KegToSocket:
+                case Task.KegToCage:
+                    UpdateKegTask();
+                    break;
+
                 case Task.ChefFetch:
                 case Task.ChefToStation:
                 case Task.ChefTakeOut:
@@ -468,7 +482,10 @@ namespace BarOwner.Staff
 
         // ---------------------------------------------------------------- waiters
 
-        /// <summary>Waiters: table service. Take orders at the tables, pour them, bring them over; collect empties between.</summary>
+        /// <summary>
+        /// Waiters: front of house. Run the food, take orders at the tables, pour them and bring them over, and clear
+        /// the empties off the tables between (they leave them by the sink; they don't wash up or rack).
+        /// </summary>
         private void ThinkWaiter()
         {
             if (TryRunFood()) return; // hot food first
@@ -493,8 +510,8 @@ namespace BarOwner.Staff
                 MoveTo(best.transform.position);
                 return;
             }
+            // Front of house only: clear the tables. Washing up and racking are the porter's (or the bar's) job.
             if (TryCollectEmpty()) return;
-            if (TryRackCleanGlass()) return;
             GoIdle();
         }
 
@@ -543,14 +560,20 @@ namespace BarOwner.Staff
             _nextThinkAt = Time.time + 0.3f;
         }
 
-        /// <summary>Porters: keep the glasses moving. Rack clean ones, collect empties, wash up.</summary>
+        /// <summary>
+        /// Porters: back of house. Change a keg as soon as a line runs dry (fetch a spare from the cellar or the
+        /// pavement, plug it in, take the empty to the cage for the deposit), keep the rack full (wash up, rack),
+        /// and only go round collecting empties when there's no waiter or they're piling up.
+        /// </summary>
         private void ThinkPorter()
         {
             var sink = GlassSink.Instance;
+            if (TryChangeKeg()) return;
             if (sink != null && sink.Clean <= 2 && sink.Dirty > 0 && sink.StaffWashers == 0 && StartWashing(sink)) return;
             if (TryRackCleanGlass()) return;
-            if (TryCollectEmpty()) return;
             if (sink != null && sink.Dirty > 0 && StartWashing(sink)) return;
+            if ((!_manager.ServerHasWaiterOnShift() || CountPublicEmpties() > 4) && TryCollectEmpty()) return;
+            if (TryReturnEmptyKeg()) return;
             GoIdle();
         }
 
@@ -803,6 +826,7 @@ namespace BarOwner.Staff
                 if (mate != null && mate._chatMate == this) { mate.ClearDowntime(); mate._task = Task.None; }
             }
             DropKitchen(canSpawn: true);
+            DropKeg();
             if (_tap != null) _tap.ServerStopStaffPour(this);
             if (_task == Task.Washing) StopWashing();
             if (_task == Task.Cleaning && _cleanTarget != null) { ClaimedMess.Remove(_cleanTarget); _cleanTarget = null; }

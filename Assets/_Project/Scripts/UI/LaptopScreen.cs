@@ -13,14 +13,20 @@ using UnityEngine.UI;
 namespace BarOwner.UI
 {
     /// <summary>
-    /// The office laptop (an upgrade from the builders' board): run the pub from one screen.
-    /// Tabs: Staff (hire, fire, rota), Prices, Orders (kegs, glasses), Theme nights, Accounts.
+    /// The office laptop (an upgrade from the builders' board): "PubOS", a little desktop to run the pub from.
+    /// A menu bar along the top (clock, till), a dock of apps down the left, and the open app in a window:
+    /// Staff & rota, pintr (the swipe-to-hire app, same as on the phone), Messages (staff texts, same as the
+    /// phone), Prices, Orders (kegs, glasses, food), Theme nights, Accounts and Reviews.
     /// Every button sends the same server requests as the physical boards, so it's co-op safe.
-    /// The scene builder makes the frame (tabs, content area, templates); pages are built here.
+    /// The scene builder makes the frame (tabs, content area, templates); the restyle and pages are built here.
+    /// Also makes the phone (PhoneScreen) on the same canvas.
     /// </summary>
     public class LaptopScreen : MonoBehaviour
     {
-        private enum Tab { Staff, Prices, Orders, Events, Accounts, Reviews }
+        private enum Tab { Staff, Prices, Orders, Events, Accounts, Reviews, Hire, Messages }
+
+        /// <summary>Dock order (top to bottom).</summary>
+        private static readonly Tab[] DockOrder = { Tab.Staff, Tab.Hire, Tab.Messages, Tab.Prices, Tab.Orders, Tab.Events, Tab.Accounts, Tab.Reviews };
 
         private static LaptopScreen _instance;
 
@@ -43,6 +49,9 @@ namespace BarOwner.UI
         private Tab _tab = Tab.Staff;
         private string _signature;
         private float _nextCheck;
+        private readonly System.Collections.Generic.List<Button> _tabs = new();
+        private RectTransform _hireHost, _messagesHost;
+        private Text _barClock, _barTill, _messagesBadge;
 
         public static bool IsOpen => _instance != null && _instance.root.activeSelf;
 
@@ -52,13 +61,130 @@ namespace BarOwner.UI
             root.SetActive(false);
             buttonTemplate.gameObject.SetActive(false);
             textTemplate.gameObject.SetActive(false);
-            for (int i = 0; i < tabButtons.Length; i++)
+            _tabs.AddRange(tabButtons);
+            _tabs.Add(CloneTab("pintr (hiring)"));
+            _tabs.Add(CloneTab("Messages"));
+            for (int i = 0; i < _tabs.Count; i++)
             {
                 var tab = (Tab)i;
-                tabButtons[i].onClick.AddListener(() => { _tab = tab; _signature = null; });
+                _tabs[i].onClick.AddListener(() => { _tab = tab; _signature = null; });
             }
             closeButton.onClick.AddListener(Close);
+
+            PubUi.Font = textTemplate.font;
+            Restyle();
+            PhoneScreen.Create(transform, textTemplate.font);
         }
+
+        private Button CloneTab(string label)
+        {
+            var b = Instantiate(buttonTemplate, buttonTemplate.transform.parent);
+            b.gameObject.SetActive(true);
+            b.GetComponentInChildren<Text>().text = label;
+            b.onClick.RemoveAllListeners();
+            return b;
+        }
+
+        /// <summary>
+        /// Turn the builder's plain frame into PubOS: wallpaper, a menu bar, the dock of apps down the left and a
+        /// window behind the page. Done at runtime so old scenes get it too.
+        /// </summary>
+        private void Restyle()
+        {
+            var screen = (RectTransform)content.parent;
+            var wallpaper = screen.GetComponent<Image>();
+            if (wallpaper != null) wallpaper.color = PubUi.Hex("#1b2a41");
+
+            // Window behind the page (under everything else on the screen).
+            var window = PubUi.Fill("Window", screen, 238f, 14f, 18f, 58f);
+            var windowImg = window.gameObject.AddComponent<Image>();
+            windowImg.sprite = PubUi.Rounded;
+            windowImg.type = Image.Type.Sliced;
+            windowImg.color = new Color(0.06f, 0.08f, 0.11f, 0.96f);
+            windowImg.raycastTarget = false;
+            window.SetAsFirstSibling();
+            var titleBar = PubUi.Box("TitleBar", window, new Vector2(0f, -26f), new Vector2(0f, 52f), new Vector2(0.5f, 1f));
+            titleBar.anchorMin = new Vector2(0f, 1f);
+            titleBar.anchorMax = new Vector2(1f, 1f);
+            titleBar.sizeDelta = new Vector2(0f, 52f);
+            var tb = titleBar.gameObject.AddComponent<Image>();
+            tb.color = new Color(1f, 1f, 1f, 0.05f);
+            tb.raycastTarget = false;
+
+            // Dock.
+            var dock = PubUi.Img(screen, "Dock", new Vector2(118f, -446f), new Vector2(212f, 772f), new Color(1f, 1f, 1f, 0.06f), PubUi.Rounded, new Vector2(0f, 1f));
+            dock.transform.SetAsFirstSibling();
+            for (int k = 0; k < DockOrder.Length; k++)
+            {
+                var rt = (RectTransform)_tabs[(int)DockOrder[k]].transform;
+                rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(118f, -100f - k * 64f);
+                rt.sizeDelta = new Vector2(192f, 54f);
+                var t = rt.GetComponentInChildren<Text>();
+                t.alignment = TextAnchor.MiddleLeft;
+                t.rectTransform.offsetMin = new Vector2(46f, 0f);
+                var icon = PubUi.Img(rt, "Icon", new Vector2(24f, 0f), new Vector2(30f, 30f), DockColour(DockOrder[k]), PubUi.RoundedSmall, new Vector2(0f, 0.5f));
+                PubUi.Label(icon.transform, DockLetter(DockOrder[k]), Vector2.zero, new Vector2(30f, 30f), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (DockOrder[k] == Tab.Messages)
+                {
+                    var dot = PubUi.Img(rt, "Badge", new Vector2(-16f, 14f), new Vector2(24f, 24f), PubUi.Hex("#ff3b30"), PubUi.Circle, new Vector2(1f, 0.5f));
+                    _messagesBadge = PubUi.Label(dot.transform, "", Vector2.zero, new Vector2(24f, 24f), 13, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
+            }
+
+            // Menu bar: name, clock and till.
+            var bar = PubUi.Img(screen, "MenuBar", new Vector2(0f, -22f), new Vector2(0f, 44f), new Color(0f, 0f, 0f, 0.45f), null, new Vector2(0.5f, 1f));
+            bar.rectTransform.anchorMin = new Vector2(0f, 1f);
+            bar.rectTransform.anchorMax = new Vector2(1f, 1f);
+            bar.rectTransform.sizeDelta = new Vector2(0f, 44f);
+            bar.transform.SetAsFirstSibling();
+            PubUi.Label(bar.transform, "<b>PubOS</b>  <size=15>the landlord's laptop</size>", new Vector2(150f, 0f), new Vector2(280f, 40f), 20, Color.white, TextAnchor.MiddleLeft, anchor: new Vector2(0f, 0.5f));
+            _barTill = PubUi.Label(bar.transform, "", new Vector2(-480f, 0f), new Vector2(260f, 40f), 18, PubUi.Hex("#ffd166"), TextAnchor.MiddleRight, FontStyle.Bold, new Vector2(1f, 0.5f));
+            _barClock = PubUi.Label(bar.transform, "", new Vector2(-300f, 0f), new Vector2(120f, 40f), 18, Color.white, TextAnchor.MiddleRight, FontStyle.Bold, new Vector2(1f, 0.5f));
+
+            var close = (RectTransform)closeButton.transform;
+            close.anchorMin = close.anchorMax = new Vector2(1f, 1f);
+            close.anchoredPosition = new Vector2(-112f, -22f);
+            close.sizeDelta = new Vector2(196f, 34f);
+            close.GetComponentInChildren<Text>().text = "Close  [Tab]";
+
+            // Title in the window's title bar; the page underneath.
+            var titleRt = title.rectTransform;
+            titleRt.anchorMin = titleRt.anchorMax = new Vector2(0.5f, 1f);
+            titleRt.anchoredPosition = new Vector2(124f, -84f);
+            titleRt.sizeDelta = new Vector2(1180f, 48f);
+            title.fontSize = 28;
+            content.offsetMin = new Vector2(256f, 24f);
+            content.offsetMax = new Vector2(-34f, -122f);
+
+            // The two apps shared with the phone live in their own hosts over the page area.
+            _hireHost = PubUi.Box("PintrHost", screen, new Vector2(124f, -40f), new Vector2(1180f, 690f));
+            PubUi.Label(_hireHost, "<b>How hiring works</b>\n\nSwipe right (or press →) to hire, left (←) to pass.\n\nNew people apply every morning. Filter by job along the top of the app; if nobody's after the job you need, post a job ad.\n\nThey start on the days they don't mind working: change their rota on the card that pops up, or on Staff & rota.",
+                new Vector2(-400f, 60f), new Vector2(330f, 420f), 18, new Color(0.85f, 0.86f, 0.9f), TextAnchor.UpperLeft);
+            var hire = HireApp.Create(_hireHost, 0.98f, arrowKeys: true);
+            ((RectTransform)hire.transform).anchoredPosition = new Vector2(80f, 0f);
+            _messagesHost = PubUi.Box("MessagesHost", screen, new Vector2(124f, -40f), new Vector2(1180f, 690f));
+            PubUi.Label(_messagesHost, "<b>The pub phone</b>\n\nYour staff text here when they're running late, off sick, after a day off or wanting a pay rise. The same texts are on your phone (P).\n\nIf someone can't come in, \"Find someone to cover\" texts round whoever's free today.",
+                new Vector2(-400f, 60f), new Vector2(330f, 420f), 18, new Color(0.85f, 0.86f, 0.9f), TextAnchor.UpperLeft);
+            var messages = MessagesApp.Create(_messagesHost, 1f);
+            ((RectTransform)messages.transform).anchoredPosition = new Vector2(80f, 0f);
+            _hireHost.gameObject.SetActive(false);
+            _messagesHost.gameObject.SetActive(false);
+        }
+
+        private static Color DockColour(Tab t) => t switch
+        {
+            Tab.Staff => PubUi.Hex("#5e60ce"), Tab.Hire => PubUi.Hex("#ff5a5f"), Tab.Messages => PubUi.Hex("#34c759"),
+            Tab.Prices => PubUi.Hex("#f4a259"), Tab.Orders => PubUi.Hex("#8d6cab"), Tab.Events => PubUi.Hex("#e76f51"),
+            Tab.Accounts => PubUi.Hex("#2a9d8f"), _ => PubUi.Hex("#ffd166"),
+        };
+
+        private static string DockLetter(Tab t) => t switch
+        {
+            Tab.Staff => "S", Tab.Hire => "p", Tab.Messages => "M", Tab.Prices => "£", Tab.Orders => "O",
+            Tab.Events => "T", Tab.Accounts => "A", _ => "R",
+        };
 
         private void OnDestroy()
         {
@@ -91,6 +217,7 @@ namespace BarOwner.UI
 
             if (Time.unscaledTime < _nextCheck) return;
             _nextCheck = Time.unscaledTime + 0.25f;
+            UpdateBar();
             string signature = Signature();
             if (signature == _signature) return;
             _signature = signature;
@@ -104,7 +231,7 @@ namespace BarOwner.UI
         {
             var sb = new StringBuilder();
             sb.Append((int)_tab).Append('|');
-            sb.Append(BarTill.Instance != null ? BarTill.Instance.Pence : 0).Append('|');
+            // (The till's in the menu bar, updated on its own: a page doesn't rebuild every time someone pays.)
             switch (_tab)
             {
                 case Tab.Staff:
@@ -114,6 +241,7 @@ namespace BarOwner.UI
                     foreach (var s in m.Hired) sb.Append(s.Id).Append(s.Rota).Append(s.Morale).Append(s.Xp).Append(s.WagePence).Append(s.WantsPence).Append(s.SickDays).Append(',');
                     sb.Append('|');
                     foreach (var a in m.Applicants) sb.Append(a.Id).Append(',');
+                    sb.Append('|').Append(MessagesApp.Unread());
                     break;
                 case Tab.Prices:
                     var ledger = PubLedger.Instance;
@@ -153,18 +281,38 @@ namespace BarOwner.UI
         private void Rebuild()
         {
             for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
-            for (int i = 0; i < tabButtons.Length; i++)
-                tabButtons[i].GetComponent<Image>().color = i == (int)_tab ? TabOn : TabOff;
+            for (int i = 0; i < _tabs.Count; i++)
+            {
+                bool on = i == (int)_tab;
+                _tabs[i].GetComponent<Image>().color = on ? new Color(1f, 1f, 1f, 0.16f) : new Color(1f, 1f, 1f, 0f);
+                _tabs[i].GetComponentInChildren<Text>().color = on ? Color.white : new Color(0.8f, 0.82f, 0.86f);
+            }
+            _hireHost.gameObject.SetActive(_tab == Tab.Hire);
+            _messagesHost.gameObject.SetActive(_tab == Tab.Messages);
 
-            string till = BarTill.Instance != null ? Money.Format(BarTill.Instance.Pence) : "-";
             switch (_tab)
             {
-                case Tab.Staff: title.text = $"STAFF & ROTA      <size=22>Till: {till}</size>"; BuildStaff(); break;
-                case Tab.Prices: title.text = $"PRICES      <size=22>Till: {till}</size>"; BuildPrices(); break;
-                case Tab.Orders: title.text = $"ORDERS      <size=22>Till: {till}</size>"; BuildOrders(); break;
-                case Tab.Events: title.text = $"THEME NIGHTS      <size=22>Till: {till}</size>"; BuildEvents(); break;
-                case Tab.Accounts: title.text = $"ACCOUNTS      <size=22>Till: {till}</size>"; BuildAccounts(); break;
-                case Tab.Reviews: title.text = "REVIEWS      <size=22>what people are saying online</size>"; BuildReviews(); break;
+                case Tab.Staff: title.text = "Staff & rota"; BuildStaff(); break;
+                case Tab.Prices: title.text = "Prices"; BuildPrices(); break;
+                case Tab.Orders: title.text = "Orders"; BuildOrders(); break;
+                case Tab.Events: title.text = "Theme nights"; BuildEvents(); break;
+                case Tab.Accounts: title.text = "Accounts"; BuildAccounts(); break;
+                case Tab.Reviews: title.text = "Reviews      <size=20>what people are saying online</size>"; BuildReviews(); break;
+                case Tab.Hire: title.text = "pintr      <size=20>swipe right to hire</size>"; break;
+                case Tab.Messages: title.text = "Messages      <size=20>texts from your staff</size>"; break;
+            }
+        }
+
+        /// <summary>The menu bar's clock and till, and the unread badge on Messages.</summary>
+        private void UpdateBar()
+        {
+            if (_barTill != null) _barTill.text = BarTill.Instance != null ? $"Till {Money.Format(BarTill.Instance.Pence)}" : "";
+            if (_barClock != null) _barClock.text = DayClock.Instance != null ? DayClock.Instance.ClockText : "";
+            if (_messagesBadge != null)
+            {
+                int unread = MessagesApp.Unread();
+                _messagesBadge.transform.parent.gameObject.SetActive(unread > 0);
+                _messagesBadge.text = unread > 9 ? "9+" : unread.ToString();
             }
         }
 
@@ -196,24 +344,14 @@ namespace BarOwner.UI
                 AddButton(row, "Fire", 90, () => m.RequestFireRpc(fireId), Danger);
             }
 
+            // Hiring and texts have their own apps now.
             Row(16);
-            var appHeader = Row(40);
-            AddLabel(appHeader, "<b>Applicants today</b>", 1200);
-            bool full = m.Hired.Count >= StaffManager.MaxStaff;
-            for (int i = 0; i < m.Applicants.Count; i++)
-            {
-                StaffData a = m.Applicants[i];
-                var traits = StaffPersonalities.Of(a.Kind);
-                string offDays = "";
-                for (int d = 0; d < 7; d++) if (a.PrefersOff(d)) offDays += (offDays.Length > 0 ? "/" : "") + StaffNames.Weekdays[d];
-                var row = Row(54);
-                AddLabel(row, $"<b>{a.Name}</b>  <size=17>{StaffNames.RoleName(a.JobRole)} · Lv{a.Level} {StaffLevels.Name(a.Level)} · {traits.Name} · {Money.Format(a.WagePence)}/shift\n" +
-                           $"Spd {a.Speed} Chm {a.Charm} Hon {a.Honesty} · wants {traits.MaxShifts} shifts{(offDays.Length > 0 ? $" · prefers {offDays} off" : "")} · <i>{traits.Blurb}</i></size>", 1000);
-                int id = a.Id;
-                var hire = AddButton(row, full ? "Full" : "Hire", 120, () => m.RequestHireRpc(id), TabOn);
-                hire.interactable = !full;
-            }
-            if (m.Applicants.Count == 0) AddLabel(Row(40), "<i>No more applicants today. Check back tomorrow.</i>", 1200);
+            var apps = Row(54);
+            AddLabel(apps, $"<b>{m.Applicants.Count}</b> people looking for work today", 420);
+            AddButton(apps, "Open pintr", 200, () => { _tab = Tab.Hire; _signature = null; }, PubUi.Hex("#ff5a5f"));
+            int waiting = MessagesApp.Unread();
+            AddLabel(apps, waiting > 0 ? $"   <b>{waiting}</b> text{(waiting == 1 ? "" : "s")} to read" : "   No new texts", 300);
+            AddButton(apps, "Messages", 200, () => { _tab = Tab.Messages; _signature = null; }, PubUi.Hex("#34c759"));
         }
 
         private void BuildPrices()

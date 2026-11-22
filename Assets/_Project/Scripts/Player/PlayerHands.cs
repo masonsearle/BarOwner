@@ -33,7 +33,7 @@ namespace BarOwner.Player
         {
             public Vector3 RPos, LPos, REuler, LEuler;
             public byte RPose, LPose;
-            public byte Idle; // bit 0 right hand, bit 1 left: doing nothing (hanging at your side)
+            public byte Idle; // bit 0 right hand, bit 1 left: doing nothing (hanging at your side); bit 2: phone out
             public bool Visible;
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
@@ -226,6 +226,25 @@ namespace BarOwner.Player
                 lPose = HandPose.Flat;
             }
 
+            // On the phone (P): the left hand holds it up, the right taps away at it.
+            bool phone = UI.PhoneScreen.IsOpen;
+            if (phone && !leftBusy)
+            {
+                leftActive = true;
+                lPos = pivot.TransformPoint(new Vector3(-0.06f, -0.1f, 0.34f));
+                lRot = pivot.rotation * Quaternion.Euler(-35f, 20f, 0f);
+                lPose = HandPose.Grip;
+                if (!rightBusy)
+                {
+                    rightActive = true;
+                    float tap = Mathf.Abs(Mathf.Sin(Time.time * 7f)) * 0.012f;
+                    rPos = pivot.TransformPoint(new Vector3(0.04f, -0.07f, 0.31f - tap));
+                    rRot = pivot.rotation * Quaternion.Euler(-25f, -25f, 0f);
+                    rPose = HandPose.Point;
+                }
+            }
+            ShowPhone(phone && !leftBusy);
+
             // A hand that isn't doing anything hangs down by your side (out of view unless you look down), swinging
             // as you walk; it only comes up into view to do something. Everyone sees the same.
             Vector3 vel = _controller != null ? _controller.velocity : Vector3.zero;
@@ -246,7 +265,7 @@ namespace BarOwner.Player
                     RPos = right.transform.localPosition, LPos = left.transform.localPosition,
                     REuler = right.transform.localEulerAngles, LEuler = left.transform.localEulerAngles,
                     RPose = (byte)rPose, LPose = (byte)lPose, Visible = visible,
-                    Idle = (byte)((rightActive ? 0 : 1) | (leftActive ? 0 : 2)),
+                    Idle = (byte)((rightActive ? 0 : 1) | (leftActive ? 0 : 2) | (phone && !leftBusy ? 4 : 0)),
                 };
                 _state.Value = s;
             }
@@ -317,6 +336,45 @@ namespace BarOwner.Player
             left.transform.localRotation = Quaternion.Slerp(left.transform.localRotation, Quaternion.Euler(s.LEuler), k);
             right.SetPose((HandPose)s.RPose);
             left.SetPose((HandPose)s.LPose);
+            ShowPhone((s.Idle & 4) != 0);
+        }
+
+        private GameObject _phone;
+
+        /// <summary>A phone in the left hand (made the first time it's needed): a dark slab with a lit screen.</summary>
+        private void ShowPhone(bool on)
+        {
+            if (!on && _phone == null) return;
+            if (_phone == null)
+            {
+                _phone = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                _phone.name = "Phone";
+                Destroy(_phone.GetComponent<Collider>());
+                _phone.transform.SetParent(left.transform, false);
+                // The glove's origin is its grip point and the left palm faces +X: the phone sits in the palm,
+                // long side along the fingers, screen facing out of the palm.
+                _phone.transform.localPosition = new Vector3(0.012f, 0.02f, 0.03f);
+                _phone.transform.localScale = new Vector3(0.012f, 0.075f, 0.15f);
+                var screen = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                screen.name = "Screen";
+                Destroy(screen.GetComponent<Collider>());
+                screen.transform.SetParent(_phone.transform, false);
+                screen.transform.localPosition = new Vector3(0.55f, 0f, 0f);
+                screen.transform.localScale = new Vector3(0.1f, 0.88f, 0.9f);
+                var block = new MaterialPropertyBlock();
+                block.SetColor("_BaseColor", new Color(0.08f, 0.08f, 0.09f));
+                _phone.GetComponent<Renderer>().SetPropertyBlock(block);
+                var lit = new MaterialPropertyBlock();
+                lit.SetColor("_BaseColor", new Color(0.55f, 0.75f, 1f));
+                lit.SetColor("_EmissionColor", new Color(0.3f, 0.45f, 0.7f));
+                screen.GetComponent<Renderer>().SetPropertyBlock(lit);
+                foreach (var r in _phone.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.gameObject.layer = left.gameObject.layer;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            if (_phone.activeSelf != on) _phone.SetActive(on);
         }
 
         /// <summary>An idle hand hanging by your side (world), fingers down, palm in, swinging forward and back.</summary>

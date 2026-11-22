@@ -112,6 +112,32 @@ namespace BarOwner.Bar
             kegObject.Despawn();
         }
 
+        /// <summary>
+        /// SERVER (a porter changing the keg): whatever's plugged in pops out at the pop-out point as a loose keg
+        /// (returned so they can take the empty to the cage), and the keg they brought is plugged in.
+        /// </summary>
+        public Keg ServerSwapIn(float pints)
+        {
+            if (!IsServer) return null;
+            Keg old = null;
+            if (_connected.Value) old = ServerSpawnKeg(line, _pints.Value, popOutPoint != null ? popOutPoint.position : transform.position);
+            _pints.Value = Mathf.Clamp(pints, 0f, Keg.Capacity);
+            _connected.Value = true;
+            return old;
+        }
+
+        /// <summary>SERVER: a loose keg of this line's drink (a porter putting one down they were carrying).</summary>
+        public Keg ServerSpawnKeg(DrinkType drink, float pints, Vector3 at)
+        {
+            if (!IsServer || kegPrefab == null) return null;
+            NetworkObject kegObject = Instantiate(kegPrefab, at, Quaternion.identity);
+            kegObject.DontDestroyWithOwner = true;
+            kegObject.Spawn();
+            var keg = kegObject.GetComponent<Keg>();
+            keg.ServerSetContents(drink, pints);
+            return keg;
+        }
+
         [Rpc(SendTo.Server)]
         private void UnplugRpc(RpcParams rpcParams = default)
         {

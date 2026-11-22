@@ -79,7 +79,7 @@ namespace BarOwner.Staff
     {
         Bartender = 0,
         Bouncer = 1,
-        Porter = 2,  // collects glasses, washes up, racks: never serves
+        Porter = 2,  // back of house: changes kegs, washes up, racks (collects empties if no waiter): never serves
         Cleaner = 3, // mops spills and cleans the toilets; helps with glasses when there's nothing to clean
         Waiter = 4,  // table service: takes orders at the tables and brings the drinks over; runs food
         Chef = 5,    // cooks the food orders in the kitchen
@@ -189,7 +189,8 @@ namespace BarOwner.Staff
         /// <summary>Weekday for a game day (day 1 = Monday).</summary>
         public static int WeekdayOf(int day) => ((day - 1) % 7 + 7) % 7;
 
-        public static StaffData RandomApplicant(Random rng, int id)
+        /// <param name="role">A particular job (a job ad), or 255 for any.</param>
+        public static StaffData RandomApplicant(Random rng, int id, byte role = 255)
         {
             byte Stat() => (byte)rng.Next(1, 6);
             var data = new StaffData
@@ -204,6 +205,7 @@ namespace BarOwner.Staff
                 Personality = (byte)rng.Next(6),
                 Morale = (byte)rng.Next(60, 86),
             };
+            if (role <= (byte)StaffRole.Chef) data.Role = role;
 
             // Days they'd rather have off.
             data.PrefOff = data.Kind switch
