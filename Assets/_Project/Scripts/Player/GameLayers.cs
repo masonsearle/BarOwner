@@ -13,6 +13,9 @@ namespace BarOwner.Player
         public const int NpcIndex = 9;
         public const string PlayerName = "Player";
         public const string NpcName = "NPC";
+        /// <summary>Your own body: hidden from your own camera, but mirrors (and shadows-free cameras) can see it.</summary>
+        public const int OwnBodyIndex = 12;
+        public const string OwnBodyName = "OwnBody";
 
         public static int Player => LayerMask.NameToLayer(PlayerName);
         public static int Npc => LayerMask.NameToLayer(NpcName);

@@ -46,7 +46,14 @@ namespace BarOwner.Player
         {
             // The art's glove and cuff are slots on one mesh; the greybox ones are separate renderers.
             if (art != null) { ArtTint.Tint(art, glove, "Glove"); ArtTint.Tint(art, cuff, "Cuff"); }
-            if (gloveRenderers != null) foreach (var r in gloveRenderers) ArtTint.Tint(r, glove);
+            if (gloveRenderers != null)
+                foreach (var r in gloveRenderers)
+                {
+                    if (r == null || r == art) continue;
+                    // A modelled glove as a plain mesh: glove and cuff slots by name.
+                    if (r.sharedMaterials.Length > 1) { ArtTint.Tint(r, glove, "Glove"); ArtTint.Tint(r, cuff, "Cuff"); }
+                    else ArtTint.Tint(r, glove);
+                }
             if (cuffRenderers != null) foreach (var r in cuffRenderers) ArtTint.Tint(r, cuff);
         }
 

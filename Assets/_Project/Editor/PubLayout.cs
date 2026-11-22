@@ -209,6 +209,8 @@ namespace BarOwner.EditorTools
             Floor(outside, "Pavement_South", -12f, 17f, -9f, -6f, m.Pavement);
             Floor(outside, "Road", -12f, 17f, -14f, -9f, m.Asphalt, top: -0.12f);
             Floor(outside, "Pavement_West", -12f, -9f, -6f, 15f, m.Pavement);
+            // A full-length mirror on the pavement by the side wall, facing the street: see yourself as others do.
+            BuildMirror(outside, new Vector3(-9.35f, 0f, -3f), -90f, m);
             // Your land: grass from the bar room's east wall to the fence (x -1..17, z -6..15). Wall an area in
             // and it becomes a room (RoomBuilder). Behind the building, over the cellar, is concrete.
             Floor(outside, "Land", -1f, 17f, -6f, 15f, m.Grass);

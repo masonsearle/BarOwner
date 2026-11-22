@@ -83,7 +83,7 @@ namespace BarOwner.Player
                 }
                 // Greybox towel and badge until the Kit_ parts come with the player art.
                 bool modelledKit = HasKitArt();
-                if (modelledKit && !IsOwner) BuildBadgeName();
+                if (modelledKit) BuildBadgeName();
                 if (chestKit != null)
                     foreach (var k in chestKit)
                     {
@@ -98,21 +98,28 @@ namespace BarOwner.Player
             if (rightHand != null) hands.AddRange(rightHand.GetComponentsInChildren<Renderer>(true));
             if (leftHand != null) hands.AddRange(leftHand.GetComponentsInChildren<Renderer>(true));
             PlayerOutline.AddTo(hands, outlineMaterial, Color.Lerp(Colour, Color.white, 0.35f), handOutline);
-            if (!IsOwner)
+            var body = new List<Renderer>();
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
-                var body = new List<Renderer>();
+                if (hands.Contains(r) || r.transform.IsChildOf(pivot)) continue;
+                body.Add(r);
+            }
+            PlayerOutline.AddTo(body, outlineMaterial, Colour, bodyOutline);
+            if (IsOwner)
+            {
+                // Your own body goes on the OwnBody layer: your camera doesn't draw it (you see your hands, not the
+                // inside of your head), but a mirror does.
+                int own = LayerMask.NameToLayer(GameLayers.OwnBodyName);
+                if (own < 0) own = GameLayers.OwnBodyIndex;
                 foreach (var r in GetComponentsInChildren<Renderer>(true))
                 {
-                    if (hands.Contains(r) || r.transform.IsChildOf(pivot)) continue;
-                    body.Add(r);
+                    if (r.transform.IsChildOf(pivot)) continue;
+                    r.gameObject.layer = own;
+                    r.shadowCastingMode = ShadowCastingMode.On;
                 }
-                PlayerOutline.AddTo(body, outlineMaterial, Colour, bodyOutline);
-            }
-            else
-            {
-                // Your own body: shadow only (you see your hands, not the inside of your head).
-                foreach (var r in GetComponentsInChildren<Renderer>(true))
-                    if (!r.transform.IsChildOf(pivot)) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+                if (_badgeText != null) _badgeText.gameObject.layer = own;
+                var cam = GetComponent<PlayerMotor>().Camera;
+                if (cam != null) cam.cullingMask &= ~(1 << own);
             }
         }
 

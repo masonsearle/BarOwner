@@ -695,6 +695,7 @@ namespace BarOwner.EditorTools
             Ensure(GameLayers.PlayerIndex, GameLayers.PlayerName);
             Ensure(GameLayers.NpcIndex, GameLayers.NpcName);
             Ensure(BuildHiddenLayerIndex, BuildHiddenLayerName);
+            Ensure(GameLayers.OwnBodyIndex, GameLayers.OwnBodyName);
             tagManager.ApplyModifiedPropertiesWithoutUndo();
             GameLayers.Apply();
         }

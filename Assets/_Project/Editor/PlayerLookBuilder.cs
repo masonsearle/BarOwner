@@ -26,6 +26,47 @@ namespace BarOwner.EditorTools
             return mat;
         }
 
+        /// <summary>A full-length mirror (Building.Mirror): frame, glass showing a flipped camera picture, the camera behind it.</summary>
+        private static void BuildMirror(Transform parent, Vector3 position, float yaw, Palette m)
+        {
+            var root = new GameObject("Mirror");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = position;
+            root.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            // Frame (front faces +Z, the way the mirror looks).
+            Block("Frame_Back", root.transform, new Vector3(0f, 1.1f, -0.03f), new Vector3(0.86f, 1.9f, 0.05f), m.WoodDark);
+            foreach (float x in new[] { -0.4f, 0.4f })
+                Block("Frame_Side", root.transform, new Vector3(x, 1.1f, 0.01f), new Vector3(0.06f, 1.9f, 0.06f), m.Brass);
+            foreach (float y in new[] { 0.18f, 2.02f })
+                Block("Frame_End", root.transform, new Vector3(0f, y, 0.01f), new Vector3(0.86f, 0.06f, 0.06f), m.Brass);
+            Block("Foot", root.transform, new Vector3(0f, 0.03f, 0.05f), new Vector3(0.9f, 0.06f, 0.3f), m.WoodDark);
+
+            var glass = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            glass.name = "Glass";
+            Object.DestroyImmediate(glass.GetComponent<Collider>());
+            glass.transform.SetParent(root.transform, false);
+            glass.transform.localPosition = new Vector3(0f, 1.1f, 0.0f);
+            glass.transform.localRotation = Quaternion.Euler(0f, 180f, 0f); // a quad faces -Z; turn it to face out
+            glass.transform.localScale = new Vector3(0.74f, 1.78f, 1f);
+            var glassRenderer = glass.GetComponent<Renderer>();
+            glassRenderer.sharedMaterial = UnlitMat("MirrorGlass", Color.white);
+            glassRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+            var camGo = new GameObject("MirrorCamera");
+            camGo.transform.SetParent(root.transform, false);
+            camGo.transform.localPosition = new Vector3(0f, 1.25f, 0.02f);
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 62f;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 60f;
+            cam.enabled = false;
+            camGo.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+
+            var mirror = root.AddComponent<Building.Mirror>();
+            SetRef(mirror, "mirrorCamera", cam);
+            SetRef(mirror, "glass", glassRenderer);
+        }
+
         private static void BuildPlayerLook(GameObject root, Transform pivot, GameObject body, GameObject visor, Palette m)
         {
             // ---- hands
@@ -39,6 +80,7 @@ namespace BarOwner.EditorTools
                 var visual = hand.AddComponent<PlayerHandVisual>();
 
                 SkinnedMeshRenderer artMesh = null;
+                Renderer artAny = null;
                 if (art != null)
                 {
                     var source = FindChildDeep(art.transform, isRight ? "PlayerHand_R" : "PlayerHand_L");
@@ -51,12 +93,16 @@ namespace BarOwner.EditorTools
                         piece.localRotation = Quaternion.identity;
                         Object.DestroyImmediate(instance);
                         artMesh = piece.GetComponentInChildren<SkinnedMeshRenderer>();
+                        artAny = piece.GetComponentInChildren<Renderer>();
                         foreach (var r in piece.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
                     }
                 }
-                if (artMesh != null)
+                // The modelled glove replaces the greybox mitten entirely (posed by blend shapes when they imported;
+                // a plain mesh still gets tinted, it just can't change shape).
+                if (artAny != null)
                 {
-                    SetRef(visual, "art", artMesh);
+                    if (artMesh != null) SetRef(visual, "art", artMesh);
+                    SetRefs(visual, "gloveRenderers", artAny);
                     return visual;
                 }
 
