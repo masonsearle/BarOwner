@@ -51,7 +51,9 @@ Shader "BarOwner/PlayerOutline"
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 float3 positionWS = TransformObjectToWorld(input.positionOS.xyz);
                 float3 normalWS = normalize(TransformObjectToWorldNormal(input.normalOS));
-                positionWS += normalWS * _Width;
+                // Thicker with distance (up to 3x at 6 m and beyond) so a player across the pub still reads.
+                float distanceScale = clamp(distance(positionWS, GetCameraPositionWS()) / 2.0, 1.0, 3.0);
+                positionWS += normalWS * _Width * distanceScale;
                 output.positionCS = TransformWorldToHClip(positionWS);
                 return output;
             }

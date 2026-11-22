@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using BarOwner.Characters;
+using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.UI;
 
 namespace BarOwner.Player
 {
@@ -27,10 +29,34 @@ namespace BarOwner.Player
         [SerializeField] private float bodyOutline = 0.012f;
 
         private Transform _head, _chest;
+        private Text _badgeText;
         public Color Colour { get; private set; } = Color.white;
+
+        /// <summary>Your name from the settings menu, on your badge for everyone else.</summary>
+        private readonly NetworkVariable<FixedString32Bytes> _playerName = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public string PlayerName => _playerName.Value.ToString();
+
+        public override void OnNetworkDespawn()
+        {
+            _playerName.OnValueChanged -= OnNameChanged;
+        }
+
+        private void OnNameChanged(FixedString32Bytes previous, FixedString32Bytes current)
+        {
+            if (_badgeText != null) _badgeText.text = current.ToString();
+        }
 
         public override void OnNetworkSpawn()
         {
+            if (IsOwner)
+            {
+                string name = UI.GameSettings.PlayerName;
+                if (string.IsNullOrWhiteSpace(name)) name = "Landlord";
+                if (name.Length > 24) name = name.Substring(0, 24);
+                _playerName.Value = new FixedString32Bytes(name);
+            }
+            _playerName.OnValueChanged += OnNameChanged;
+
             Colour = PlayerColours.For(OwnerClientId);
             var dark = PlayerColours.Dark(Colour);
             if (rightHand != null) rightHand.SetColour(Colour, dark);
@@ -57,6 +83,7 @@ namespace BarOwner.Player
                 }
                 // Greybox towel and badge until the Kit_ parts come with the player art.
                 bool modelledKit = HasKitArt();
+                if (modelledKit && !IsOwner) BuildBadgeName();
                 if (chestKit != null)
                     foreach (var k in chestKit)
                     {
@@ -87,6 +114,60 @@ namespace BarOwner.Player
                 foreach (var r in GetComponentsInChildren<Renderer>(true))
                     if (!r.transform.IsChildOf(pivot)) r.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
             }
+        }
+
+        /// <summary>Your name written on the modelled badge (the art leaves the front face blank for it).</summary>
+        private void BuildBadgeName()
+        {
+            SkinnedMeshRenderer badge = null;
+            foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+                if (smr.name.StartsWith("Kit_") && smr.name.EndsWith("_Badge")) { badge = smr; break; }
+            if (badge == null || _chest == null) return;
+
+            // Where the badge is right now (baked), and its front: the most forward point along the body's facing.
+            var mesh = new Mesh();
+            badge.BakeMesh(mesh); // (unscaled: TransformPoint applies the scale)
+            var verts = mesh.vertices;
+            Object.Destroy(mesh);
+            if (verts.Length == 0) return;
+            Vector3 centre = Vector3.zero;
+            float front = float.MinValue;
+            Vector3 fwd = transform.forward;
+            foreach (var v in verts)
+            {
+                Vector3 w = badge.transform.TransformPoint(v);
+                centre += w;
+                front = Mathf.Max(front, Vector3.Dot(w, fwd));
+            }
+            centre /= verts.Length;
+            centre += fwd * (front - Vector3.Dot(centre, fwd) + 0.002f);
+
+            var go = new GameObject("BadgeName", typeof(RectTransform));
+            go.layer = gameObject.layer;
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var rt = (RectTransform)go.transform;
+            rt.sizeDelta = new Vector2(150f, 60f);
+            rt.position = centre;
+            rt.rotation = Quaternion.LookRotation(-fwd, transform.up); // readable from in front of them
+            rt.localScale = Vector3.one * 0.0005f;                    // 150 x 60 units = 0.075 x 0.03 m
+            rt.SetParent(_chest, true);
+
+            var textGo = new GameObject("Text", typeof(RectTransform));
+            textGo.transform.SetParent(go.transform, false);
+            var trt = (RectTransform)textGo.transform;
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = trt.offsetMax = Vector2.zero;
+            _badgeText = textGo.AddComponent<Text>();
+            _badgeText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _badgeText.alignment = TextAnchor.MiddleCenter;
+            _badgeText.resizeTextForBestFit = true;
+            _badgeText.resizeTextMinSize = 10;
+            _badgeText.resizeTextMaxSize = 44;
+            _badgeText.fontStyle = FontStyle.Bold;
+            _badgeText.color = new Color(0.08f, 0.06f, 0.05f);
+            _badgeText.text = PlayerName;
         }
 
         private bool HasKitArt()
