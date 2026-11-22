@@ -63,13 +63,6 @@ namespace BarOwner.Staff
         public Vector3 DoorCheckPosition => doorCheckSpot != null ? doorCheckSpot.position : SecurityPosition + Vector3.left;
 
         /// <summary>SERVER: is a porter working right now? (Bar staff then leave the glass-collecting to them.)</summary>
-        public bool ServerHasWaiterOnShift()
-        {
-            foreach (var w in _workers)
-                if (w != null && w.IsSpawned && w.Role == StaffRole.Waiter) return true;
-            return false;
-        }
-
         public bool ServerHasPorterOnShift()
         {
             foreach (var w in _workers)
