@@ -229,12 +229,20 @@ namespace BarOwner.EditorTools
             Block("PubSign_Bracket", outside, new Vector3(-9.4f, 3f, -6.4f), new Vector3(0.8f, 0.06f, 0.06f), m.Dark);
             Primitive(PrimitiveType.Cube, "PubSign", outside, new Vector3(-9.6f, 2.55f, -6.4f), new Vector3(0.05f, 0.8f, 0.6f), m.WoodDark, false);
 
-            var moon = new GameObject("Moonlight").AddComponent<Light>();
-            moon.type = LightType.Directional;
-            moon.color = new Color(0.55f, 0.65f, 0.9f);
-            moon.intensity = 0.25f;
-            moon.shadows = LightShadows.Soft;
-            moon.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            // Day and night (Day.DayNightCycle): one directional light that's the sun by day and the moon by night,
+            // a procedural sky, and the street lamp coming on at dusk.
+            var sun = new GameObject("SunMoon").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = new Color(1f, 0.96f, 0.88f);
+            sun.intensity = 1.4f;
+            sun.shadows = LightShadows.Soft;
+            sun.transform.rotation = Quaternion.Euler(55f, 180f, 0f);
+            var cycle = sun.gameObject.AddComponent<DayNightCycle>();
+            SetRef(cycle, "sunMoon", sun);
+            var sky = SkyMaterial();
+            if (sky != null) { SetRef(cycle, "sky", sky); RenderSettings.skybox = sky; }
+            RenderSettings.sun = sun;
+            SetRefs(cycle, "nightLights", streetLight);
 
         }
 
@@ -777,6 +785,25 @@ namespace BarOwner.EditorTools
             t.alignment = TextAnchor.MiddleCenter;
             t.color = Color.white;
             t.text = text;
+        }
+
+        /// <summary>The procedural sky the day/night cycle tints (a Materials asset, so it's in the build).</summary>
+        private static Material SkyMaterial()
+        {
+            const string path = MaterialDir + "/Sky.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat != null) return mat;
+            var shader = Shader.Find("Skybox/Procedural");
+            if (shader == null) { Debug.LogWarning("[BarOwner] Skybox/Procedural shader not found: keeping the default sky."); return null; }
+            mat = new Material(shader);
+            mat.SetFloat("_SunDisk", 2f); // high quality sun disc
+            mat.EnableKeyword("_SUNDISK_HIGH_QUALITY");
+            mat.SetFloat("_SunSize", 0.05f);
+            mat.SetFloat("_AtmosphereThickness", 1f);
+            mat.SetColor("_SkyTint", new Color(0.5f, 0.5f, 0.5f));
+            mat.SetFloat("_Exposure", 1.25f);
+            AssetDatabase.CreateAsset(mat, path);
+            return mat;
         }
 
         private static Light Lamp(Transform parent, string name, Vector3 pos, float intensity, bool shadows, bool warm)

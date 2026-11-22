@@ -180,6 +180,16 @@ namespace BarOwner.Player
                 pos = Reach(camPos, pos);
                 if (useLeft) { lPos = pos; lRot = rot; lPose = pose; leftBusy = true; }
                 else { rPos = pos; rRot = rot; rPose = pose; rightBusy = true; }
+
+                // The other hand holds the glass on the drip tray (or whatever the thing offers) while you work.
+                if (!useLeft && !leftBusy && hold is IHandSupport support && support.TryGetSupportPoint(out var steady)
+                    && Vector3.Distance(camPos, steady) <= maxReach + 0.3f)
+                {
+                    lPos = steady;
+                    lRot = Quaternion.LookRotation(flatF, Vector3.up);
+                    lPose = HandPose.Grip;
+                    leftBusy = true;
+                }
             }
             else
             {

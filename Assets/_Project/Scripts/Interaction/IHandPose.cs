@@ -15,4 +15,13 @@ namespace BarOwner.Interaction
         /// <summary>Where the working hand goes (world space); false = the spot you're looking at.</summary>
         bool TryGetHandPoint(out Vector3 point);
     }
+
+    /// <summary>
+    /// Optional, on a hold-to-use interactable: something for the other hand to hold while the working hand does
+    /// the job (the glass stood on a tap's drip tray). Its centre, world space; false = nothing there.
+    /// </summary>
+    public interface IHandSupport
+    {
+        bool TryGetSupportPoint(out Vector3 point);
+    }
 }
