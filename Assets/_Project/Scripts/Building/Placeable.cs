@@ -46,6 +46,7 @@ namespace BarOwner.Building
         Oven = 35,
         KitchenPass = 36,
         MenuBoard = 37,
+        FoodHatch = 38,   // a serving hatch cut into the kitchen wall: the chef puts plates on it, waiters take them
     }
 
     /// <summary>Where something may go.</summary>
@@ -101,14 +102,15 @@ namespace BarOwner.Building
             FurnitureType.StaffBoard, FurnitureType.OrderBoard, FurnitureType.EventsBoard, FurnitureType.PriceBoard,
             FurnitureType.CatalogueBoard, FurnitureType.UpgradesBoard,
             FurnitureType.KitchenFridge, FurnitureType.Fryer, FurnitureType.Grill, FurnitureType.Oven, FurnitureType.KitchenPass, FurnitureType.MenuBoard,
+            FurnitureType.FoodHatch,
         };
 
         /// <summary>Kitchen kit (M15).</summary>
-        public static bool IsKitchen(FurnitureType type) => type >= FurnitureType.KitchenFridge && type <= FurnitureType.MenuBoard;
+        public static bool IsKitchen(FurnitureType type) => (type >= FurnitureType.KitchenFridge && type <= FurnitureType.MenuBoard) || type == FurnitureType.FoodHatch;
 
         public static PlacementKind Placement(FurnitureType type) => type switch
         {
-            FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.Window or FurnitureType.HalfWall => PlacementKind.Structure,
+            FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.Window or FurnitureType.HalfWall or FurnitureType.FoodHatch => PlacementKind.Structure,
             FurnitureType.BarCounter or FurnitureType.BackBar => PlacementKind.BarPiece,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Glasswasher => PlacementKind.Fixture,
@@ -136,7 +138,7 @@ namespace BarOwner.Building
         public static bool IsBoard(FurnitureType type) => type >= FurnitureType.StaffBoard && type <= FurnitureType.PriceBoard;
 
         /// <summary>Doorways and windows are cut into a wall piece (and bricked back up when sold).</summary>
-        public static bool CutsIntoWall(FurnitureType type) => type == FurnitureType.Doorway || type == FurnitureType.Window;
+        public static bool CutsIntoWall(FurnitureType type) => type == FurnitureType.Doorway || type == FurnitureType.Window || type == FurnitureType.FoodHatch;
 
         /// <summary>Counts as a wall for closing in a room (half walls don't).</summary>
         public static bool EnclosesRoom(FurnitureType type) => type == FurnitureType.Wall || CutsIntoWall(type);
@@ -184,6 +186,7 @@ namespace BarOwner.Building
             FurnitureType.Oven => "Oven",
             FurnitureType.KitchenPass => "Kitchen pass",
             FurnitureType.MenuBoard => "Menu board",
+            FurnitureType.FoodHatch => "Food window",
             _ => "Furniture",
         };
 
@@ -225,6 +228,7 @@ namespace BarOwner.Building
             FurnitureType.Oven => 40000,
             FurnitureType.KitchenPass => 15000,
             FurnitureType.MenuBoard => 3000,
+            FurnitureType.FoodHatch => 12000,
             _ => 0,
         };
 
@@ -258,6 +262,7 @@ namespace BarOwner.Building
             FurnitureType.Oven => "cooks pie & mash",
             FurnitureType.KitchenPass => "ticket rail of food orders; plates wait here for the waiter; bin for burnt food",
             FurnitureType.MenuBoard => "hangs on a wall: food prices and ordering boxes from the cash and carry",
+            FurnitureType.FoodHatch => "cut into the kitchen wall: the chef puts finished plates here and waiters run them out",
             _ => "a surface for drinks",
         };
     }

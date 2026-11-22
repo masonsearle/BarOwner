@@ -22,7 +22,8 @@ namespace BarOwner.Staff
         public const int BoardRows = 3;
 
         /// <summary>How many staff you can employ: 3, or 5 once you've got the office laptop.</summary>
-        public static int MaxStaff => BoardRows + (Building.ExpansionManager.IsUnlocked(Building.ExpansionId.Laptop) ? 2 : 0);
+        /// <summary>No real limit on staff (the noticeboard shows the first few; the laptop and phone show everyone).</summary>
+        public static int MaxStaff => 99;
         public const int ApplicantsPerDay = 6;
         /// <summary>A job ad on the hiring app: this many more applicants, all for the role you asked for.</summary>
         public const int JobAdPence = 2500, JobAdApplicants = 3;
@@ -134,9 +135,7 @@ namespace BarOwner.Staff
         {
             if (_hired.Count >= MaxStaff)
             {
-                DayClock.Instance?.ServerAnnounce(MaxStaff == BoardRows
-                    ? $"No room for more staff ({MaxStaff}/{MaxStaff}). An office laptop would let you manage more."
-                    : $"You've got as many staff as you can manage ({MaxStaff}).", 3.5f);
+                DayClock.Instance?.ServerAnnounce($"You've got as many staff as you can manage ({MaxStaff}).", 3.5f);
                 return;
             }
             int index = IndexOf(_applicants, applicantId);
@@ -381,6 +380,7 @@ namespace BarOwner.Staff
         public void ServerOnDayEnded()
         {
             if (!IsServer) return;
+            TillRegister.ServerBankEveryonesCash(); // anything players are still holding
             ServerUpdateMorale();
             _lateArrivals.Clear();
             int wages = 0;

@@ -182,7 +182,7 @@ namespace BarOwner.Events
                     team = new Team { Name = TeamNames[(_teams.Count + nameRng.Next(TeamNames.Length)) % TeamNames.Length] };
                     _teams[key] = team;
                 }
-                team.Members.Add(c);
+                if (!team.Members.Contains(c)) team.Members.Add(c); // (called again each question: latecomers join in)
             }
             foreach (var t in _teams.Values)
             {
@@ -201,6 +201,7 @@ namespace BarOwner.Events
 
         private void ServerNextQuestion()
         {
+            ServerBuildTeams(); // anyone who's come in since joins their mates' team (or makes their own)
             _number.Value++;
             int pick;
             int tries = 0;
@@ -220,7 +221,10 @@ namespace BarOwner.Events
             foreach (var t in _teams.Values) foreach (var m in t.Members) if (m != null) m.ServerQuizWriting(true);
         }
 
-        /// <summary>Teams settle on an answer partway through the timer (cleverer teams nearer the truth).</summary>
+        /// <summary>
+        /// Teams confer out loud (a guess here and there, cleverer teams guessing nearer the truth) and settle on an
+        /// answer partway through the timer, which one of them calls out.
+        /// </summary>
         private void ServerTeamsThink()
         {
             float elapsed = answerSeconds - TimeLeft;
@@ -229,16 +233,56 @@ namespace BarOwner.Events
                 if (t.Answer >= 0 || elapsed < 3f + (1f - t.Smarts) * 6f) continue;
                 float chance = Mathf.Clamp(t.Smarts + 0.35f - Q.Difficulty * 0.8f, 0.1f, 0.95f);
                 t.Answer = Random.value < chance ? Q.Answer : (Q.Answer + Random.Range(1, 3)) % 3;
+                if (Random.value < 0.6f) Say(t, Pick(Settled), t.Answer);
             }
+            // Conferring: every so often someone on a team that hasn't decided floats a guess.
+            if (Time.time < _nextConfer || _teams.Count == 0) return;
+            _nextConfer = Time.time + Random.Range(0.9f, 1.8f);
+            var undecided = new List<Team>();
+            foreach (var t in _teams.Values) if (t.Answer < 0 && t.Members.Count > 0) undecided.Add(t);
+            if (undecided.Count == 0) return;
+            var team = undecided[Random.Range(0, undecided.Count)];
+            int guess = Random.value < Mathf.Clamp01(team.Smarts + 0.2f - Q.Difficulty * 0.5f) ? Q.Answer : Random.Range(0, 3);
+            Say(team, Pick(team.Members.Count > 1 ? Confer : Alone), guess);
         }
+
+        private float _nextConfer;
+
+        private static readonly string[] Confer = { "Is it {0}?", "I reckon {0}.", "Pretty sure it's {0}.", "No idea... {0}?", "{0}, surely?", "My nan would know. {0}?" };
+        private static readonly string[] Alone = { "Hmm. {0}?", "Going with {0}.", "Must be {0}." };
+        private static readonly string[] Settled = { "Put {0}!", "Write down {0}.", "{0}. Final answer.", "Go on then, {0}." };
+
+        /// <summary>One of the team (at random) says a line with one of the choices in it.</summary>
+        private void Say(Team t, string format, int choice)
+        {
+            var alive = t.Members.FindAll(m => m != null && m.IsSpawned);
+            if (alive.Count == 0) return;
+            var q = Q;
+            if (q.Choices == null || choice < 0 || choice >= q.Choices.Length) return;
+            alive[Random.Range(0, alive.Count)].ServerGameLine(string.Format(format, q.Choices[choice]));
+        }
+
+        private static string Pick(string[] lines) => lines[Random.Range(0, lines.Length)];
 
         private void ServerReveal()
         {
+            int reactions = 0;
             foreach (var t in _teams.Values)
             {
                 if (t.Answer < 0) { float chance = Mathf.Clamp(t.Smarts + 0.2f - Q.Difficulty * 0.8f, 0.1f, 0.9f); t.Answer = Random.value < chance ? Q.Answer : (Q.Answer + 1) % 3; }
-                if (t.Answer == Q.Answer) t.Score++;
+                bool right = t.Answer == Q.Answer;
+                if (right) t.Score++;
                 foreach (var m in t.Members) if (m != null) m.ServerQuizWriting(false);
+                // A cheer or a groan from each table (not all at once in a packed pub).
+                if (reactions < 6 && Random.value < 0.75f)
+                {
+                    var alive = t.Members.FindAll(m => m != null && m.IsSpawned);
+                    if (alive.Count == 0) continue;
+                    reactions++;
+                    string theirs = Q.Choices != null && t.Answer < Q.Choices.Length ? Q.Choices[t.Answer] : "that";
+                    alive[Random.Range(0, alive.Count)].ServerCrowdReact(right,
+                        right ? (Random.value < 0.5f ? "YES! Told you!" : $"{theirs}! Get in!") : (Random.value < 0.5f ? $"Ugh, we put {theirs}." : "I SAID that! Why didn't we put it?"));
+                }
             }
             bool playersRight = _playersAnswer.Value == Q.Answer;
             if (playersRight) _playersScore.Value++;

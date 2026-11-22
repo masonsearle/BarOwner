@@ -64,14 +64,22 @@ namespace BarOwner.Customers
                 var table = PoolTable.ServerFindGame(this);
                 if (table != null && table.ServerJoin(this)) { BeginPool(table); return true; }
             }
-            if (Random.value < 0.35f)
+            if (Random.value < 0.2f)
             {
                 var watch = PoolTable.ServerFindGameToWatch(this);
-                if (watch != null)
+                // A few round the table, not half the pub: about one in eight of whoever's in (at least two).
+                int watching = 0, inPub = 0;
+                foreach (var c in All)
+                {
+                    if (c == null || !c.IsSpawned) continue;
+                    inPub++;
+                    if (c._activity == Activity.WatchPool && c._pool == watch) watching++;
+                }
+                if (watch != null && watching < Mathf.Max(2, inPub / 8))
                 {
                     _activity = Activity.WatchPool;
                     _pool = watch;
-                    _watchUntil = Time.time + Random.Range(25f, 60f);
+                    _watchUntil = Time.time + Random.Range(20f, 45f);
                     MoveTo(watch.WatchSpot(_seed.Value + 137, out _poolFacing));
                     if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? "Ooh, a game on. Let's watch." : "This'll be good.");
                     return true;

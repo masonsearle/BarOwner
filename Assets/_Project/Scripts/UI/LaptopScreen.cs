@@ -322,7 +322,7 @@ namespace BarOwner.UI
             if (m == null) return;
 
             var header = Row(40);
-            AddLabel(header, $"<b>Your staff ({m.Hired.Count}/{StaffManager.MaxStaff})</b>   <size=18>click a day to put them on/off the rota · orange = a day they asked to have off</size>", 1200);
+            AddLabel(header, $"<b>Your staff ({m.Hired.Count})</b>   <size=18>click a day to put them on/off the rota · orange = a day they asked to have off</size>", 1200);
 
             for (int i = 0; i < m.Hired.Count; i++)
             {

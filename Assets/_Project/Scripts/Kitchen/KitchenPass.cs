@@ -20,6 +20,9 @@ namespace BarOwner.Kitchen
         [SerializeField] private Text tickets;
         [SerializeField] private Transform plateSpot;
         [SerializeField] private Transform standSpot;
+        [SerializeField, Tooltip("A food window has a second side (the chef uses whichever side they're on).")] private Transform standSpotBack;
+        [SerializeField, Tooltip("How many plates fit side by side, and how far apart.")] private int plateSlots = 4;
+        [SerializeField] private float plateSpacing = 0.28f;
         [SerializeField] private float useRange = 2.6f;
 
         private readonly StringBuilder _sb = new();
@@ -28,11 +31,19 @@ namespace BarOwner.Kitchen
 
         public Vector3 StandPosition => standSpot != null ? standSpot.position : transform.position - transform.forward * 0.7f;
 
+        /// <summary>The side to stand on coming from <paramref name="from"/> (a food window has two; the pass has one).</summary>
+        public Vector3 StandPositionFor(Vector3 from)
+        {
+            if (standSpotBack == null) return StandPosition;
+            return (standSpotBack.position - from).sqrMagnitude < (StandPosition - from).sqrMagnitude ? standSpotBack.position : StandPosition;
+        }
+
         /// <summary>Where the next plate goes (spread along the shelf).</summary>
         public Vector3 NextPlatePosition()
         {
             Transform t = plateSpot != null ? plateSpot : transform;
-            float x = (_platesPut++ % 4 - 1.5f) * 0.28f;
+            int slots = Mathf.Max(1, plateSlots);
+            float x = (_platesPut++ % slots - (slots - 1) * 0.5f) * plateSpacing;
             return t.position + t.right * x + Vector3.up * 0.05f;
         }
 

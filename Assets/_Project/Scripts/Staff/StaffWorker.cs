@@ -26,7 +26,7 @@ namespace BarOwner.Staff
     {
         private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder,
             ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood, Downtime,
-            KegFetch, KegToSocket, KegToCage }
+            KegFetch, KegToSocket, KegToCage, CalmDown, RingUp }
 
         [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
         [SerializeField, Tooltip("Where Pour_Loop wants them: this far behind the tap, facing it.")] private float pourStandBack = 0.45f;
@@ -53,7 +53,7 @@ namespace BarOwner.Staff
         private readonly NetworkVariable<byte> _work = new(); // what the hands are doing, for the clips (WorkAnim)
         private float _shoveUntil;
 
-        private enum WorkAnim : byte { None, Wash, Mop, Cook, Door, Talk, Smoke }
+        private enum WorkAnim : byte { None, Wash, Mop, Cook, Door, Talk, Smoke, Till, CookFryer, CookGrill, CookOven, CalmDown }
         private float _pourBlend; // SERVER: 0 = where the agent stopped, 1 = in pouring position at the tap
         private Vector3 _pourSpot;
 
@@ -138,7 +138,7 @@ namespace BarOwner.Staff
         public override void OnNetworkDespawn()
         {
             All.Remove(this);
-            if (IsServer) { ReturnGlassToStock(); StopWashing(); DropKitchen(canSpawn: false); }
+            if (IsServer) { ReturnGlassToStock(); StopWashing(); DropKitchen(canSpawn: false); BankCash(); }
             if (IsServer && _manager != null)
             {
                 DropTask();
@@ -207,9 +207,12 @@ namespace BarOwner.Staff
                 {
                     Task.Washing => WorkAnim.Wash,
                     Task.Cleaning => WorkAnim.Mop,
-                    Task.ChefToStation or Task.ChefTakeOut => WorkAnim.Cook,
+                    Task.ChefToStation or Task.ChefTakeOut => CookAnim(_station),
+                    Task.None when _role.Value == StaffRole.Chef => ChefWatchAnim(),
+                    Task.CalmDown when _customer != null && HorizontalDistance(_customer.transform.position) < 2.5f => WorkAnim.CalmDown,
                     Task.None when _role.Value == StaffRole.Bouncer => WorkAnim.Door,
                     Task.Downtime => DowntimeAnim,
+                    Task.RingUp when RingingUp => WorkAnim.Till,
                     _ => WorkAnim.None,
                 };
                 if (_work.Value != (byte)work) _work.Value = (byte)work;
@@ -385,6 +388,26 @@ namespace BarOwner.Staff
                     if (Arrived(0.5f)) NetworkObject.Despawn();
                     break;
 
+                case Task.CalmDown:
+                    if (_customer == null || !_customer.IsSpawned) { SetStatus(""); DropTask(); break; }
+                    if (_customer.IsTroublemaker) { _task = Task.Escorting; SetStatus("Right, that's it. Out."); break; } // too late
+                    if (!_customer.IsArguing) { SetStatus(""); DropTask(); break; } // sorted itself out
+                    if (HorizontalDistance(_customer.transform.position) < 1.7f)
+                    {
+                        FaceTowards(_customer.transform.position - transform.position);
+                        string[] lines = { "Calm it down, you two. Last warning.", "Pack it in or you're out.", "Not in here, lads. Sort it out.", "Oi. Behave." };
+                        SetStatus(lines[Random.Range(0, lines.Length)]);
+                        _customer.ServerCalmedDown();
+                        DropTask();
+                        break;
+                    }
+                    if (Time.time >= _nextRepath)
+                    {
+                        _nextRepath = Time.time + 0.5f;
+                        MoveTo(_customer.transform.position);
+                    }
+                    break;
+
                 case Task.TakeOrder:
                     if (!CustomerStillWaiting()) { DropTask(); break; }
                     if (HorizontalDistance(_customer.transform.position) < 1.4f || Arrived(0.4f))
@@ -396,6 +419,10 @@ namespace BarOwner.Staff
                         SetStatus($"One {Drinks.Name(_order)} for table service");
                         MoveTo(_manager.GlassReturnPositionNear(transform.position));
                     }
+                    break;
+
+                case Task.RingUp:
+                    UpdateRingUp();
                     break;
 
                 case Task.KegFetch:
@@ -426,6 +453,7 @@ namespace BarOwner.Staff
         {
             _nextThinkAt = Time.time + 0.5f;
             if (_data.JobRole == StaffRole.Bouncer) { ThinkBouncer(); return; }
+            if (TryRingUp()) return; // money from the last customer goes in the till first
             if (IsPorter) { ThinkPorter(); return; }
             if (_data.JobRole == StaffRole.Cleaner) { ThinkCleaner(); return; }
             if (IsWaiter) { ThinkWaiter(); return; }
@@ -705,6 +733,24 @@ namespace BarOwner.Staff
                 return;
             }
 
+            // A row brewing somewhere? Go over and calm it down before it turns into trouble.
+            Customer row = null;
+            best = float.MaxValue;
+            foreach (var c in Customer.All)
+            {
+                if (c == null || !c.IsSpawned || !c.IsArguing || _manager.IsCustomerClaimed(c)) continue;
+                float d = HorizontalDistance(c.transform.position);
+                if (d < best) { best = d; row = c; }
+            }
+            if (row != null && _manager.TryClaimCustomer(row))
+            {
+                _customer = row;
+                _task = Task.CalmDown;
+                _nextRepath = 0f;
+                SetStatus("Oi! What's going on here?");
+                return;
+            }
+
             _task = Task.None;
             MoveTo(_manager.SecurityPosition);
             if (Arrived(0.5f))
@@ -827,6 +873,7 @@ namespace BarOwner.Staff
             }
             DropKitchen(canSpawn: true);
             DropKeg();
+            if (_task == Task.RingUp) { BankCash(); _till = null; }
             if (_tap != null) _tap.ServerStopStaffPour(this);
             if (_task == Task.Washing) StopWashing();
             if (_task == Task.Cleaning && _cleanTarget != null) { ClaimedMess.Remove(_cleanTarget); _cleanTarget = null; }
@@ -971,9 +1018,15 @@ namespace BarOwner.Staff
                 WorkAnim.Wash => "Wash_Glass",
                 WorkAnim.Mop => "Mop",
                 WorkAnim.Cook => "Cook_Loop",
+                // Per-station cooking (art pass 3), falling back to the general one.
+                WorkAnim.CookFryer => model.HasClip("Cook_Fryer") ? "Cook_Fryer" : "Cook_Loop",
+                WorkAnim.CookGrill => model.HasClip("Cook_Grill") ? "Cook_Grill" : "Cook_Loop",
+                WorkAnim.CookOven => model.HasClip("Cook_Oven") ? "Cook_Oven" : "Cook_Loop",
+                WorkAnim.CalmDown => model.HasClip("Bouncer_CalmDown") ? "Bouncer_CalmDown" : "Talk_Gesture",
                 WorkAnim.Door => "Bouncer_Stance",
                 WorkAnim.Talk => "Talk_Gesture",
                 WorkAnim.Smoke => model.HasClip("Smoke") ? "Smoke" : null, // (art pass 3)
+                WorkAnim.Till => model.HasClip("Till_Ring") ? "Till_Ring" : null, // (art pass 3)
                 _ => tray ? "Stand_Tray" : null,
             });
             model.SetOverride(Time.time < _shoveUntil ? "Shove" : null);

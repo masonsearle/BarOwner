@@ -35,7 +35,7 @@ namespace BarOwner.Staff
         /// <summary>SERVER, from the idle (Task.None) branch after each Think: count up the idle time and maybe start something.</summary>
         private void ServerIdleTick()
         {
-            if (_task != Task.None || _role.Value == StaffRole.Bouncer) { _idleSince = -1f; return; }
+            if (_task != Task.None || _role.Value == StaffRole.Bouncer || ChefOnTheGo()) { _idleSince = -1f; return; }
             if (_idleSince < 0f)
             {
                 _idleSince = Time.time;
@@ -211,9 +211,19 @@ namespace BarOwner.Staff
             _chatCustomer = null;
         }
 
+        /// <summary>A chef with food on (or orders waiting) never wanders off: it'd burn.</summary>
+        private bool ChefOnTheGo()
+        {
+            if (_role.Value != StaffRole.Chef) return false;
+            foreach (var s in Kitchen.CookingStation.All)
+                if (s != null && s.IsSpawned && s.Dish != Kitchen.DishType.None && (s.Cook == this || s.Cook == null)) return true;
+            return Kitchen.Kitchen.NextDishToCook() != Kitchen.DishType.None;
+        }
+
         /// <summary>Anything this member of staff should be doing instead of chatting?</summary>
         private bool WorkWaiting()
         {
+            if (ChefOnTheGo()) return true;
             var sink = Bar.GlassSink.Instance;
             if (sink != null && sink.Clean <= 2 && sink.Dirty > 0) return true;
             foreach (var c in Customer.All)

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BarOwner.Bar;
 using BarOwner.Building;
+using BarOwner.Kitchen;
 using BarOwner.UI;
 using Unity.Netcode;
 using Unity.Netcode.Components;
@@ -127,6 +128,40 @@ namespace BarOwner.EditorTools
                         box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(1f, h, 0.12f);
                         break;
                     }
+                    case FurnitureType.FoodHatch:
+                    {
+                        // A 1 m wall piece with a serving hatch: an open window (no glass) with a deep steel shelf
+                        // through it at worktop height, a heat lamp above and a bell. The chef puts plates on the
+                        // shelf from the kitchen side; waiters pick them up from the other.
+                        root.AddComponent<NetworkObject>();
+                        const float h = 3.15f, sill = 1.0f, top = 1.85f;
+                        Block("Below", root.transform, new Vector3(0f, sill / 2f, 0f), new Vector3(1f, sill, 0.12f), m.Wallpaper);
+                        Block("Above", root.transform, new Vector3(0f, (top + h) / 2f, 0f), new Vector3(1f, h - top, 0.12f), m.Wallpaper);
+                        foreach (float x in new[] { -0.45f, 0.45f })
+                            Block("Post", root.transform, new Vector3(x, (sill + top) / 2f, 0f), new Vector3(0.1f, top - sill, 0.12f), m.Wallpaper);
+                        Block("Shelf", root.transform, new Vector3(0f, sill + 0.02f, 0f), new Vector3(0.86f, 0.04f, 0.5f), m.Metal);
+                        Primitive(PrimitiveType.Cube, "HeatLamp", root.transform, new Vector3(0f, top - 0.06f, 0f), new Vector3(0.8f, 0.06f, 0.3f), m.Dark, false);
+                        Primitive(PrimitiveType.Cylinder, "Bell", root.transform, new Vector3(0.32f, sill + 0.07f, -0.16f), new Vector3(0.07f, 0.02f, 0.07f), m.Metal, false);
+                        Primitive(PrimitiveType.Cube, "Skirting", root.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.12f, 0.15f), m.WoodDark, false);
+                        ArtSkin(root, "Prop_FoodHatch");
+                        box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(1f, h, 0.12f);
+                        box.isTrigger = true; // the solid parts are the blocks: plates sit on the shelf through the opening
+                        var hatchPlates = Child(root, "PlateSpot", new Vector3(0f, sill + 0.05f, 0f), Quaternion.identity);
+                        var front = Child(root, "StandFront", new Vector3(0f, 0f, -0.75f), Quaternion.identity);
+                        var back = Child(root, "StandBack", new Vector3(0f, 0f, 0.75f), Quaternion.Euler(0f, 180f, 0f));
+                        var hatch = root.AddComponent<KitchenPass>();
+                        var hatchTickets = KitLabel(root, 2.45f, 22);
+                        hatchTickets.alignment = TextAnchor.LowerCenter;
+                        SetRef(hatch, "tickets", hatchTickets);
+                        SetRef(hatch, "plateSpot", hatchPlates);
+                        SetRef(hatch, "standSpot", front);
+                        SetRef(hatch, "standSpotBack", back);
+                        var hso = new SerializedObject(hatch);
+                        hso.FindProperty("plateSlots").intValue = 3;
+                        hso.FindProperty("plateSpacing").floatValue = 0.27f;
+                        hso.ApplyModifiedPropertiesWithoutUndo();
+                        break;
+                    }
                     case FurnitureType.StaffBoard:
                     case FurnitureType.OrderBoard:
                     case FurnitureType.EventsBoard:
@@ -207,12 +242,20 @@ namespace BarOwner.EditorTools
                         BuildTapFixture(root, m, box, type);
                         break;
                     case FurnitureType.Till:
+                    {
+                        // The till faces the staff side (+Z on a counter fixture, the way the staff point is), with a
+                        // cash drawer underneath that pops out when money's rung up (Bar.TillRegister).
+                        root.AddComponent<NetworkObject>();
                         Primitive(PrimitiveType.Cube, "Till", root.transform, new Vector3(0f, 0.125f, 0f), new Vector3(0.38f, 0.25f, 0.3f), m.Dark, false);
-                        Primitive(PrimitiveType.Cube, "Screen", root.transform, new Vector3(0f, 0.3f, -0.05f), new Vector3(0.24f, 0.14f, 0.03f), m.Hazard, false);
-                        ArtSkin(root, "Prop_Till");
+                        Primitive(PrimitiveType.Cube, "Screen", root.transform, new Vector3(0f, 0.3f, 0.05f), new Vector3(0.24f, 0.14f, 0.03f), m.Hazard, false);
+                        ArtSkin(root.transform, "Prop_Till", Vector3.zero, 180f);
+                        var drawerGo = Primitive(PrimitiveType.Cube, "Drawer", root.transform, new Vector3(0f, 0.04f, 0.02f), new Vector3(0.34f, 0.07f, 0.28f), m.Metal, false);
                         box.center = new Vector3(0f, 0.18f, 0f); box.size = new Vector3(0.4f, 0.36f, 0.32f);
                         AddFixture(root, BarFixtureKind.Till);
+                        var register = root.AddComponent<TillRegister>();
+                        SetRef(register, "drawer", drawerGo.transform);
                         break;
+                    }
                     case FurnitureType.GlassRack:
                         root.AddComponent<NetworkObject>();
                         BuildRackFixture(root, m, box, glassPrefab);

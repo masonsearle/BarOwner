@@ -151,7 +151,7 @@ namespace BarOwner.Customers
                 return;
             }
             obj.Despawn();
-            ServerCompleteFood(null);
+            ServerCompleteFood(null, rpcParams.Receive.SenderClientId);
         }
 
         /// <summary>SERVER: a chef or waiter brings the food over.</summary>
@@ -162,7 +162,7 @@ namespace BarOwner.Customers
             return true;
         }
 
-        private void ServerCompleteFood(StaffWorker staff)
+        private void ServerCompleteFood(StaffWorker staff, ulong servedBy = ulong.MaxValue)
         {
             var dish = _food.Value;
             var kitchen = Kitchen.Kitchen.Instance;
@@ -173,7 +173,7 @@ namespace BarOwner.Customers
             if (cheap && waited < FoodPatience * 0.5f && Random.value < (0.2f + 0.4f * _mood.Value) * Traits.Tips)
                 tip = Mathf.Max(20, Mathf.RoundToInt(price * 0.1f / 10f) * 10);
             int skimmed = staff != null ? staff.ServerMaybeSkim(price + tip) : 0;
-            BarTill.Instance?.ServerDeposit(price + tip - skimmed, transform.position + Vector3.up * 2f);
+            ServerPay(price + tip - skimmed, staff, servedBy);
             PubLedger.Instance?.ServerRecordFoodSale(price, tip);
             if (skimmed > 0) PubLedger.Instance?.ServerRecordSkimmed(skimmed);
 

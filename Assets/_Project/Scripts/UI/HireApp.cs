@@ -141,7 +141,7 @@ namespace BarOwner.UI
             var list = Visible(m);
             int role = Filters[_filter].role;
             string roleName = role < 0 ? "staff" : StaffNames.RoleName((StaffRole)role).ToLowerInvariant();
-            _footer.text = m == null ? "" : $"{list.Count} {(list.Count == 1 ? "applicant" : "applicants")} · your team {m.Hired.Count}/{StaffManager.MaxStaff}";
+            _footer.text = m == null ? "" : $"{list.Count} {(list.Count == 1 ? "applicant" : "applicants")} · your team: {m.Hired.Count}";
             _jobAd.GetComponentInChildren<Text>().text = $"Post a job ad for {(role < 0 ? "bar staff" : roleName)}  ({Money.Format(StaffManager.JobAdPence)})";
 
             if (_matchId >= 0) { ShowMatch(m); return; }

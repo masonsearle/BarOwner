@@ -1,4 +1,6 @@
+using BarOwner.Bar;
 using BarOwner.Day;
+using BarOwner.Economy;
 using BarOwner.Player;
 using BarOwner.Staff;
 using UnityEngine;
@@ -8,26 +10,33 @@ using UnityEngine.UI;
 namespace BarOwner.UI
 {
     /// <summary>
-    /// The landlord's phone: P to get it out (or put it away; Esc too). Home screen with three apps:
+    /// The landlord's phone: P to get it out (or put it away; Esc too). A big, clean handset on the right of the
+    /// screen: a lock-screen style home with the time, the till and how many staff are in, and three apps:
     ///  Messages: texts from staff (late, sick, a day off, a pay rise) and your replies;
-    ///  Pintr: swipe through applicants to hire them;
+    ///  pintr: swipe through applicants to hire them;
     ///  Today: who's on today and who isn't.
     /// New texts buzz up a one-line note at the top of the screen even with the phone away, and the Messages icon
     /// carries a red badge. Your hand holds the phone while it's out (PlayerHands), so other players see you on it.
-    /// Made at runtime by LaptopScreen on the HUD canvas (no scene setup).
+    /// Made at runtime by LaptopScreen on the HUD canvas (no scene setup). UI art (icons, font, wallpaper) can be
+    /// swapped in later: see claude/Handover_Art_Pass3.md, section 4.
     /// </summary>
     public class PhoneScreen : MonoBehaviour
     {
         private enum App { Home, Messages, Hire, Today }
 
+        private const float Scale = 1.12f;
+
         private static PhoneScreen _instance;
         public static bool IsOpen => _instance != null && _instance._root != null && _instance._root.gameObject.activeSelf;
 
-        private RectTransform _root, _screen, _home, _todayView;
+        private static readonly Color Ink = new(0.11f, 0.11f, 0.13f);
+
+        private RectTransform _root, _home, _todayView, _back;
         private HireApp _hire;
         private MessagesApp _messages;
-        private Text _clock, _badge, _todayText;
+        private Text _statusClock, _bigClock, _date, _till, _inToday, _todayText;
         private Image _badgeDot;
+        private Text _badge;
         private App _app;
         private int _lastNotifiedId;
         private float _nextTick;
@@ -49,27 +58,36 @@ namespace BarOwner.UI
         private void Build()
         {
             _instance = this;
-            // The phone, bottom right, like you've got it up in front of you.
-            _root = PubUi.Box("Handset", transform, new Vector2(-230f, 395f), new Vector2(440f, 860f), new Vector2(1f, 0f));
-            _root.localScale = Vector3.one * 0.85f;
-            PubUi.FillImg(_root, "Body", PubUi.Hex("#1c1c1e"), PubUi.Rounded, raycast: true);
-            PubUi.FillImg(_root, "Bezel", PubUi.Hex("#0b0b0c"), PubUi.Rounded, 8f);
-            _screen = PubUi.Box("Screen", _root, new Vector2(0f, -6f), new Vector2(HireApp.Width, HireApp.Height + 70f));
-            PubUi.FillImg(_screen, "Wallpaper", PubUi.Hex("#2b2d42"), PubUi.Rounded);
+            // The handset: right of centre, nearly full height, like you've lifted it up to look at it.
+            _root = PubUi.Box("Handset", transform, new Vector2(-300f, 540f), new Vector2(440f, 860f), new Vector2(1f, 0f));
+            _root.localScale = Vector3.one * Scale;
+            PubUi.Img(_root, "Shadow", new Vector2(6f, -10f), new Vector2(450f, 870f), new Color(0f, 0f, 0f, 0.35f), PubUi.Rounded);
+            PubUi.FillImg(_root, "Frame", PubUi.Hex("#3a3a40"), PubUi.Rounded, raycast: true);
+            PubUi.FillImg(_root, "Body", PubUi.Hex("#141417"), PubUi.Rounded, 4f);
 
-            // Status bar.
-            _clock = PubUi.Label(_screen, "12:00", new Vector2(-150f, 357f), new Vector2(100f, 22f), 15, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
-            PubUi.Label(_screen, "BarOwner 5G", new Vector2(110f, 357f), new Vector2(170f, 22f), 13, Color.white, TextAnchor.MiddleRight);
+            var screen = PubUi.Box("Screen", _root, Vector2.zero, new Vector2(HireApp.Width + 12f, 836f));
+            var wall = PubUi.FillImg(screen, "Wallpaper", Color.white);
+            wall.sprite = PubUi.Gradient(PubUi.Hex("#3d2c5e"), PubUi.Hex("#e0726a"));
+            wall.type = Image.Type.Simple;
+            screen.gameObject.AddComponent<RectMask2D>();
 
-            var appArea = PubUi.Box("Apps", _screen, new Vector2(0f, -8f), new Vector2(HireApp.Width, HireApp.Height));
-            BuildHome(appArea);
+            // Status bar and the camera notch.
+            PubUi.Img(screen, "Notch", new Vector2(0f, 400f), new Vector2(110f, 26f), Color.black, PubUi.Rounded);
+            _statusClock = PubUi.Label(screen, "12:00", new Vector2(-150f, 400f), new Vector2(90f, 24f), 16, Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            for (int i = 0; i < 4; i++) PubUi.Img(screen, "Signal", new Vector2(118f + i * 6f, 396f + i * 2f), new Vector2(4f, 6f + i * 4f), Color.white);
+            PubUi.Img(screen, "Battery", new Vector2(165f, 400f), new Vector2(28f, 13f), new Color(1f, 1f, 1f, 0.9f), PubUi.RoundedSmall);
+
+            BuildHome(screen);
+            var appArea = PubUi.Box("Apps", screen, new Vector2(0f, -10f), new Vector2(HireApp.Width, HireApp.Height));
             _messages = MessagesApp.Create(appArea, 1f);
             _hire = HireApp.Create(appArea, 1f, arrowKeys: true);
             BuildToday(appArea);
 
-            // Home button.
-            PubUi.Btn(_root, "", new Vector2(0f, -405f), new Vector2(120f, 10f), new Color(1f, 1f, 1f, 0.6f), Color.white, 10, () => Show(App.Home), sprite: PubUi.RoundedSmall);
-            PubUi.Label(_root, "P / Esc to put away", new Vector2(0f, -388f), new Vector2(300f, 18f), 12, new Color(1f, 1f, 1f, 0.45f), TextAnchor.MiddleCenter);
+            // Back to home: the bar along the bottom, and a "< Home" pill when you're in an app.
+            PubUi.Btn(screen, "", new Vector2(0f, -400f), new Vector2(150f, 8f), new Color(1f, 1f, 1f, 0.85f), Color.white, 10, () => Show(App.Home), sprite: PubUi.RoundedSmall);
+            var back = PubUi.Btn(screen, "<  Home", new Vector2(-140f, 370f), new Vector2(110f, 30f), new Color(0f, 0f, 0f, 0.35f), Color.white, 14, () => Show(App.Home), sprite: PubUi.Rounded);
+            _back = (RectTransform)back.transform;
+            PubUi.Label(_root, "P / Esc to put it away", new Vector2(0f, -452f), new Vector2(300f, 20f), 13, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter);
 
             Show(App.Home);
             _root.gameObject.SetActive(false);
@@ -77,35 +95,53 @@ namespace BarOwner.UI
             if (m != null && m.Texts.Count > 0) _lastNotifiedId = m.Texts[m.Texts.Count - 1].Id;
         }
 
-        private void BuildHome(Transform parent)
+        private void BuildHome(Transform screen)
         {
-            _home = PubUi.Box("Home", parent, Vector2.zero, new Vector2(HireApp.Width, HireApp.Height));
-            PubUi.Label(_home, "<b>The Landlord's Phone</b>", new Vector2(0f, 270f), new Vector2(360f, 40f), 22, Color.white, TextAnchor.MiddleCenter);
+            _home = PubUi.Box("Home", screen, new Vector2(0f, -10f), new Vector2(HireApp.Width, 760f));
 
-            Icon(_home, "Messages", PubUi.Hex("#34c759"), new Vector2(-120f, 150f), () => Show(App.Messages), out _badgeDot, out _badge);
-            Icon(_home, "pintr", PubUi.Hex("#ff5a5f"), new Vector2(0f, 150f), () => Show(App.Hire), out _, out _);
-            Icon(_home, "Today", PubUi.Hex("#0a84ff"), new Vector2(120f, 150f), () => Show(App.Today), out _, out _);
+            // Big clock and date, lock-screen style.
+            _date = PubUi.Label(_home, "", new Vector2(0f, 300f), new Vector2(360f, 26f), 17, new Color(1f, 1f, 1f, 0.85f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            _bigClock = PubUi.Label(_home, "12:00", new Vector2(0f, 240f), new Vector2(360f, 96f), 84, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _bigClock.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-            PubUi.Label(_home, "Swipe right on <color=#ff5a5f>pintr</color> to hire.\nAnswer your staff's texts in Messages.\nToday shows who's in.",
-                new Vector2(0f, -40f), new Vector2(340f, 120f), 15, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter);
+            // Widget: the till and how many staff are in.
+            var widget = PubUi.Img(_home, "Widget", new Vector2(0f, 120f), new Vector2(360f, 96f), new Color(1f, 1f, 1f, 0.18f), PubUi.Rounded);
+            PubUi.Label(widget.transform, "TILL", new Vector2(-90f, 22f), new Vector2(150f, 20f), 12, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            _till = PubUi.Label(widget.transform, "", new Vector2(-90f, -10f), new Vector2(170f, 40f), 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            PubUi.Img(widget.transform, "Divider", Vector2.zero, new Vector2(2f, 62f), new Color(1f, 1f, 1f, 0.25f));
+            PubUi.Label(widget.transform, "STAFF IN", new Vector2(90f, 22f), new Vector2(150f, 20f), 12, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            _inToday = PubUi.Label(widget.transform, "", new Vector2(90f, -10f), new Vector2(170f, 40f), 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            // Apps.
+            Icon(_home, "Messages", "M", PubUi.Hex("#34c759"), new Vector2(-120f, -40f), () => Show(App.Messages), true);
+            Icon(_home, "pintr", "p", PubUi.Hex("#ff5a5f"), new Vector2(0f, -40f), () => Show(App.Hire), false);
+            Icon(_home, "Today", "T", PubUi.Hex("#0a84ff"), new Vector2(120f, -40f), () => Show(App.Today), false);
+
+            // The dock, with a tip.
+            var dock = PubUi.Img(_home, "Dock", new Vector2(0f, -300f), new Vector2(370f, 96f), new Color(1f, 1f, 1f, 0.2f), PubUi.Rounded);
+            PubUi.Label(dock.transform, "Swipe right on <b>pintr</b> to hire  ·  answer texts in <b>Messages</b>", Vector2.zero, new Vector2(340f, 80f), 14,
+                Color.white, TextAnchor.MiddleCenter);
         }
 
-        private static void Icon(Transform parent, string name, Color colour, Vector2 pos, System.Action open, out Image badgeDot, out Text badge)
+        private void Icon(Transform parent, string name, string glyph, Color colour, Vector2 pos, System.Action open, bool badge)
         {
-            var b = PubUi.Btn(parent, "", pos, new Vector2(84f, 84f), colour, Color.white, 14, open, sprite: PubUi.Rounded);
-            PubUi.Label(b.transform, name.Substring(0, 1).ToUpperInvariant(), Vector2.zero, new Vector2(84f, 84f), 40, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            PubUi.Label(parent, name, pos + new Vector2(0f, -58f), new Vector2(110f, 22f), 14, Color.white, TextAnchor.MiddleCenter);
-            badgeDot = PubUi.Img(b.transform, "Badge", new Vector2(36f, 36f), new Vector2(28f, 28f), PubUi.Hex("#ff3b30"), PubUi.Circle);
-            badge = PubUi.Label(badgeDot.transform, "", Vector2.zero, new Vector2(28f, 28f), 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            badgeDot.gameObject.SetActive(false);
+            var b = PubUi.Btn(parent, "", pos, new Vector2(88f, 88f), colour, Color.white, 14, open, sprite: PubUi.Rounded);
+            // A soft highlight across the top half for a bit of depth.
+            PubUi.Img(b.transform, "Sheen", new Vector2(0f, 20f), new Vector2(80f, 40f), new Color(1f, 1f, 1f, 0.16f), PubUi.Rounded);
+            PubUi.Label(b.transform, glyph, new Vector2(0f, 2f), new Vector2(88f, 88f), 44, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            PubUi.Label(parent, name, pos + new Vector2(0f, -62f), new Vector2(120f, 22f), 15, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (!badge) return;
+            _badgeDot = PubUi.Img(b.transform, "Badge", new Vector2(38f, 38f), new Vector2(30f, 30f), PubUi.Hex("#ff3b30"), PubUi.Circle);
+            _badge = PubUi.Label(_badgeDot.transform, "", Vector2.zero, new Vector2(30f, 30f), 15, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            _badgeDot.gameObject.SetActive(false);
         }
 
         private void BuildToday(Transform parent)
         {
             _todayView = PubUi.Box("Today", parent, Vector2.zero, new Vector2(HireApp.Width, HireApp.Height));
             PubUi.FillImg(_todayView, "Background", PubUi.Hex("#f2f2f7"), PubUi.Rounded);
-            PubUi.Label(_todayView, "<b>Today</b>", new Vector2(0f, 312f), new Vector2(360f, 40f), 26, new Color(0.12f, 0.12f, 0.14f));
-            _todayText = PubUi.Label(_todayView, "", new Vector2(0f, -20f), new Vector2(360f, 600f), 15, new Color(0.12f, 0.12f, 0.14f), TextAnchor.UpperLeft);
+            PubUi.Label(_todayView, "<b>Today</b>", new Vector2(0f, 312f), new Vector2(360f, 40f), 26, Ink);
+            _todayText = PubUi.Label(_todayView, "", new Vector2(0f, -20f), new Vector2(360f, 600f), 16, Ink, TextAnchor.UpperLeft);
         }
 
         private void Show(App app)
@@ -115,6 +151,9 @@ namespace BarOwner.UI
             _messages.gameObject.SetActive(app == App.Messages);
             _hire.gameObject.SetActive(app == App.Hire);
             _todayView.gameObject.SetActive(app == App.Today);
+            _back.gameObject.SetActive(app != App.Home);
+            _back.SetAsLastSibling();
+            _nextTick = 0f;
         }
 
         public static void Toggle()
@@ -161,11 +200,27 @@ namespace BarOwner.UI
             _nextTick = Time.unscaledTime + 0.3f;
             Notify();
             var clock = DayClock.Instance;
-            if (_clock != null && clock != null) _clock.text = clock.ClockText;
+            string time = clock != null ? clock.ClockText : "";
+            _statusClock.text = time;
+            _bigClock.text = time;
+            if (clock != null) _date.text = $"{FullDay(StaffNames.WeekdayOf(clock.Day))} · day {clock.Day}";
+            _till.text = BarTill.Instance != null ? Money.Format(BarTill.Instance.Pence) : "-";
+            _inToday.text = StaffInToday();
             int unread = MessagesApp.Unread();
             _badgeDot.gameObject.SetActive(unread > 0);
             _badge.text = unread > 9 ? "9+" : unread.ToString();
             if (IsOpen && _app == App.Today) _todayText.text = TodayText();
+        }
+
+        private static readonly string[] Days = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" };
+
+        private static string FullDay(int weekday) => Days[Mathf.Clamp(weekday, 0, 6)];
+
+        private static string StaffInToday()
+        {
+            int n = 0;
+            foreach (var w in StaffWorker.All) if (w != null && w.IsSpawned) n++;
+            return n.ToString();
         }
 
         /// <summary>A new text: a one-line buzz at the top of the screen, phone out or not.</summary>
@@ -189,14 +244,13 @@ namespace BarOwner.UI
             if (m == null || clock == null) return "";
             int weekday = StaffNames.WeekdayOf(clock.Day);
             var sb = new System.Text.StringBuilder();
-            sb.Append($"<b>{StaffNames.Weekdays[weekday]}, day {clock.Day}</b>\n\n");
-            int on = 0;
+            sb.Append($"<b>{FullDay(weekday)}, day {clock.Day}</b>\n\n");
             foreach (var s in m.Hired)
             {
                 string status;
                 if (s.SickDays > 0) status = "<color=#ef4b4b>off sick</color>";
                 else if (!s.WorksOn(weekday)) status = "<color=#8e8e93>day off</color>";
-                else { status = StaffWorker.IsOnShift(s.Name) ? "<color=#2fbf71>in</color>" : "<color=#ff9f1c>not in (yet)</color>"; on++; }
+                else status = StaffWorker.IsOnShift(s.Name) ? "<color=#2fbf71>in</color>" : "<color=#ff9f1c>not in (yet)</color>";
                 sb.Append($"<b>{s.Name}</b>  <size=13>{StaffNames.RoleName(s.JobRole)}</size>\n    {status}\n");
             }
             if (m.Hired.Count == 0) sb.Append("<i>No staff yet. Hire some on pintr.</i>");

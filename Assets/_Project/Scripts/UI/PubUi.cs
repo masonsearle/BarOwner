@@ -43,6 +43,21 @@ namespace BarOwner.UI
                 new Vector4(border, border, border, border));
         }
 
+        /// <summary>A soft vertical gradient (top colour to bottom colour) as a sprite, for wallpapers.</summary>
+        public static Sprite Gradient(Color top, Color bottom)
+        {
+            const int h = 64;
+            var tex = new Texture2D(2, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < h; y++)
+            {
+                Color c = Color.Lerp(bottom, top, y / (h - 1f));
+                tex.SetPixel(0, y, c);
+                tex.SetPixel(1, y, c);
+            }
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, 2, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
         /// <summary>A new RectTransform at <paramref name="pos"/> (from the anchor, centre by default) of <paramref name="size"/>.</summary>
         public static RectTransform Box(string name, Transform parent, Vector2 pos, Vector2 size, Vector2? anchor = null)
         {

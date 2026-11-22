@@ -1020,14 +1020,25 @@ namespace BarOwner.Customers
 
             bool couple = _groupKind.Value == GroupKind.Couple && partner._groupId.Value == _groupId.Value;
             float heat = (Traits.Rowdiness + partner.Traits.Rowdiness) * 0.5f + (couple ? 0.08f : 0f);
-            bool argue = _drunk.Value > 0.45f && partner._drunk.Value > 0.3f && Random.value < heat * _drunk.Value;
+            // Rows: mostly the drunk and the rowdy, but a sober couple can bicker too.
+            bool argue = (_drunk.Value > 0.35f && partner._drunk.Value > 0.25f && Random.value < heat * _drunk.Value * 1.4f)
+                         || (couple && Random.value < 0.04f);
+            if (Time.time < _calmedUntil || Time.time < partner._calmedUntil) argue = false; // the bouncer's had a word
 
             (string a, string b) = argue ? Chatter.PickArgument()
                 : stranger && !_met.Contains(partner.NetworkObjectId) ? Chatter.PickIntroduction()
                 : Chatter.PickChat(_type.Value, couple);
             if (!argue && !(stranger && !_met.Contains(partner.NetworkObjectId)) && Random.value < 0.25f && Gossip.TryChat(out var ga, out var gb))
                 (a, b) = (ga, gb);
-            if (argue) { ServerAdjustMood(-0.06f); partner.ServerAdjustMood(-0.06f); }
+            if (argue)
+            {
+                ServerAdjustMood(-0.06f);
+                partner.ServerAdjustMood(-0.06f);
+                // A row in progress: a bouncer on shift will come over and calm it down.
+                _arguingUntil = partner._arguingUntil = Time.time + 25f;
+                _arguingWith = partner;
+                partner._arguingWith = this;
+            }
             if (stranger)
             {
                 _met.Add(partner.NetworkObjectId);
@@ -1040,6 +1051,55 @@ namespace BarOwner.Customers
 
             // A heated row between two sloshed people can boil over.
             if (argue && IsSloshed && Random.value < Traits.Rowdiness * 0.5f) StartTrouble();
+        }
+
+        // ---------------------------------------------------------------- paying (server)
+
+        /// <summary>
+        /// SERVER: they hand over the money. With a till built it goes into the hand of whoever served them (a
+        /// player rings it up with E at the till; staff walk over and ring it up); otherwise straight in.
+        /// </summary>
+        private void ServerPay(int pence, StaffWorker staff, ulong servedBy)
+        {
+            if (pence <= 0) return;
+            if (TillRegister.Any)
+            {
+                if (staff != null) { staff.ServerTakeCash(pence); return; }
+                var nm = NetworkManager;
+                if (servedBy != ulong.MaxValue && nm != null && nm.ConnectedClients.TryGetValue(servedBy, out var client) && client.PlayerObject != null)
+                {
+                    var avatar = client.PlayerObject.GetComponent<PlayerAvatar>();
+                    if (avatar != null) { avatar.ServerAddCash(pence); return; }
+                }
+            }
+            BarTill.Instance?.ServerDeposit(pence, transform.position + Vector3.up * 2f);
+        }
+
+        // ---------------------------------------------------------------- rows (server)
+
+        private float _arguingUntil, _calmedUntil;
+        private Customer _arguingWith;
+
+        /// <summary>SERVER: in the middle of a row with someone (a bouncer will come and break it up).</summary>
+        public bool IsArguing => Time.time < _arguingUntil && _state.Value == CustomerState.Drinking;
+
+        /// <summary>SERVER: the bouncer's had a word. The row's over and they won't kick off again for a while.</summary>
+        public void ServerCalmedDown()
+        {
+            if (!IsServer) return;
+            string[] lines = { "Alright, alright...", "He started it!", "Fine. Sorry.", "We're just talking, mate!", "Yeah, OK." };
+            _arguingUntil = 0f;
+            _calmedUntil = Time.time + 150f;
+            ReactRpc(lines[Random.Range(0, lines.Length)]);
+            var other = _arguingWith;
+            _arguingWith = null;
+            if (other != null && other.IsSpawned && other._arguingWith == this)
+            {
+                other._arguingUntil = 0f;
+                other._calmedUntil = Time.time + 150f;
+                other._arguingWith = null;
+                other.SayLater(lines[Random.Range(0, lines.Length)], 1.8f);
+            }
         }
 
         private Customer NearestDrinker(float range, bool mates)
@@ -1196,7 +1256,7 @@ namespace BarOwner.Customers
 
             float fill = glass.Fill;
             glassObject.Despawn(); // it's theirs now; the empty comes back later
-            ServerCompleteServe(wanted, fill, null);
+            ServerCompleteServe(wanted, fill, null, rpcParams.Receive.SenderClientId);
         }
 
         /// <summary>SERVER: a member of staff hands over a pint they poured.</summary>
@@ -1209,7 +1269,7 @@ namespace BarOwner.Customers
         }
 
         /// <summary>SERVER: take payment, then go and sit down with the drink (near their mates if they can).</summary>
-        private void ServerCompleteServe(DrinkType wanted, float fill, StaffWorker staff)
+        private void ServerCompleteServe(DrinkType wanted, float fill, StaffWorker staff, ulong servedBy = ulong.MaxValue)
         {
             var ledger = PubLedger.Instance;
             var traits = Traits;
@@ -1240,7 +1300,7 @@ namespace BarOwner.Customers
             }
 
             int skimmed = staff != null ? staff.ServerMaybeSkim(paid + tip) : 0;
-            BarTill.Instance?.ServerDeposit(paid + tip - skimmed, transform.position + Vector3.up * 2f);
+            ServerPay(paid + tip - skimmed, staff, servedBy);
             ledger?.ServerRecordSale(paid, tip, shortPint);
             if (skimmed > 0) ledger?.ServerRecordSkimmed(skimmed);
             if (Identity.IsUnderage) ledger?.ServerRecordUnderageServed(); // you'd better hope licensing don't find out

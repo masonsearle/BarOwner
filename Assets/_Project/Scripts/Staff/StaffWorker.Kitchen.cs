@@ -108,6 +108,23 @@ namespace BarOwner.Staff
             _task = Task.None;
         }
 
+        /// <summary>The cooking clip for a station (fryer: shaking the basket; grill: flipping; oven: the door and tray).</summary>
+        private static WorkAnim CookAnim(CookingStation station) => station == null ? WorkAnim.Cook : station.Kind switch
+        {
+            StationKind.Fryer => WorkAnim.CookFryer,
+            StationKind.Grill => WorkAnim.CookGrill,
+            _ => WorkAnim.CookOven,
+        };
+
+        /// <summary>A chef stood at a station with their food on it: tending it (not just standing there).</summary>
+        private WorkAnim ChefWatchAnim()
+        {
+            foreach (var s in CookingStation.All)
+                if (s != null && s.IsSpawned && s.Cook == this && s.Dish != DishType.None && HorizontalDistance(s.StandPosition) < 1.0f)
+                    return CookAnim(s);
+            return WorkAnim.None;
+        }
+
         private CookingStation NearestFreeStation(StationKind kind)
         {
             CookingStation found = null;
@@ -147,17 +164,18 @@ namespace BarOwner.Staff
             return found;
         }
 
-        /// <summary>Plated up: leave it on the pass for the waiter, or run it out.</summary>
+        /// <summary>
+        /// Plated up: onto the pass or the food window for the waiters (or the bar staff) to run; the chef stays in
+        /// the kitchen. Only with no pass or window at all do they run it out themselves.
+        /// </summary>
         private void HeadOffWithPlate()
         {
-            bool waiterOn = false;
-            foreach (var w in All) if (w != null && w != this && w.IsSpawned && w.Role == StaffRole.Waiter) { waiterOn = true; break; }
             _pass = NearestPass();
-            if (waiterOn && _pass != null)
+            if (_pass != null)
             {
                 _task = Task.ToPass;
                 SetStatus("Service!");
-                MoveTo(_pass.StandPosition);
+                MoveTo(_pass.StandPositionFor(transform.position));
                 return;
             }
             if (TryClaimFoodCustomer(_foodDish))
@@ -170,7 +188,7 @@ namespace BarOwner.Staff
             if (_pass != null)
             {
                 _task = Task.ToPass;
-                MoveTo(_pass.StandPosition);
+                MoveTo(_pass.StandPositionFor(transform.position));
                 return;
             }
             PutPlateDown();
@@ -271,7 +289,7 @@ namespace BarOwner.Staff
 
                 case Task.ToPass:
                     if (_pass == null || !_pass.IsSpawned) { PutPlateDown(); return; }
-                    if (HorizontalDistance(_pass.StandPosition) < 0.9f || Arrived(0.4f))
+                    if (HorizontalDistance(_pass.StandPositionFor(transform.position)) < 0.9f || Arrived(0.4f))
                     {
                         kitchen.ServerSpawnFood(FoodKind.Plated, _foodDish, 1, _pass.NextPlatePosition(), Quaternion.identity);
                         ClearFood();
@@ -305,7 +323,7 @@ namespace BarOwner.Staff
                         if (!TryClaimFoodCustomer(_foodDish))
                         {
                             _pass = NearestPass();
-                            if (_pass != null) { _task = Task.ToPass; MoveTo(_pass.StandPosition); }
+                            if (_pass != null) { _task = Task.ToPass; MoveTo(_pass.StandPositionFor(transform.position)); }
                             else PutPlateDown();
                         }
                         return;

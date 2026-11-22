@@ -36,9 +36,46 @@ namespace BarOwner.Player
         private readonly NetworkVariable<FixedString32Bytes> _playerName = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public string PlayerName => _playerName.Value.ToString();
 
+        // ---------------------------------------------------------------- cash in hand (server writes)
+
+        /// <summary>
+        /// Money customers have handed you that isn't in the till yet: ring it up at the till (Bar.TillRegister).
+        /// Banked automatically at closing (and if you leave), so it's never lost, but it isn't in the till to spend
+        /// until it's rung up.
+        /// </summary>
+        private readonly NetworkVariable<int> _cashInHand = new();
+        public int CashInHand => _cashInHand.Value;
+        private int _cashShown;
+
+        public void ServerAddCash(int pence)
+        {
+            if (IsServer && pence > 0) _cashInHand.Value += pence;
+        }
+
+        /// <summary>SERVER: hand it all over (to the till); returns how much.</summary>
+        public int ServerTakeCash()
+        {
+            if (!IsServer) return 0;
+            int cash = _cashInHand.Value;
+            _cashInHand.Value = 0;
+            return cash;
+        }
+
+        private void Update()
+        {
+            // Your own screen: a nudge when someone's just handed you money.
+            if (!IsOwner || !IsSpawned) return;
+            int cash = _cashInHand.Value;
+            if (cash > _cashShown)
+                UI.PlayerHUD.ShowLocalMessage($"{Bar.Money.Format(cash)} in your hand: ring it up at the till (E)", 3f);
+            _cashShown = cash;
+        }
+
         public override void OnNetworkDespawn()
         {
             _playerName.OnValueChanged -= OnNameChanged;
+            // Leaving with money in your hand: it goes in the till.
+            if (IsServer && _cashInHand.Value > 0) Economy.BarTill.Instance?.ServerDeposit(_cashInHand.Value, transform.position + Vector3.up * 1.5f);
         }
 
         private void OnNameChanged(FixedString32Bytes previous, FixedString32Bytes current)
