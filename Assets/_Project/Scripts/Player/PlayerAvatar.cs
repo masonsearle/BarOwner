@@ -117,7 +117,10 @@ namespace BarOwner.Player
                     r.gameObject.layer = own;
                     r.shadowCastingMode = ShadowCastingMode.On;
                 }
-                if (_badgeText != null) _badgeText.gameObject.layer = own;
+                // (A world-space canvas draws on its own layer, so the badge's canvas moves too: otherwise your
+                // name floats in front of your eyes.)
+                if (_badgeText != null)
+                    foreach (var t in _badgeText.canvas.rootCanvas.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = own;
                 var cam = GetComponent<PlayerMotor>().Camera;
                 if (cam != null) cam.cullingMask &= ~(1 << own);
             }
