@@ -41,9 +41,9 @@ namespace BarOwner.Customers
         private Bounds navBounds = new(new Vector3(3f, 0f, 2.5f), new Vector3(34f, 14f, 32f));
 
         [Header("Crowd")]
-        [SerializeField] private int maxCustomers = 12;
-        [SerializeField, Tooltip("Seconds between arrivals when it's quiet.")] private float quietInterval = 24f;
-        [SerializeField, Tooltip("Seconds between arrivals at the evening peak.")] private float busyInterval = 8f;
+        [SerializeField, Tooltip("Hard cap on customers in at once (the pub's capacity from its floor area usually bites first).")] private int maxCustomers = 40;
+        [SerializeField, Tooltip("Seconds between arrivals when it's quiet.")] private float quietInterval = 15f;
+        [SerializeField, Tooltip("Seconds between arrivals at the evening peak.")] private float busyInterval = 4.5f;
 
         private readonly List<Customer> _active = new();
         private readonly List<Customer> _queue = new();

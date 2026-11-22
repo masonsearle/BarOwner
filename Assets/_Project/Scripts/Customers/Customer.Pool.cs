@@ -280,8 +280,10 @@ namespace BarOwner.Customers
             bool inHand = _holding.Value != DrinkType.None && !HandsBusy && !GlassPutDown;
             if (heldPint != null && heldPint.activeSelf != inHand) heldPint.SetActive(inHand);
 
-            bool posing = PoolPosing;
-            if (heldCue != null && heldCue.activeSelf != posing) heldCue.SetActive(posing);
+            // The cue's in their hand while they wait; lining up and striking, the table's cue lies along the shot
+            // instead (PoolTable.UpdateNpcCue), so it's on the line whatever the clip does with the hands.
+            bool cueInHand = _pose.Value == PoseCue;
+            if (heldCue != null && heldCue.activeSelf != cueInHand) heldCue.SetActive(cueInHand);
             // Pool_Wait holds the cue upright with its butt on the floor: slide it down the hand.
             if (model != null && heldCue != null) model.SetHeldOffset(heldCue.transform, _pose.Value == PoseCue ? new Vector3(0f, -0.70f, 0f) : Vector3.zero);
             // The dart's in the hand while lining up; it leaves on the throw.

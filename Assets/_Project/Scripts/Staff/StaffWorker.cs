@@ -16,7 +16,8 @@ namespace BarOwner.Staff
     ///         show for everyone, the glass in their hand fills, the keg drains) → carry it over
     ///         → hand it across the bar.
     ///  clear: walk out to an empty glass on the customer side, pick it up, take it back to the rack.
-    ///  idle:  wait behind the bar.
+    ///  idle:  wait behind the bar; after a while, chat to a colleague or a customer, or go out for a smoke
+    ///         (StaffWorker.Downtime).
     /// Staff can't change kegs: a dry tap stops them and they shout for a player.
     /// SERVER runs the brain; clients see movement, name tag, status and the glass in hand.
     /// </summary>
@@ -24,7 +25,7 @@ namespace BarOwner.Staff
     public partial class StaffWorker : NetworkBehaviour, BarOwner.Interaction.ITalkable
     {
         private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder,
-            ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood }
+            ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood, Downtime }
 
         [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
         [SerializeField, Tooltip("Where Pour_Loop wants them: this far behind the tap, facing it.")] private float pourStandBack = 0.45f;
@@ -51,7 +52,7 @@ namespace BarOwner.Staff
         private readonly NetworkVariable<byte> _work = new(); // what the hands are doing, for the clips (WorkAnim)
         private float _shoveUntil;
 
-        private enum WorkAnim : byte { None, Wash, Mop, Cook, Door }
+        private enum WorkAnim : byte { None, Wash, Mop, Cook, Door, Talk, Smoke }
         private float _pourBlend; // SERVER: 0 = where the agent stopped, 1 = in pouring position at the tap
         private Vector3 _pourSpot;
 
@@ -200,6 +201,7 @@ namespace BarOwner.Staff
                     Task.Cleaning => WorkAnim.Mop,
                     Task.ChefToStation or Task.ChefTakeOut => WorkAnim.Cook,
                     Task.None when _role.Value == StaffRole.Bouncer => WorkAnim.Door,
+                    Task.Downtime => DowntimeAnim,
                     _ => WorkAnim.None,
                 };
                 if (_work.Value != (byte)work) _work.Value = (byte)work;
@@ -210,7 +212,11 @@ namespace BarOwner.Staff
             switch (_task)
             {
                 case Task.None:
-                    if (Time.time >= _nextThinkAt) Think();
+                    if (Time.time >= _nextThinkAt) { Think(); ServerIdleTick(); }
+                    break;
+
+                case Task.Downtime:
+                    UpdateDowntime();
                     break;
 
                 case Task.FetchGlass:
@@ -443,6 +449,9 @@ namespace BarOwner.Staff
 
             if (dry != DrinkType.None) ShoutDryKeg(dry);
             if (best != null && !haveGlasses) SetStatus("No clean glasses! Washing up...");
+
+            // 1b) A plate of food sat on the side (the pass, a table, the bar) and nobody to run it: take it over.
+            if (!_manager.ServerHasWaiterOnShift() && TryRunFood()) return;
 
             // 2) Clean glasses waiting on the drainer: put them on the rack.
             if (TryRackCleanGlass()) return;
@@ -787,6 +796,12 @@ namespace BarOwner.Staff
 
         private void DropTask()
         {
+            if (_task == Task.Downtime)
+            {
+                var mate = _chatMate;
+                ClearDowntime();
+                if (mate != null && mate._chatMate == this) { mate.ClearDowntime(); mate._task = Task.None; }
+            }
             DropKitchen(canSpawn: true);
             if (_tap != null) _tap.ServerStopStaffPour(this);
             if (_task == Task.Washing) StopWashing();
@@ -933,6 +948,8 @@ namespace BarOwner.Staff
                 WorkAnim.Mop => "Mop",
                 WorkAnim.Cook => "Cook_Loop",
                 WorkAnim.Door => "Bouncer_Stance",
+                WorkAnim.Talk => "Talk_Gesture",
+                WorkAnim.Smoke => model.HasClip("Smoke") ? "Smoke" : null, // (art pass 3)
                 _ => tray ? "Stand_Tray" : null,
             });
             model.SetOverride(Time.time < _shoveUntil ? "Shove" : null);

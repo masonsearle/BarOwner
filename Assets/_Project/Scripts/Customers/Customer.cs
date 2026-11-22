@@ -1340,8 +1340,36 @@ namespace BarOwner.Customers
             RefreshVisuals();
         }
 
+        private Kitchen.DishType _shownFood;
+
+        // ---------------------------------------------------------------- order highlight (local player only)
+
+        private readonly List<Renderer> _orderOutline = new();
+        private bool _orderOutlineBuilt;
+
+        /// <summary>
+        /// Your screen only (Player.OrderHighlight): an outline round them while you carry what they ordered. The
+        /// outline copies are made the first time and just switched on and off after that.
+        /// </summary>
+        public void SetOrderHighlight(bool on, Material outline, Color colour, float width)
+        {
+            if (on && !_orderOutlineBuilt && outline != null)
+            {
+                _orderOutlineBuilt = true;
+                var source = new List<Renderer>();
+                var root = model != null ? model.transform : transform;
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                    if (r.name != "Outline" && (r is SkinnedMeshRenderer || r is MeshRenderer) && r.GetComponentInParent<Canvas>() == null) source.Add(r);
+                Player.PlayerOutline.AddTo(source, outline, colour, width);
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                    if (r.name == "Outline") _orderOutline.Add(r);
+            }
+            foreach (var r in _orderOutline) if (r != null) r.enabled = on;
+        }
+
         private void ClientTick()
         {
+            if (_food.Value != _shownFood) RefreshVisuals(); // ordered / got their food: update the label
             if (_reactionUntil > 0f && Time.time >= _reactionUntil)
             {
                 _reactionUntil = 0f;
@@ -1408,8 +1436,10 @@ namespace BarOwner.Customers
         {
             bool reacting = _reactionUntil > 0f;
             bool ordering = WantsServing;
+            bool waitingFood = _food.Value != Kitchen.DishType.None;
+            _shownFood = _food.Value;
 
-            if (speechRoot != null) speechRoot.SetActive(reacting || ordering);
+            if (speechRoot != null) speechRoot.SetActive(reacting || ordering || waitingFood);
             if (!reacting && ordering && speech != null)
             {
                 string drink = Drinks.Name(_wants.Value);
@@ -1417,6 +1447,8 @@ namespace BarOwner.Customers
                     : IsSloshed ? $"Pinta {drink}... *hic*"
                     : $"Pint of {drink}, please!";
             }
+            else if (!reacting && waitingFood && speech != null)
+                speech.text = $"Waiting for: {Kitchen.Dishes.Name(_food.Value)}"; // so you know whose plate is whose
 
             if (patienceRoot != null)
                 patienceRoot.SetActive(_state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable);

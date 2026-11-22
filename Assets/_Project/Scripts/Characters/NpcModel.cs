@@ -315,16 +315,37 @@ namespace BarOwner.Characters
         private void ApplyBulk()
         {
             if (_active == null) return;
+            // If any clothing being worn can't bulk up with the body, the body would swell through it (the female
+            // bouncer jacket looked like no clothes at all): keep everyone at normal size instead.
+            float bulk = _bulk;
+            if (bulk > 0f)
+                foreach (var smr in _active.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+                {
+                    string n = smr.name;
+                    bool covers = n.StartsWith("Top_") || n.StartsWith("Bouncer_") || n.StartsWith("Staff_") || n.StartsWith("Chef_")
+                                  || n.StartsWith("Band_") || n.StartsWith("Kit_") || n.StartsWith("Bottom_");
+                    if (covers && smr.sharedMesh != null && BulkIndex(smr.sharedMesh) < 0)
+                    {
+                        bulk = 0f;
+                        break;
+                    }
+                }
             foreach (var smr in _active.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mesh = smr.sharedMesh;
                 if (mesh == null || mesh.blendShapeCount == 0) continue;
-                int i = mesh.GetBlendShapeIndex("Bulk");
-                if (i < 0)
-                    for (int k = 0; k < mesh.blendShapeCount; k++)
-                        if (mesh.GetBlendShapeName(k).EndsWith("Bulk")) { i = k; break; }
-                if (i >= 0) smr.SetBlendShapeWeight(i, _bulk);
+                int i = BulkIndex(mesh);
+                if (i >= 0) smr.SetBlendShapeWeight(i, bulk);
             }
+        }
+
+        private static int BulkIndex(Mesh mesh)
+        {
+            int i = mesh.GetBlendShapeIndex("Bulk");
+            if (i < 0)
+                for (int k = 0; k < mesh.blendShapeCount; k++)
+                    if (mesh.GetBlendShapeName(k).EndsWith("Bulk")) return k;
+            return i;
         }
 
         private void Wear(string part, Color? tint)

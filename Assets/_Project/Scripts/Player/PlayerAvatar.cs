@@ -105,6 +105,8 @@ namespace BarOwner.Player
                 body.Add(r);
             }
             PlayerOutline.AddTo(body, outlineMaterial, Colour, bodyOutline);
+            if (IsOwner && outlineMaterial != null)
+                gameObject.AddComponent<OrderHighlight>().Init(GetComponent<PlayerInteractor>(), outlineMaterial, Colour);
             if (IsOwner)
             {
                 // Your own body goes on the OwnBody layer: your camera doesn't draw it (you see your hands, not the

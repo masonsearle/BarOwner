@@ -69,6 +69,7 @@ namespace BarOwner.Games.Pool
             _wasMyTurn = myTurn;
 
             UpdateStrikeVisual();
+            UpdateNpcCue();
             if (!Minigame.IsOwnedBy(this)) return;
             if (_state.Value == PoolState.Idle || _state.Value == PoolState.Waiting) { LeaveMinigame(); return; }
 
@@ -186,7 +187,7 @@ namespace BarOwner.Games.Pool
         private void ShowAimVisuals(bool on)
         {
             bool striking = Time.time - _strikeAt < 0.35f;
-            if (cueStick != null) cueStick.gameObject.SetActive(on || striking);
+            if (cueStick != null) cueStick.gameObject.SetActive(on || striking || _npcCue);
             if (aimLine != null) aimLine.enabled = on;
             if (targetLine != null && !on) targetLine.enabled = false;
         }
@@ -224,6 +225,44 @@ namespace BarOwner.Games.Pool
         }
 
         private Vector2 _strikeStart;
+        private bool _npcCue;
+
+        /// <summary>
+        /// A customer lining up a shot (everyone sees it): the table's real cue lies along the line of their shot, tip
+        /// just behind the white, with slow practice strokes, so they look like they're actually cueing (the cue in
+        /// their hand is put away while they aim). The strike itself is UpdateStrikeVisual.
+        /// </summary>
+        private void UpdateNpcCue()
+        {
+            bool wasShown = _npcCue;
+            _npcCue = false;
+            if (cueStick == null || balls == null || balls.Length <= PoolRules.Cue) return;
+            bool playerAiming = Minigame.IsOwnedBy(this) && _view == View.Aim;
+            if (playerAiming || Time.time - _strikeAt < 0.35f) return; // the player's own aim, or the strike, has the cue
+            Vector3 white = BallWorld(PoolRules.Cue);
+            Customer shooter = null;
+            foreach (var c in Customer.All)
+            {
+                if (c == null || !c.IsSpawned || !c.IsLiningUpPoolShot) continue;
+                Vector3 d = c.transform.position - white;
+                d.y = 0f;
+                if (d.magnitude < 2.6f) { shooter = c; break; }
+            }
+            if (shooter == null)
+            {
+                if (wasShown) cueStick.gameObject.SetActive(false);
+                return;
+            }
+            Vector3 dir = shooter.transform.forward;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) return;
+            dir.Normalize();
+            float stroke = (Mathf.Sin(Time.time * 3.2f + shooter.NetworkObjectId % 7) * 0.5f + 0.5f) * 0.1f;
+            Vector3 tip = white - dir * (PoolRules.BallRadius + 0.02f + stroke) + Vector3.up * 0.004f;
+            cueStick.SetPositionAndRotation(tip, Quaternion.LookRotation(Quaternion.AngleAxis(4f, Vector3.Cross(Vector3.up, dir)) * dir));
+            cueStick.gameObject.SetActive(true);
+            _npcCue = true;
+        }
 
         // ---------------------------------------------------------------- the other shots
 
