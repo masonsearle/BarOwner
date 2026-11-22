@@ -5,13 +5,12 @@ using UnityEngine;
 namespace BarOwner.Player
 {
     /// <summary>
-    /// The player's floating hands (no arms). The owner works out where they go every frame: resting low in view
-    /// with a walking bob and a lag when you look round; gripping whatever you're carrying (both hands on a heavy
-    /// thing like a keg); pulling a tap handle, scrubbing a spill, squeezing the sink sprayer or pressing whatever
+    /// The player's floating hands (no arms). The owner works out where they go every frame: hanging by your side
+    /// (out of view) when they're doing nothing, swinging as you walk; gripping whatever you're carrying with one
+    /// hand (both hands on a heavy thing like a keg); pulling a tap handle, scrubbing a spill, squeezing the sink sprayer or pressing whatever
     /// you hold [E] on; a quick poke when you use something, a fling when you throw, a wave when you start
-    /// a chat. Both hands hang under the camera pivot, so other players see them where you're really using them;
-    /// a hand that's doing nothing drops down by your side for them (swinging as you walk). The pose goes to them
-    /// about 15 times a second.
+    /// a chat. Both hands hang under the camera pivot and everyone sees them exactly where you have them. The pose
+    /// goes to them about 15 times a second.
     /// </summary>
     [RequireComponent(typeof(PlayerMotor))]
     public class PlayerHands : NetworkBehaviour
@@ -28,13 +27,12 @@ namespace BarOwner.Player
         [SerializeField] private float sendRate = 15f;
         [SerializeField, Tooltip("Where an idle hand hangs for everyone else (right hand; from your feet).")]
         private Vector3 sideRight = new(0.3f, 0.82f, 0.04f);
-        [SerializeField, Tooltip("Seconds a hand has been doing nothing before it drops to your side.")] private float dropAfter = 0.5f;
 
         public struct HandsState : INetworkSerializable
         {
             public Vector3 RPos, LPos, REuler, LEuler;
             public byte RPose, LPose;
-            public byte Idle; // bit 0 right hand, bit 1 left: doing nothing (others see it at your side)
+            public byte Idle; // bit 0 right hand, bit 1 left: doing nothing (hanging at your side)
             public bool Visible;
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
@@ -58,10 +56,6 @@ namespace BarOwner.Player
         private Grabbable _boundsFor;
         private Bounds _heldBounds;
         private Vector3 _heldBoundsOffset;
-        // Everyone else's view of this player: how long each hand has been idle, how far it has dropped to the
-        // side, and the walk swing.
-        private float _rIdleFor, _lIdleFor, _rDrop, _lDrop, _swingPhase, _remoteSpeed;
-        private Vector3 _lastRootPos;
 
         private void Awake()
         {
@@ -209,6 +203,13 @@ namespace BarOwner.Player
                 lPose = HandPose.Flat;
             }
 
+            // A hand that isn't doing anything hangs down by your side (out of view unless you look down), swinging
+            // as you walk; it only comes up into view to do something. Everyone sees the same.
+            Vector3 vel = _controller != null ? _controller.velocity : Vector3.zero;
+            float swing = Mathf.Sin(_bobPhase * 0.5f) * Mathf.Clamp01(new Vector2(vel.x, vel.z).magnitude / 3.5f);
+            if (!rightActive) { var side = Side(1f, swing); rPos = side.pos; rRot = side.rot; }
+            if (!leftActive) { var side = Side(-1f, -swing); lPos = side.pos; lRot = side.rot; }
+
             Move(right.transform, rPos, rRot);
             Move(left.transform, lPos, lRot);
             right.SetPose(rPose);
@@ -286,36 +287,16 @@ namespace BarOwner.Player
         {
             var s = _state.Value;
             SetVisible(s.Visible);
-            float dt = Time.deltaTime;
-
-            // How fast they're walking (from how far the body moved), for the arm swing.
-            Vector3 root = transform.position;
-            if (dt > 0f)
-            {
-                Vector3 moved = root - _lastRootPos;
-                float speed = new Vector2(moved.x, moved.z).magnitude / dt;
-                _remoteSpeed = Mathf.Lerp(_remoteSpeed, speed > 10f ? 0f : speed, 1f - Mathf.Exp(-8f * dt));
-            }
-            _lastRootPos = root;
-            float walk = Mathf.Clamp01(_remoteSpeed / 3.5f);
-            _swingPhase += dt * (2f + _remoteSpeed * 1.8f);
-
-            // A hand that's been doing nothing for a moment drops down by their side and swings as they walk;
-            // as soon as it does something it comes back up to where they're really holding it.
-            _rIdleFor = (s.Idle & 1) != 0 ? _rIdleFor + dt : 0f;
-            _lIdleFor = (s.Idle & 2) != 0 ? _lIdleFor + dt : 0f;
-            _rDrop = Mathf.MoveTowards(_rDrop, _rIdleFor > dropAfter ? 1f : 0f, dt * (_rIdleFor > dropAfter ? 2.5f : 6f));
-            _lDrop = Mathf.MoveTowards(_lDrop, _lIdleFor > dropAfter ? 1f : 0f, dt * (_lIdleFor > dropAfter ? 2.5f : 6f));
-            float swing = Mathf.Sin(_swingPhase) * walk;
-
-            float k = 1f - Mathf.Exp(-15f * dt);
-            Place(right.transform, s.RPos, s.REuler, Side(1f, swing), Mathf.SmoothStep(0f, 1f, _rDrop), k);
-            Place(left.transform, s.LPos, s.LEuler, Side(-1f, -swing), Mathf.SmoothStep(0f, 1f, _lDrop), k);
+            float k = 1f - Mathf.Exp(-15f * Time.deltaTime);
+            right.transform.localPosition = Vector3.Lerp(right.transform.localPosition, s.RPos, k);
+            left.transform.localPosition = Vector3.Lerp(left.transform.localPosition, s.LPos, k);
+            right.transform.localRotation = Quaternion.Slerp(right.transform.localRotation, Quaternion.Euler(s.REuler), k);
+            left.transform.localRotation = Quaternion.Slerp(left.transform.localRotation, Quaternion.Euler(s.LEuler), k);
             right.SetPose((HandPose)s.RPose);
             left.SetPose((HandPose)s.LPose);
         }
 
-        /// <summary>An idle hand hanging by their side (world), fingers down, palm in, swinging forward and back.</summary>
+        /// <summary>An idle hand hanging by your side (world), fingers down, palm in, swinging forward and back.</summary>
         private (Vector3 pos, Quaternion rot) Side(float side, float swing)
         {
             Vector3 local = new(sideRight.x * side, sideRight.y + Mathf.Abs(swing) * 0.03f, sideRight.z + swing * 0.12f);
@@ -324,13 +305,6 @@ namespace BarOwner.Player
             return (pos, rot);
         }
 
-        private void Place(Transform hand, Vector3 netPos, Vector3 netEuler, (Vector3 pos, Quaternion rot) side, float drop, float k)
-        {
-            Vector3 targetPos = Vector3.Lerp(netPos, pivot.InverseTransformPoint(side.pos), drop);
-            Quaternion targetRot = Quaternion.Slerp(Quaternion.Euler(netEuler), Quaternion.Inverse(pivot.rotation) * side.rot, drop);
-            hand.localPosition = Vector3.Lerp(hand.localPosition, targetPos, k);
-            hand.localRotation = Quaternion.Slerp(hand.localRotation, targetRot, k);
-        }
 
         private void SetVisible(bool on)
         {
