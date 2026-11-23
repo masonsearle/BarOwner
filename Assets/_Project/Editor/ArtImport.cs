@@ -92,6 +92,22 @@ namespace BarOwner.EditorTools
         }
 
         /// <summary>Smoothness and metallic by material name (the look pass's suggested values).</summary>
+        /// <summary>Bump to make Unity re-import every model this processes (after a fix to how clips are cleaned up).</summary>
+        public override uint GetVersion() => 2;
+
+        /// <summary>
+        /// Character clips: keep only the Humanoid muscle curves. Blender keys the rig object itself (NPC_*_Rig, with
+        /// its raw export scale of 100) in every action; on a Humanoid that comes through as plain Transform animation
+        /// and blows the skeleton up 100× at runtime (people walking about hundreds of metres up: invisible).
+        /// </summary>
+        private void OnPostprocessAnimation(GameObject root, AnimationClip clip)
+        {
+            if (!IsCharacter) return;
+            foreach (var binding in AnimationUtility.GetCurveBindings(clip))
+                if (binding.type == typeof(Transform))
+                    AnimationUtility.SetEditorCurve(clip, binding, null);
+        }
+
         private void OnPostprocessMaterial(Material material)
         {
             if (!(IsCharacter || IsProp)) return;

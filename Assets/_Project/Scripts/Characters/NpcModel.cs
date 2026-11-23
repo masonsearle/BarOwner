@@ -488,6 +488,13 @@ namespace BarOwner.Characters
             var cam = Camera.main;
             sb.AppendLine($"camera={(cam != null ? cam.name : "none")} mask={(cam != null ? cam.cullingMask : 0)} pos={(cam != null ? cam.transform.position : Vector3.zero)}");
             if (_animator != null) sb.AppendLine($"animator avatar={(_animator.avatar != null ? _animator.avatar.name : "none")} valid={(_animator.avatar != null && _animator.avatar.isValid)} human={_animator.isHuman} controller={(_animator.runtimeAnimatorController != null ? _animator.runtimeAnimatorController.name : "none")}");
+            foreach (Transform child in _active.transform)
+                sb.AppendLine($"  child {child.name}: localScale={child.localScale} lossyScale={child.lossyScale} localPos={child.localPosition}");
+            if (_animator != null)
+            {
+                var info = _animator.GetCurrentAnimatorClipInfo(0);
+                sb.AppendLine($"  playing: {(info.Length > 0 && info[0].clip != null ? info[0].clip.name : "nothing")}");
+            }
             foreach (var r in _active.GetComponentsInChildren<Renderer>(true))
             {
                 var smr = r as SkinnedMeshRenderer;
