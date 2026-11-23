@@ -182,13 +182,15 @@ namespace BarOwner.Customers
             // Never more in than the place holds (see PubCapacity): the rest go elsewhere.
             if (!accepting || _active.Count >= Mathf.Min(maxCustomers, PubCapacity.Capacity) || Time.time < _nextSpawnAt) return;
 
-            SpawnArrival(clock.Hour);
+            int party = SpawnArrival(clock.Hour);
             // Word gets around: a 5-star pub draws customers ~2.5x as often as a 0-star dive.
             float reputation = PubLedger.Instance != null ? PubLedger.Instance.Reputation : 1f;
             float popularity = Mathf.Lerp(1.5f, 0.6f, reputation / 5f);
             if (Atmosphere.Instance != null) popularity *= Mathf.Lerp(1f, 0.8f, Atmosphere.Instance.Normalised);
             if (EventSchedule.Instance != null) popularity *= ThemeNights.ArrivalIntervalMultiplier(EventSchedule.Instance.Tonight);
-            _nextSpawnAt = Time.time + ArrivalInterval(clock.Hour) * popularity * Random.Range(0.7f, 1.3f);
+            // A party of four takes a bit longer to be followed by the next lot than someone on their own.
+            float partyGap = Mathf.Lerp(1f, party, 0.6f);
+            _nextSpawnAt = Time.time + ArrivalInterval(clock.Hour) * popularity * partyGap * Random.Range(0.7f, 1.3f);
         }
 
         /// <summary>Quiet afternoon, lunchtime bump, busy evening.</summary>
@@ -205,49 +207,107 @@ namespace BarOwner.Customers
         }
 
         /// <summary>Someone (or a couple, or a gang of mates) walks in.</summary>
-        private void SpawnArrival(float hour)
+        private int SpawnArrival(float hour)
         {
             var night = EventSchedule.Instance != null ? EventSchedule.Instance.Tonight : ThemeNight.None;
             var book = RegularsBook.Instance;
 
             // A regular popping in, maybe bringing one of their mates from the pub.
             var regular = book != null ? book.PickVisitor(hour, night) : null;
+            // Room left for a party (counting anyone already on their way in behind their mates).
+            int room = Mathf.Min(maxCustomers, PubCapacity.Capacity) - _active.Count - _pendingArrivals.Count;
+            bool evening = hour >= 17f;
+
             if (regular != null)
             {
-                var friend = book.PickFriendOf(regular, 0.4f);
-                int gid = friend != null ? _nextGroupId++ : 0;
-                SpawnOne((CustomerType)regular.type, regular, gid, GroupKind.Mates, 0, 0);
-                if (friend != null) QueueArrival((CustomerType)friend.type, friend, gid, GroupKind.Mates, 0, 1.2f);
-                return;
+                var rType = (CustomerType)regular.type;
+                // With one of their mates from the pub...
+                var friend = room >= 2 ? book.PickFriendOf(regular, 0.6f) : null;
+                if (friend != null)
+                {
+                    int gid = _nextGroupId++;
+                    SpawnOne(rType, regular, gid, GroupKind.Mates, 0, 0);
+                    QueueArrival((CustomerType)friend.type, friend, gid, GroupKind.Mates, 0, 1.2f);
+                    if (room >= 3 && Random.value < 0.3f) { QueueArrival(rType, null, gid, GroupKind.Mates, 0, 2.3f); return 3; }
+                    return 2;
+                }
+                // ...or with their other half, or a mate or two nobody's met yet; plenty still pop in on their own.
+                float roll = Random.value;
+                if (room >= 2 && roll < 0.25f)
+                {
+                    int gid = _nextGroupId++;
+                    SpawnOne(rType, regular, gid, GroupKind.Couple, 0, 0);
+                    QueueArrival(rType, null, gid, GroupKind.Couple, 0, 1.0f);
+                    return 2;
+                }
+                if (room >= 2 && roll < 0.25f + MatesChance(rType, evening) * 0.6f)
+                {
+                    int gid = _nextGroupId++;
+                    SpawnOne(rType, regular, gid, GroupKind.Mates, 0, 0);
+                    int extra = Mathf.Min(room - 1, Random.Range(1, 3));
+                    for (int i = 1; i <= extra; i++) QueueArrival(rType, null, gid, GroupKind.Mates, 0, 1.1f * i);
+                    return 1 + extra;
+                }
+                SpawnOne(rType, regular, 0, GroupKind.None, 0, 0);
+                return 1;
             }
 
             var type = CustomerTypes.Pick(hour, night);
-            int room = maxCustomers - _active.Count;
-            float evening = hour >= 17f ? 1f : 0.5f;
+            float r = Random.value;
+            float couple = CoupleChance(type);
 
-            // Couples: most types, any time.
-            if (room >= 2 && type != CustomerType.Lad && Random.value < 0.18f)
+            // Couples: pensioners and locals most of all, lads never.
+            if (room >= 2 && r < couple)
             {
                 int gid = _nextGroupId++;
                 int first = Random.Range(int.MinValue, int.MaxValue);
                 SpawnOne(type, null, gid, GroupKind.Couple, 0, first);
                 bool married = type == CustomerType.Pensioner || type == CustomerType.Local ? Random.value < 0.6f : Random.value < 0.2f;
                 QueueArrival(type, null, gid, GroupKind.Couple, married ? first : 0, 1.0f);
-                return;
+                return 2;
             }
 
-            // Mates: lads, students, sports fans and office workers come mob-handed in the evening.
-            bool sociable = type is CustomerType.Lad or CustomerType.Student or CustomerType.SportsFan or CustomerType.OfficeWorker;
-            if (room >= 3 && sociable && Random.value < 0.3f * evening)
+            // Mates: lads, students, sports fans and office workers come mob-handed (bigger groups in the evening);
+            // locals and pensioners now and then come in with a pal or two.
+            if (room >= 2 && r < couple + MatesChance(type, evening))
             {
+                bool sociable = type is CustomerType.Lad or CustomerType.Student or CustomerType.SportsFan or CustomerType.OfficeWorker;
+                int size = sociable ? Random.Range(2, evening ? 6 : 4) : Random.Range(2, 4);
+                size = Mathf.Min(room, size);
                 int gid = _nextGroupId++;
-                int size = Mathf.Min(room, Random.Range(2, 5));
                 SpawnOne(type, null, gid, GroupKind.Mates, 0, Random.Range(int.MinValue, int.MaxValue));
                 for (int i = 1; i < size; i++) QueueArrival(type, null, gid, GroupKind.Mates, 0, 1.1f * i);
-                return;
+                return size;
             }
 
             SpawnOne(type, null, 0, GroupKind.None, 0, Random.Range(int.MinValue, int.MaxValue));
+            return 1;
+        }
+
+        /// <summary>How likely someone of this type is to come in as half of a couple.</summary>
+        private static float CoupleChance(CustomerType type) => type switch
+        {
+            CustomerType.Pensioner => 0.45f,
+            CustomerType.Local => 0.3f,
+            CustomerType.OfficeWorker => 0.2f,
+            CustomerType.Student => 0.2f,
+            CustomerType.SportsFan => 0.08f,
+            _ => 0f, // lads
+        };
+
+        /// <summary>How likely someone of this type is to come in with a group of mates.</summary>
+        private static float MatesChance(CustomerType type, bool evening)
+        {
+            float c = type switch
+            {
+                CustomerType.Lad => 0.7f,
+                CustomerType.SportsFan => 0.65f,
+                CustomerType.Student => 0.6f,
+                CustomerType.OfficeWorker => 0.5f,
+                CustomerType.Local => 0.3f,
+                _ => 0.25f, // pensioners
+            };
+            return evening ? c : c * 0.6f;
         }
 
         private void QueueArrival(CustomerType type, RegularsBook.Regular regular, int groupId, GroupKind kind, int surnameSeed, float delay) =>
