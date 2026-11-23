@@ -48,6 +48,8 @@ namespace BarOwner.EditorTools
                 importer.importBlendShapes = true;
                 importer.addCollider = false;
                 importer.importAnimation = true;
+                // Unit check (see OnPostprocessModel): "cm" means this export came out in centimetres.
+                importer.globalScale = importer.userData == CentimetreExport ? 0.01f : 1f;
             }
             else if (IsProp)
             {
@@ -93,7 +95,42 @@ namespace BarOwner.EditorTools
 
         /// <summary>Smoothness and metallic by material name (the look pass's suggested values).</summary>
         /// <summary>Bump to make Unity re-import every model this processes (after a fix to how clips are cleaned up).</summary>
-        public override uint GetVersion() => 2;
+        public override uint GetVersion() => 3;
+
+        private const string CentimetreExport = "cm";
+
+        /// <summary>
+        /// Character unit check. The art pass 4 export wrote the characters in centimetres with a unit scale of 1
+        /// (the rig object scaled 100, bones and meshes in cm), so Unity read a 170 m tall person: every NPC was there
+        /// but drawn hundreds of metres up. A person should be 1-2.5 m tall, so if the skinned meshes come out
+        /// 100× too big (or, after the fix, 100× too small because a later export is in metres again), the importer
+        /// flips the model's Scale Factor and re-imports. Works either way the art is exported.
+        /// </summary>
+        private void OnPostprocessModel(GameObject root)
+        {
+            if (!IsCharacter || assetImporter is not ModelImporter importer) return;
+            float height = 0f;
+            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (smr.sharedMesh == null) continue;
+                var b = smr.sharedMesh.bounds;
+                height = Mathf.Max(height, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) * smr.transform.lossyScale.x);
+            }
+            if (height <= 0f) return;
+            bool cm = importer.userData == CentimetreExport;
+            string want = null;
+            if (!cm && height > 20f) want = CentimetreExport;      // 100× too big: centimetre export
+            else if (cm && height < 0.2f) want = "";               // 100× too small: export is back in metres
+            if (want == null) return;
+            string path = assetPath;
+            Debug.Log($"[ArtImport] {path}: character is {height:0.##} units tall; switching Scale Factor to {(want == CentimetreExport ? "0.01" : "1")} and re-importing.");
+            EditorApplication.delayCall += () =>
+            {
+                if (AssetImporter.GetAtPath(path) is not ModelImporter mi) return;
+                mi.userData = want;
+                mi.SaveAndReimport();
+            };
+        }
 
         /// <summary>
         /// Character clips: keep only the Humanoid muscle curves. Blender keys the rig object itself (NPC_*_Rig, with
