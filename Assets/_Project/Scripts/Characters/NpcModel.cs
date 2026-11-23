@@ -108,6 +108,12 @@ namespace BarOwner.Characters
             _rightHand = FindDeep(want.transform, "Socket_RightHand") ?? FindDeep(want.transform, "RightHand");
             _leftHand = FindDeep(want.transform, "Socket_LeftHand") ?? FindDeep(want.transform, "LeftHand");
 
+            // The rig root's imported scale: some exports animate it (Blender keys the armature object), which would
+            // blow the skeleton up; LateUpdate puts it back every frame before the mesh is skinned.
+            _rigRoot = null;
+            foreach (Transform child in want.transform)
+                if (child.name.EndsWith("_Rig")) { _rigRoot = child; _rigScale = child.localScale; break; }
+
             _parts.Clear();
             _body = null;
             foreach (var smr in want.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -488,8 +494,9 @@ namespace BarOwner.Characters
             var cam = Camera.main;
             sb.AppendLine($"camera={(cam != null ? cam.name : "none")} mask={(cam != null ? cam.cullingMask : 0)} pos={(cam != null ? cam.transform.position : Vector3.zero)}");
             if (_animator != null) sb.AppendLine($"animator avatar={(_animator.avatar != null ? _animator.avatar.name : "none")} valid={(_animator.avatar != null && _animator.avatar.isValid)} human={_animator.isHuman} controller={(_animator.runtimeAnimatorController != null ? _animator.runtimeAnimatorController.name : "none")}");
+            sb.AppendLine($"  rig root {(_rigRoot != null ? _rigRoot.name : "none")} imported scale={_rigScale} now={(_rigRoot != null ? _rigRoot.localScale : Vector3.zero)}");
             foreach (Transform child in _active.transform)
-                sb.AppendLine($"  child {child.name}: localScale={child.localScale} lossyScale={child.lossyScale} localPos={child.localPosition}");
+                if (child.name.EndsWith("_Rig")) sb.AppendLine($"  child {child.name}: localScale={child.localScale} lossyScale={child.lossyScale} localPos={child.localPosition}");
             if (_animator != null)
             {
                 var info = _animator.GetCurrentAnimatorClipInfo(0);
@@ -591,8 +598,12 @@ namespace BarOwner.Characters
             _blink = Find("Blink"); _sleepy = Find("Sleepy"); _smile = Find("Smile"); _frown = Find("Frown"); _open = Find("Open");
         }
 
+        private Transform _rigRoot;
+        private Vector3 _rigScale = Vector3.one;
+
         private void LateUpdate()
         {
+            if (_rigRoot != null && _rigRoot.localScale != _rigScale) _rigRoot.localScale = _rigScale;
             CollapseArms();
             foreach (var (item, offset) in _followers)
             {
