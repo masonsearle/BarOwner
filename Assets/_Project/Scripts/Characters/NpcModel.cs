@@ -477,6 +477,8 @@ namespace BarOwner.Characters
         private void MaybeReport()
         {
             if (_reported || _active == null) return;
+            // Players' own bodies are meant to be hidden from their own camera: report a customer or staff instead.
+            if (GetComponentInParent<Player.PlayerAvatar>() != null) return;
             if (_reportAt < 0f) { _reportAt = Time.time + 3f; return; }
             if (Time.time < _reportAt) return;
             _reported = true;
@@ -498,7 +500,7 @@ namespace BarOwner.Characters
             }
             try
             {
-                string path = System.IO.Path.Combine(Application.dataPath, "..", "Logs", "npc_debug.txt");
+                string path = System.IO.Path.Combine(Application.dataPath, "..", "Logs", "npc_debug_npc.txt");
                 System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
                 System.IO.File.WriteAllText(path, sb.ToString());
                 Debug.Log($"[NPC debug] written to {path}");
