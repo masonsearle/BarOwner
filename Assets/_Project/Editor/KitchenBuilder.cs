@@ -164,6 +164,26 @@ namespace BarOwner.EditorTools
                     SetRef(station, "foodRenderer", foodGo.GetComponent<Renderer>());
                     SetRef(station, "smoke", smoke);
                     SetRef(station, "label", KitLabel(root, 1.55f));
+                    // Modelled food while it cooks (art pass 3), one per dish this station does, where the food sits.
+                    var dishVisuals = new Object[5];
+                    Vector3 foodAt = kind == StationKind.Oven ? new Vector3(0f, 0.45f, -0.25f) : kind == StationKind.Grill ? new Vector3(0f, 0.93f, 0f) : new Vector3(0f, 0.95f, -0.1f);
+                    foreach (var dish in new[] { DishType.Chips, DishType.FishAndChips, DishType.Burger, DishType.PieAndMash })
+                    {
+                        if (Dishes.Station(dish) != kind) continue;
+                        string prop = dish switch
+                        {
+                            DishType.Chips => "Prop_Cooking_Chips", DishType.FishAndChips => "Prop_Cooking_Fish",
+                            DishType.Burger => "Prop_Cooking_Burger", _ => "Prop_Cooking_Pie",
+                        };
+                        var holder = new GameObject(prop.Replace("Prop_", ""));
+                        holder.transform.SetParent(root.transform, false);
+                        holder.transform.localPosition = foodAt;
+                        if (ArtSkin(holder.transform, prop, Vector3.zero, 0f) == null) { Object.DestroyImmediate(holder); continue; }
+                        foreach (var r in holder.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                        holder.SetActive(false);
+                        dishVisuals[(int)dish] = holder;
+                    }
+                    SetRefs(station, "dishVisuals", dishVisuals);
                     break;
                 }
                 case FurnitureType.KitchenPass:

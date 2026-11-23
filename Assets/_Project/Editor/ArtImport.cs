@@ -8,14 +8,19 @@ namespace BarOwner.EditorTools
     /// - Art/Characters: Humanoid rig with its own avatar, blend shapes on; the male file's clips loop with root
     ///   rotation / height / position baked into the pose (no root motion: the NavMeshAgent moves them).
     /// - Art/Props: no generated colliders (the prefabs keep their own), no animation.
+    /// - Everything (look pass): the exported normals are used as they are (smooth shading with hard edges), tangents
+    ///   are MikkTSpace, materials come from the FBX with their embedded textures (tiling), and smoothness/metallic are
+    ///   set by material name (FBX doesn't carry them reliably).
+    /// - Art/UI: PNGs import as UI sprites (full size, no mipmaps).
     /// </summary>
     public class ArtImport : AssetPostprocessor
     {
         public const string CharactersDir = "Assets/_Project/Art/Characters";
         public const string PropsDir = "Assets/_Project/Art/Props";
+        public const string UiDir = "Assets/_Project/Art/UI";
 
         /// <summary>Clips that play once (the code holds the pose for about the clip's length). Everything else loops.</summary>
-        public static readonly string[] OneShotClips = { "Pool_Shoot", "Darts_Throw", "Shove" };
+        public static readonly string[] OneShotClips = { "Pool_Shoot", "Darts_Throw", "Shove", "Take_Cash", "Pay_Cash", "Plate_Up" };
 
         private bool IsCharacter => assetPath.StartsWith(CharactersDir + "/") && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
         private bool IsProp => assetPath.StartsWith(PropsDir + "/") && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
@@ -23,6 +28,13 @@ namespace BarOwner.EditorTools
         private void OnPreprocessModel()
         {
             if (assetImporter is not ModelImporter importer) return;
+            if (IsCharacter || IsProp)
+            {
+                // Look pass: keep the exported smooth/hard-edge normals; textures tile (box-projected UVs).
+                importer.importNormals = ModelImporterNormals.Import;
+                importer.importTangents = ModelImporterTangents.CalculateMikk;
+                importer.materialImportMode = ModelImporterMaterialImportMode.ImportViaMaterialDescription;
+            }
             if (IsCharacter)
             {
                 importer.animationType = ModelImporterAnimationType.Human;
@@ -45,10 +57,11 @@ namespace BarOwner.EditorTools
         private void OnPreprocessAnimation()
         {
             if (!IsCharacter || assetImporter is not ModelImporter importer) return;
-            // Only set the clip list up the first time, so tweaks made in the Inspector afterwards stick.
-            if (importer.clipAnimations != null && importer.clipAnimations.Length > 0) return;
             var clips = importer.defaultClipAnimations;
             if (clips == null || clips.Length == 0) return;
+            // Set the clip list up the first time, and again whenever the FBX has gained or lost clips (a new art
+            // pass); otherwise leave it, so tweaks made in the Inspector stick.
+            if (importer.clipAnimations != null && importer.clipAnimations.Length > 0 && SameClips(importer.clipAnimations, clips)) return;
             foreach (var clip in clips)
             {
                 string n = clip.name.Contains("|") ? clip.name.Substring(clip.name.LastIndexOf('|') + 1) : clip.name;
@@ -64,6 +77,56 @@ namespace BarOwner.EditorTools
             importer.clipAnimations = clips;
         }
 
+        private static bool SameClips(ModelImporterClipAnimation[] a, ModelImporterClipAnimation[] b)
+        {
+            if (a.Length != b.Length) return false;
+            var names = new System.Collections.Generic.HashSet<string>();
+            foreach (var c in a) names.Add(c.name);
+            foreach (var c in b) if (!names.Contains(c.name)) return false;
+            return true;
+        }
+
+        /// <summary>Smoothness and metallic by material name (the look pass's suggested values).</summary>
+        private void OnPostprocessMaterial(Material material)
+        {
+            if (!(IsCharacter || IsProp)) return;
+            string n = material.name;
+            bool Has(params string[] words) { foreach (var w in words) if (n.IndexOf(w, System.StringComparison.OrdinalIgnoreCase) >= 0) return true; return false; }
+            float? metallic = null, smooth = null;
+            if (Has("Steel", "Chrome")) { metallic = 1f; smooth = 0.6f; }
+            else if (Has("Brass")) { metallic = 1f; smooth = 0.5f; }
+            else if (Has("CastIron", "GrillPlate")) { metallic = 0.6f; smooth = 0.3f; }
+            else if (Has("Ceramic", "Plate", "PoolBall")) smooth = 0.7f;
+            else if (Has("Glass")) smooth = 0.9f;
+            else if (Has("Leather", "Tolex")) smooth = 0.35f;
+            else if (Has("Wood", "BarTop")) smooth = 0.3f;
+            else if (Has("Fabric", "Felt", "Skin", "Hair")) smooth = 0.15f;
+            if (metallic.HasValue && material.HasProperty("_Metallic")) material.SetFloat("_Metallic", metallic.Value);
+            if (smooth.HasValue && material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smooth.Value);
+        }
+
+        private void OnPreprocessTexture()
+        {
+            if (assetImporter is not TextureImporter tex) return;
+            if (assetPath.StartsWith(UiDir + "/"))
+            {
+                tex.textureType = TextureImporterType.Sprite;
+                tex.spriteImportMode = SpriteImportMode.Single;
+                tex.mipmapEnabled = false;
+                tex.alphaIsTransparency = true;
+                tex.sRGBTexture = true;
+                tex.maxTextureSize = 4096;
+                tex.wrapMode = TextureWrapMode.Clamp;
+            }
+            else if (assetPath.StartsWith("Assets/_Project/Art/Characters/") || assetPath.StartsWith("Assets/_Project/Art/Props/")
+                     || assetPath.StartsWith("Assets/_Project/Art/Textures/"))
+            {
+                // The look-pass detail maps tile across the box-projected UVs.
+                tex.sRGBTexture = true;
+                tex.wrapMode = TextureWrapMode.Repeat;
+            }
+        }
+
         /// <summary>Re-import any character/prop file that came in before these settings existed.</summary>
         public static void EnsureImported()
         {
@@ -77,9 +140,11 @@ namespace BarOwner.EditorTools
                     bool character = path.StartsWith(CharactersDir + "/");
                     bool wrong = character
                         ? importer.animationType != ModelImporterAnimationType.Human || importer.optimizeGameObjects
-                          || (importer.importAnimation && importer.clipAnimations.Length == 0 && importer.defaultClipAnimations.Length > 0)
+                          || (importer.importAnimation && importer.defaultClipAnimations.Length > 0
+                              && (importer.clipAnimations.Length == 0 || !SameClips(importer.clipAnimations, importer.defaultClipAnimations)))
                         : importer.addCollider || importer.animationType != ModelImporterAnimationType.None
                           || (path.Contains("Player_Hands") && !importer.importBlendShapes);
+                    wrong |= importer.importNormals != ModelImporterNormals.Import;
                     if (wrong) AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
                 }
             }

@@ -126,6 +126,10 @@ namespace BarOwner.EditorTools
             SetRef(hands, "pivot", pivot);
             SetRef(hands, "right", right);
             SetRef(hands, "left", left);
+            var phoneArt = ArtAsset("Prop_Phone");
+            if (phoneArt != null) SetRef(hands, "phonePrefab", phoneArt);
+            var noteArt = ArtAsset("Prop_CashNote");
+            if (noteArt != null) SetRef(hands, "cashNotePrefab", noteArt);
 
             // ---- body for everyone else: the NPC rig (armless at runtime), or the greybox capsule
             var visualRoot = new GameObject("Avatar").transform;

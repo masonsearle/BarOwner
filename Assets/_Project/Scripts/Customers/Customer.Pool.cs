@@ -18,6 +18,10 @@ namespace BarOwner.Customers
 
         public const byte PoseNone = 0, PoseCue = 1, PoseAim = 2, PoseShoot = 3, PoseCheer = 4, PoseGroan = 5;
         public const byte PoseWashHands = 11; // at the hand basin after the loo
+        public const byte PosePay = 12;       // handing a note over the bar (pulse)
+        public const byte PoseArgue = 13;     // in a row (held while it lasts)
+        public const byte PoseConfer = 14;    // whispering an answer to the quiz team (pulse)
+        private byte _poseAfter;              // what a pay/confer pulse goes back to (writing quiz answers)
         private readonly NetworkVariable<byte> _pose = new();
 
         /// <summary>Where they've put their pint down to play (zero = still in their hand).</summary>
@@ -200,8 +204,33 @@ namespace BarOwner.Customers
         private void ServerPoseTick()
         {
             // Pulses (a strike, a throw, a cheer) end on their own; held poses are ended by whatever set them.
-            bool pulse = _pose.Value == PoseCheer || _pose.Value == PoseGroan || _pose.Value == 7 || (_pose.Value == PoseShoot && _activity != Activity.Pool);
-            if (pulse && Time.time > _poseUntil) _pose.Value = _activity == Activity.Pool ? PoseCue : PoseNone;
+            bool pulse = _pose.Value == PoseCheer || _pose.Value == PoseGroan || _pose.Value == 7 || (_pose.Value == PoseShoot && _activity != Activity.Pool)
+                         || _pose.Value == PosePay || _pose.Value == PoseConfer;
+            if (pulse && Time.time > _poseUntil)
+            {
+                _pose.Value = _activity == Activity.Pool ? PoseCue : _poseAfter;
+                _poseAfter = PoseNone;
+            }
+            // A row: jabbing fingers while it lasts (standing only; seated they just shout).
+            if (_pose.Value == PoseNone && IsArguing && !IsSeatedAtTable && _seatKind.Value == 0) _pose.Value = PoseArgue;
+            else if (_pose.Value == PoseArgue && !IsArguing) _pose.Value = PoseNone;
+        }
+
+        /// <summary>SERVER: a short clip (paying, conferring) over whatever they were doing, then back to it.</summary>
+        private void ServerPulsePose(byte pose, float seconds)
+        {
+            if (_activity != Activity.None) return; // playing a game: leave them be
+            byte now = _pose.Value;
+            if (now != PoseNone && now != PoseQuizWrite && now != PoseArgue) return;
+            _poseAfter = now == PoseArgue ? PoseNone : now;
+            _pose.Value = pose;
+            _poseUntil = Time.time + seconds;
+        }
+
+        /// <summary>SERVER (QuizNight): they've just floated a guess to their team.</summary>
+        public void ServerQuizConfer()
+        {
+            if (IsSeatedAtTable) ServerPulsePose(PoseConfer, 2.1f);
         }
 
         // ---------------------------------------------------------------- the pint while they play (server)
@@ -310,7 +339,10 @@ namespace BarOwner.Customers
                 PoseDance => "Dance",
                 PoseSing => "Sing",
                 PoseQuizWrite => "Quiz_Write",
-                PoseWashHands => model.HasClip("Wash_Hands") ? "Wash_Hands" : "Wash_Glass", // (the washing-up clip until the art lands)
+                PoseWashHands => model.HasClip("Wash_Hands") ? "Wash_Hands" : "Wash_Glass",
+                PosePay => "Pay_Cash",
+                PoseArgue => "Argue",
+                PoseConfer => "Quiz_Confer",
                 _ => null,
             });
         }

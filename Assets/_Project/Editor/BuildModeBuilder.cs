@@ -244,16 +244,18 @@ namespace BarOwner.EditorTools
                     case FurnitureType.Till:
                     {
                         // The till faces the staff side (+Z on a counter fixture, the way the staff point is), with a
-                        // cash drawer underneath that pops out when money's rung up (Bar.TillRegister).
+                        // cash drawer underneath that pops out when money's rung up (Bar.TillRegister). The art (pass 3)
+                        // faces +Z itself and has its own Drawer child.
                         root.AddComponent<NetworkObject>();
                         Primitive(PrimitiveType.Cube, "Till", root.transform, new Vector3(0f, 0.125f, 0f), new Vector3(0.38f, 0.25f, 0.3f), m.Dark, false);
                         Primitive(PrimitiveType.Cube, "Screen", root.transform, new Vector3(0f, 0.3f, 0.05f), new Vector3(0.24f, 0.14f, 0.03f), m.Hazard, false);
-                        ArtSkin(root.transform, "Prop_Till", Vector3.zero, 180f);
+                        var tillArt = ArtSkin(root.transform, "Prop_Till", Vector3.zero, 0f);
                         var drawerGo = Primitive(PrimitiveType.Cube, "Drawer", root.transform, new Vector3(0f, 0.04f, 0.02f), new Vector3(0.34f, 0.07f, 0.28f), m.Metal, false);
                         box.center = new Vector3(0f, 0.18f, 0f); box.size = new Vector3(0.4f, 0.36f, 0.32f);
                         AddFixture(root, BarFixtureKind.Till);
                         var register = root.AddComponent<TillRegister>();
-                        SetRef(register, "drawer", drawerGo.transform);
+                        var artDrawer = ArtChild(tillArt, "Drawer");
+                        SetRef(register, "drawer", artDrawer != null ? artDrawer : drawerGo.transform);
                         break;
                     }
                     case FurnitureType.GlassRack:

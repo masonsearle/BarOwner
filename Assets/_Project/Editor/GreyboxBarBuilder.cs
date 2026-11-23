@@ -475,8 +475,27 @@ namespace BarOwner.EditorTools
                 else Object.DestroyImmediate(holder);
             }
 
+            // Art pass 3 hand props (grip at the origin, along +Z; NpcModel puts them in the right hand).
+            GameObject StaffHeld(string prop)
+            {
+                var holder = new GameObject(prop.Replace("Prop_", "Held"));
+                holder.transform.SetParent(root.transform, false);
+                if (ArtSkin(holder.transform, prop, Vector3.zero, 0f) == null) { Object.DestroyImmediate(holder); return null; }
+                foreach (var r in holder.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+                holder.SetActive(false);
+                return holder;
+            }
+            var heldCigarette = StaffHeld("Prop_Cigarette");
+            var heldSpatula = StaffHeld("Prop_Spatula");
+            var heldFryBasket = StaffHeld("Prop_FryBasket");
+            var staffCashNote = StaffHeld("Prop_CashNote");
+
             var worker = root.AddComponent<StaffWorker>();
             if (staffModel != null) SetRef(worker, "model", staffModel);
+            if (heldCigarette != null) SetRef(worker, "heldCigarette", heldCigarette);
+            if (heldSpatula != null) SetRef(worker, "heldSpatula", heldSpatula);
+            if (heldFryBasket != null) SetRef(worker, "heldFryBasket", heldFryBasket);
+            if (staffCashNote != null) SetRef(worker, "heldCashNote", staffCashNote);
             SetRef(worker, "carriedPlate", carriedPlate);
             SetRef(worker, "carriedPlateFood", plateFood.GetComponent<Renderer>());
             if (carriedDish != null) SetRef(worker, "carriedDish", carriedDish);
@@ -671,6 +690,8 @@ namespace BarOwner.EditorTools
             if (heldDart != null) SetRef(customer, "heldDart", heldDart);
             if (heldKnife != null) SetRef(customer, "heldKnife", heldKnife);
             if (heldFork != null) SetRef(customer, "heldFork", heldFork);
+            var heldCashNote = Held("Prop_CashNote");
+            if (heldCashNote != null) SetRef(customer, "heldCashNote", heldCashNote);
             SetRef(customer, "mealFood", mealFood.GetComponent<Renderer>());
 
             SetLayerRecursive(root, GameLayers.NpcIndex);

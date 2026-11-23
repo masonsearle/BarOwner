@@ -37,6 +37,7 @@ namespace BarOwner.UI
         [SerializeField] private Button closeButton;
         [SerializeField] private Button buttonTemplate;
         [SerializeField] private Text textTemplate;
+        [SerializeField, Tooltip("Phone/laptop UI art (Art/UI/UiArt.asset, filled by the scene builder). Optional.")] private UiArt uiArt;
 
         private static readonly Color TabOn = new(0.95f, 0.78f, 0.45f);
         private static readonly Color TabOff = new(0.45f, 0.4f, 0.35f);
@@ -71,9 +72,15 @@ namespace BarOwner.UI
             }
             closeButton.onClick.AddListener(Close);
 
-            PubUi.Font = textTemplate.font;
+            // The UI art (fonts, icons, frames, wallpapers, sounds) if it's in: everything else falls back to plain.
+            UiArt.Current = uiArt;
+            PubUi.Font = uiArt != null && uiArt.body != null ? uiArt.body : textTemplate.font;
+            foreach (var t in GetComponentsInChildren<Text>(true))
+                if (t.transform.IsChildOf(content.parent)) t.font = PubUi.Font;
+            textTemplate.font = PubUi.Font;
+            title.font = UiArt.Display;
             Restyle();
-            PhoneScreen.Create(transform, textTemplate.font);
+            PhoneScreen.Create(transform, PubUi.Font);
         }
 
         private Button CloneTab(string label)
@@ -93,7 +100,25 @@ namespace BarOwner.UI
         {
             var screen = (RectTransform)content.parent;
             var wallpaper = screen.GetComponent<Image>();
-            if (wallpaper != null) wallpaper.color = PubUi.Hex("#1b2a41");
+            if (wallpaper != null)
+            {
+                if (uiArt != null && uiArt.laptopWallpaper != null)
+                {
+                    wallpaper.sprite = uiArt.laptopWallpaper;
+                    wallpaper.type = Image.Type.Simple;
+                    wallpaper.color = Color.white;
+                }
+                else wallpaper.color = PubUi.Hex("#1b2a41");
+            }
+            // The laptop's own frame (bezel, stickers, coffee ring) over the edge of the screen.
+            if (uiArt != null && uiArt.laptopFrame != null)
+            {
+                var frame = PubUi.Img(screen.parent, "LaptopFrame", screen.anchoredPosition, screen.rect.size * new Vector2(3080f / 2960f, 1800f / 1680f), Color.white, uiArt.laptopFrame);
+                frame.rectTransform.anchorMin = screen.anchorMin;
+                frame.rectTransform.anchorMax = screen.anchorMax;
+                frame.rectTransform.anchoredPosition = screen.anchoredPosition;
+                frame.transform.SetSiblingIndex(screen.GetSiblingIndex() + 1);
+            }
 
             // Window behind the page (under everything else on the screen).
             var window = PubUi.Fill("Window", screen, 238f, 14f, 18f, 58f);
@@ -124,8 +149,15 @@ namespace BarOwner.UI
                 var t = rt.GetComponentInChildren<Text>();
                 t.alignment = TextAnchor.MiddleLeft;
                 t.rectTransform.offsetMin = new Vector2(46f, 0f);
-                var icon = PubUi.Img(rt, "Icon", new Vector2(24f, 0f), new Vector2(30f, 30f), DockColour(DockOrder[k]), PubUi.RoundedSmall, new Vector2(0f, 0.5f));
-                PubUi.Label(icon.transform, DockLetter(DockOrder[k]), Vector2.zero, new Vector2(30f, 30f), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                var iconArt = DockIcon(DockOrder[k]);
+                if (iconArt != null)
+                    PubUi.Img(rt, "Icon", new Vector2(24f, 0f), new Vector2(36f, 36f), Color.white, iconArt, new Vector2(0f, 0.5f));
+                else
+                {
+                    var icon = PubUi.Img(rt, "Icon", new Vector2(24f, 0f), new Vector2(30f, 30f), DockColour(DockOrder[k]), PubUi.RoundedSmall, new Vector2(0f, 0.5f));
+                    PubUi.Label(icon.transform, DockLetter(DockOrder[k]), Vector2.zero, new Vector2(30f, 30f), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
+                rt.gameObject.AddComponent<PressScale>();
                 if (DockOrder[k] == Tab.Messages)
                 {
                     var dot = PubUi.Img(rt, "Badge", new Vector2(-16f, 14f), new Vector2(24f, 24f), PubUi.Hex("#ff3b30"), PubUi.Circle, new Vector2(1f, 0.5f));
@@ -179,6 +211,16 @@ namespace BarOwner.UI
             Tab.Prices => PubUi.Hex("#f4a259"), Tab.Orders => PubUi.Hex("#8d6cab"), Tab.Events => PubUi.Hex("#e76f51"),
             Tab.Accounts => PubUi.Hex("#2a9d8f"), _ => PubUi.Hex("#ffd166"),
         };
+
+        private Sprite DockIcon(Tab t)
+        {
+            if (uiArt == null) return null;
+            return t switch
+            {
+                Tab.Staff => uiArt.iconStaff, Tab.Hire => uiArt.iconPintr, Tab.Messages => uiArt.iconMessages, Tab.Prices => uiArt.iconPrices,
+                Tab.Orders => uiArt.iconOrders, Tab.Events => uiArt.iconThemeNights, Tab.Accounts => uiArt.iconAccounts, _ => uiArt.iconReviews,
+            };
+        }
 
         private static string DockLetter(Tab t) => t switch
         {

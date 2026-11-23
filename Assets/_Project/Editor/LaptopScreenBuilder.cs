@@ -1,4 +1,5 @@
 using BarOwner.UI;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,6 +7,71 @@ namespace BarOwner.EditorTools
 {
     public static partial class GreyboxBarBuilder
     {
+        /// <summary>
+        /// The phone/laptop UI art (art pass 3, section 4) gathered into Art/UI/UiArt.asset from whatever files are in
+        /// Art/UI (by their handover names); null if there's no Art/UI folder yet.
+        /// </summary>
+        private static UiArt BuildUiArt()
+        {
+            const string dir = ArtImport.UiDir;
+            if (!AssetDatabase.IsValidFolder(dir)) return null;
+            string assetPath = dir + "/UiArt.asset";
+            var art = AssetDatabase.LoadAssetAtPath<UiArt>(assetPath);
+            if (art == null)
+            {
+                art = ScriptableObject.CreateInstance<UiArt>();
+                AssetDatabase.CreateAsset(art, assetPath);
+            }
+
+            // Files can sit anywhere under Art/UI (the zip may have subfolders): find each by name.
+            T Find<T>(string name) where T : Object
+            {
+                string filter = typeof(T) == typeof(Sprite) ? "t:Sprite" : typeof(T) == typeof(Font) ? "t:Font" : "t:AudioClip";
+                foreach (string guid in AssetDatabase.FindAssets(name + " " + filter, new[] { dir }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    if (System.IO.Path.GetFileNameWithoutExtension(path) != name) continue;
+                    var found = AssetDatabase.LoadAssetAtPath<T>(path);
+                    if (found != null) return found;
+                }
+                return null;
+            }
+
+            art.body = Find<Font>("UI_Font_Body");
+            art.display = Find<Font>("UI_Font_Display");
+            art.iconMessages = Find<Sprite>("UI_Icon_Messages");
+            art.iconPintr = Find<Sprite>("UI_Icon_Pintr");
+            art.iconToday = Find<Sprite>("UI_Icon_Today");
+            art.iconStaff = Find<Sprite>("UI_Icon_Staff");
+            art.iconPrices = Find<Sprite>("UI_Icon_Prices");
+            art.iconOrders = Find<Sprite>("UI_Icon_Orders");
+            art.iconThemeNights = Find<Sprite>("UI_Icon_ThemeNights");
+            art.iconAccounts = Find<Sprite>("UI_Icon_Accounts");
+            art.iconReviews = Find<Sprite>("UI_Icon_Reviews");
+            art.phoneFrame = Find<Sprite>("UI_Phone_Frame");
+            var walls = new System.Collections.Generic.List<Sprite>();
+            foreach (string w in new[] { "UI_Phone_Wallpaper", "UI_Phone_Wallpaper_BeerMats", "UI_Phone_Wallpaper_Sunset" })
+            {
+                var s = Find<Sprite>(w);
+                if (s != null) walls.Add(s);
+            }
+            art.phoneWallpapers = walls.ToArray();
+            art.laptopFrame = Find<Sprite>("UI_Laptop_Frame");
+            art.laptopWallpaper = Find<Sprite>("UI_Laptop_Wallpaper");
+            art.pintrLogo = Find<Sprite>("UI_Pintr_Logo");
+            art.stampHire = Find<Sprite>("UI_Stamp_Hire");
+            art.stampNope = Find<Sprite>("UI_Stamp_Nope");
+            art.cardBack = Find<Sprite>("UI_Card_Back");
+            art.sfxText = Find<AudioClip>("SFX_Text");
+            art.sfxSwipe = Find<AudioClip>("SFX_Swipe");
+            art.sfxHired = Find<AudioClip>("SFX_Hired");
+            art.sfxTillRing = Find<AudioClip>("SFX_TillRing");
+            art.sfxBell = Find<AudioClip>("SFX_Bell");
+            EditorUtility.SetDirty(art);
+            AssetDatabase.SaveAssets();
+            return art;
+        }
+
         /// <summary>The office laptop's screen: frame, tabs, a content area and templates (pages are built at runtime).</summary>
         private static void BuildLaptopScreen(Transform canvas, Font font)
         {
@@ -91,6 +157,8 @@ namespace BarOwner.EditorTools
             SetRef(laptop, "closeButton", close);
             SetRef(laptop, "buttonTemplate", buttonTemplate);
             SetRef(laptop, "textTemplate", textTemplate);
+            var uiArt = BuildUiArt();
+            if (uiArt != null) SetRef(laptop, "uiArt", uiArt);
             dim.gameObject.SetActive(false);
         }
     }

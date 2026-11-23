@@ -18,6 +18,10 @@ namespace BarOwner.Player
         [SerializeField] private Transform pivot;
         [SerializeField] private PlayerHandVisual right;
         [SerializeField] private PlayerHandVisual left;
+        [SerializeField, Tooltip("Prop_Phone (origin at the palm centre, screen +X): held while the phone's out. None = a greybox slab.")]
+        private GameObject phonePrefab;
+        [SerializeField, Tooltip("Prop_CashNote: in your left hand while you've money to ring up at the till.")]
+        private GameObject cashNotePrefab;
 
         [Header("Feel")]
         [SerializeField] private Vector3 restRight = new(0.24f, -0.27f, 0.46f);
@@ -244,6 +248,7 @@ namespace BarOwner.Player
                 }
             }
             ShowPhone(phone && !leftBusy);
+            ShowCashNote(phone && !leftBusy);
 
             // A hand that isn't doing anything hangs down by your side (out of view unless you look down), swinging
             // as you walk; it only comes up into view to do something. Everyone sees the same.
@@ -337,6 +342,7 @@ namespace BarOwner.Player
             right.SetPose((HandPose)s.RPose);
             left.SetPose((HandPose)s.LPose);
             ShowPhone((s.Idle & 4) != 0);
+            ShowCashNote((s.Idle & 4) != 0);
         }
 
         private GameObject _phone;
@@ -345,6 +351,27 @@ namespace BarOwner.Player
         private void ShowPhone(bool on)
         {
             if (!on && _phone == null) return;
+            if (_phone == null && phonePrefab != null)
+            {
+                // The modelled phone: origin at the palm centre (the glove's grip point), screen out of the palm.
+                _phone = Instantiate(phonePrefab, left.transform, false);
+                _phone.name = "Phone";
+                _phone.transform.localPosition = new Vector3(0.01f, 0f, 0.01f);
+                foreach (var c in _phone.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                var screenT = FindChild(_phone.transform, "Screen");
+                if (screenT != null && screenT.TryGetComponent(out Renderer screenR))
+                {
+                    var lit = new MaterialPropertyBlock();
+                    lit.SetColor("_BaseColor", new Color(0.55f, 0.75f, 1f));
+                    lit.SetColor("_EmissionColor", new Color(0.3f, 0.45f, 0.7f));
+                    screenR.SetPropertyBlock(lit);
+                }
+                foreach (var r in _phone.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.gameObject.layer = left.gameObject.layer;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
             if (_phone == null)
             {
                 _phone = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -375,6 +402,42 @@ namespace BarOwner.Player
                 }
             }
             if (_phone.activeSelf != on) _phone.SetActive(on);
+        }
+
+        private static Transform FindChild(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                var found = FindChild(t.GetChild(i), name);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private GameObject _note;
+        private PlayerAvatar _avatar;
+
+        /// <summary>A folded note in the left hand while you've money to ring up (everyone sees it).</summary>
+        private void ShowCashNote(bool phoneOut)
+        {
+            if (_avatar == null) _avatar = GetComponent<PlayerAvatar>();
+            bool on = !phoneOut && _avatar != null && _avatar.CashInHand > 0;
+            if (!on && _note == null) return;
+            if (_note == null)
+            {
+                if (cashNotePrefab == null) return;
+                _note = Instantiate(cashNotePrefab, left.transform, false);
+                _note.name = "CashNote";
+                _note.transform.localPosition = new Vector3(0.015f, 0.01f, 0.02f);
+                foreach (var c in _note.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var r in _note.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.gameObject.layer = left.gameObject.layer;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+            }
+            if (_note.activeSelf != on) _note.SetActive(on);
         }
 
         /// <summary>An idle hand hanging by your side (world), fingers down, palm in, swinging forward and back.</summary>

@@ -21,7 +21,7 @@ namespace BarOwner.Bar
         [SerializeField, Tooltip("Slides out when the till's rung up (optional).")] private Transform drawer;
         [SerializeField] private float useRange = 2.5f;
 
-        private Vector3 _drawerHome;
+        private Vector3 _drawerHome, _drawerOpen;
         private float _drawerOpenUntil;
         private BarFixture _fixture;
 
@@ -50,7 +50,13 @@ namespace BarOwner.Bar
         private void Awake()
         {
             _fixture = GetComponent<BarFixture>();
-            if (drawer != null) _drawerHome = drawer.localPosition;
+            if (drawer != null)
+            {
+                _drawerHome = drawer.localPosition;
+                // 14 cm out towards the staff side (the till's +Z), whatever axes the drawer's parent has.
+                Vector3 outward = transform.forward * 0.14f;
+                _drawerOpen = _drawerHome + (drawer.parent != null ? drawer.parent.InverseTransformVector(outward) : outward);
+            }
         }
 
         public override void OnNetworkSpawn() => All.Add(this);
@@ -103,13 +109,17 @@ namespace BarOwner.Bar
         }
 
         [Rpc(SendTo.Everyone)]
-        private void DrawerRpc() => _drawerOpenUntil = Time.time + 0.9f;
+        private void DrawerRpc()
+        {
+            _drawerOpenUntil = Time.time + 0.9f;
+            UI.PubSfx.At(UI.PubSfx.TillRing, transform.position);
+        }
 
         private void Update()
         {
             if (drawer == null) return;
             bool open = Time.time < _drawerOpenUntil;
-            Vector3 target = _drawerHome + (open ? Vector3.forward * 0.14f : Vector3.zero);
+            Vector3 target = open ? _drawerOpen : _drawerHome;
             drawer.localPosition = Vector3.Lerp(drawer.localPosition, target, 1f - Mathf.Exp(-18f * Time.deltaTime));
         }
     }

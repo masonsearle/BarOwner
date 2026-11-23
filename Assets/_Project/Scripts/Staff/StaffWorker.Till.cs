@@ -19,7 +19,9 @@ namespace BarOwner.Staff
         /// <summary>SERVER: a customer's just paid them.</summary>
         public void ServerTakeCash(int pence)
         {
-            if (pence > 0) _cashToRing += pence;
+            if (pence <= 0) return;
+            _cashToRing += pence;
+            OneShotRpc(1); // reaches over and takes it (Take_Cash)
         }
 
         /// <summary>Cash in hand and a till to put it in? Go and ring it up.</summary>

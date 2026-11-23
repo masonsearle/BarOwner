@@ -315,21 +315,8 @@ namespace BarOwner.Characters
         private void ApplyBulk()
         {
             if (_active == null) return;
-            // If any clothing being worn can't bulk up with the body, the body would swell through it (the female
-            // bouncer jacket looked like no clothes at all): keep everyone at normal size instead.
+            // (Every clothing part has its own Bulk since art pass 3, so a bulked-up body stays covered.)
             float bulk = _bulk;
-            if (bulk > 0f)
-                foreach (var smr in _active.GetComponentsInChildren<SkinnedMeshRenderer>(false))
-                {
-                    string n = smr.name;
-                    bool covers = n.StartsWith("Top_") || n.StartsWith("Bouncer_") || n.StartsWith("Staff_") || n.StartsWith("Chef_")
-                                  || n.StartsWith("Band_") || n.StartsWith("Kit_") || n.StartsWith("Bottom_");
-                    if (covers && smr.sharedMesh != null && BulkIndex(smr.sharedMesh) < 0)
-                    {
-                        bulk = 0f;
-                        break;
-                    }
-                }
             foreach (var smr in _active.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 var mesh = smr.sharedMesh;

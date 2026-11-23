@@ -259,7 +259,9 @@ namespace BarOwner.Events
             if (alive.Count == 0) return;
             var q = Q;
             if (q.Choices == null || choice < 0 || choice >= q.Choices.Length) return;
-            alive[Random.Range(0, alive.Count)].ServerGameLine(string.Format(format, q.Choices[choice]));
+            var who = alive[Random.Range(0, alive.Count)];
+            who.ServerGameLine(string.Format(format, q.Choices[choice]));
+            who.ServerQuizConfer(); // leans in to whisper it (Quiz_Confer)
         }
 
         private static string Pick(string[] lines) => lines[Random.Range(0, lines.Length)];

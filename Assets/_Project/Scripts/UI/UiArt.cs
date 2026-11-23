@@ -1,0 +1,90 @@
+using UnityEngine;
+
+namespace BarOwner.UI
+{
+    /// <summary>
+    /// The phone and laptop UI art (art pass 3, section 4: Assets/_Project/Art/UI). The scene builder fills one
+    /// of these from whatever files are there (Art/UI/UiArt.asset) and hands it to the laptop, which publishes it as
+    /// <see cref="Current"/>. Every field is optional: the code draws its own plain version of anything missing.
+    /// </summary>
+    [CreateAssetMenu(menuName = "BarOwner/UI Art")]
+    public class UiArt : ScriptableObject
+    {
+        public static UiArt Current;
+
+        [Header("Fonts")]
+        public Font body;
+        public Font display;
+
+        [Header("App icons (256²)")]
+        public Sprite iconMessages, iconPintr, iconToday, iconStaff, iconPrices, iconOrders, iconThemeNights, iconAccounts, iconReviews;
+
+        [Header("Phone")]
+        public Sprite phoneFrame;
+        public Sprite[] phoneWallpapers;
+
+        [Header("Laptop")]
+        public Sprite laptopFrame;
+        public Sprite laptopWallpaper;
+
+        [Header("pintr")]
+        public Sprite pintrLogo, stampHire, stampNope, cardBack;
+
+        [Header("Sounds")]
+        public AudioClip sfxText, sfxSwipe, sfxHired, sfxTillRing, sfxBell;
+
+        /// <summary>The display font if there is one, else the body font (or the default).</summary>
+        public static Font Display => Current != null && Current.display != null ? Current.display : PubUi.Font;
+
+        public static Sprite Wallpaper(int index)
+        {
+            var w = Current != null ? Current.phoneWallpapers : null;
+            if (w == null || w.Length == 0) return null;
+            return w[Mathf.Abs(index) % w.Length];
+        }
+    }
+
+    /// <summary>Little UI and world sounds (the text buzz, the swipe, the till, the kitchen bell). Silent if the clip's missing.</summary>
+    public static class PubSfx
+    {
+        private static AudioSource _ui;
+
+        /// <summary>A flat 2D sound for the UI.</summary>
+        public static void Ui(AudioClip clip, float volume = 0.8f)
+        {
+            if (clip == null) return;
+            if (_ui == null)
+            {
+                var go = new GameObject("UiSounds");
+                Object.DontDestroyOnLoad(go);
+                _ui = go.AddComponent<AudioSource>();
+                _ui.playOnAwake = false;
+                _ui.spatialBlend = 0f;
+            }
+            _ui.PlayOneShot(clip, volume);
+        }
+
+        /// <summary>A sound out in the pub (the till, the bell), heard from where it is.</summary>
+        public static void At(AudioClip clip, Vector3 position, float volume = 0.9f)
+        {
+            if (clip == null) return;
+            var go = new GameObject("Sfx_" + clip.name);
+            go.transform.position = position;
+            var source = go.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.volume = volume;
+            source.spatialBlend = 1f;
+            source.minDistance = 1.5f;
+            source.maxDistance = 18f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.Play();
+            Object.Destroy(go, clip.length + 0.1f);
+        }
+
+        public static AudioClip Text => UiArt.Current != null ? UiArt.Current.sfxText : null;
+        public static AudioClip Swipe => UiArt.Current != null ? UiArt.Current.sfxSwipe : null;
+        public static AudioClip Hired => UiArt.Current != null ? UiArt.Current.sfxHired : null;
+        public static AudioClip TillRing => UiArt.Current != null ? UiArt.Current.sfxTillRing : null;
+        public static AudioClip Bell => UiArt.Current != null ? UiArt.Current.sfxBell : null;
+    }
+}

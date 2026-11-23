@@ -39,6 +39,8 @@ namespace BarOwner.Staff
         [SerializeField] private GameObject[] trayGlasses;
         [SerializeField] private float handOverReach = 2.4f;
         [SerializeField, Tooltip("Mop in the hand while cleaning (Prop_Mop, grip at the origin).")] private GameObject heldMop;
+        [SerializeField, Tooltip("Art pass 3 hand props (grip at the origin): a fag on a smoke break, the spatula at the grill, the fryer basket, a note when taking money.")]
+        private GameObject heldCigarette, heldSpatula, heldFryBasket, heldCashNote;
         [SerializeField, Tooltip("Seconds a finished pint waits for someone to want it before going down the sink.")]
         private float pintShelfLife = 12f;
 
@@ -1001,6 +1003,8 @@ namespace BarOwner.Staff
             if (carriedGlass != null) model.Attach(carriedGlass.transform);
             if (carriedPlate != null) model.Attach(carriedPlate.transform);
             if (heldMop != null) model.Attach(heldMop.transform);
+            foreach (var held in new[] { heldCigarette, heldSpatula, heldFryBasket, heldCashNote })
+                if (held != null) model.Attach(held.transform);
         }
 
         /// <summary>The clip for what they're doing (washing up, mopping, cooking, on the door, a tray), the mop, and a shove.</summary>
@@ -1009,6 +1013,11 @@ namespace BarOwner.Staff
             var work = (WorkAnim)_work.Value;
             bool mopping = work == WorkAnim.Mop;
             if (heldMop != null && heldMop.activeSelf != mopping) heldMop.SetActive(mopping);
+            bool takingCash = Time.time < _oneShotUntil && _oneShot == "Take_Cash";
+            Show(heldCigarette, work == WorkAnim.Smoke);
+            Show(heldSpatula, work == WorkAnim.CookGrill);
+            Show(heldFryBasket, work == WorkAnim.CookFryer);
+            Show(heldCashNote, takingCash);
             if (model == null) return;
             bool tray = _carryCount.Value >= 2;
             model.SetState(_carrying.Value || _carryFood.Value != Kitchen.DishType.None, false, false, _pouring.Value, sips: false);
@@ -1029,11 +1038,27 @@ namespace BarOwner.Staff
                 WorkAnim.Till => model.HasClip("Till_Ring") ? "Till_Ring" : null, // (art pass 3)
                 _ => tray ? "Stand_Tray" : null,
             });
-            model.SetOverride(Time.time < _shoveUntil ? "Shove" : null);
+            model.SetOverride(Time.time < _shoveUntil ? "Shove" : Time.time < _oneShotUntil ? _oneShot : null);
+        }
+
+        private static void Show(GameObject held, bool on)
+        {
+            if (held != null && held.activeSelf != on) held.SetActive(on);
         }
 
         [Rpc(SendTo.Everyone)]
         private void ShoveRpc() => _shoveUntil = Time.time + 0.65f;
+
+        // One-shot clips over whatever they're doing: taking the money (Take_Cash), plating up (Plate_Up).
+        private string _oneShot;
+        private float _oneShotUntil;
+
+        [Rpc(SendTo.Everyone)]
+        private void OneShotRpc(byte which)
+        {
+            _oneShot = which == 2 ? "Plate_Up" : "Take_Cash";
+            _oneShotUntil = Time.time + (which == 2 ? 1.0f : 0.8f);
+        }
 
         private void RefreshGlass()
         {

@@ -22,6 +22,8 @@ namespace BarOwner.Kitchen
         [SerializeField, Tooltip("Where a cook stands to use it (in front).")] private Transform standSpot;
         [SerializeField, Tooltip("Shown while something's in it.")] private GameObject foodVisual;
         [SerializeField] private Renderer foodRenderer;
+        [SerializeField, Tooltip("Modelled food while it cooks, by DishType (Prop_Cooking_*; empty = the plain block above).")]
+        private GameObject[] dishVisuals;
         [SerializeField, Tooltip("Shown when it's burning.")] private GameObject smoke;
         [SerializeField] private Text label;
         [SerializeField] private float useRange = 2.6f;
@@ -165,9 +167,25 @@ namespace BarOwner.Kitchen
 
         // ---------------------------------------------------------------- visuals + alerts (everyone)
 
+        private float _nextTint;
+
+        /// <summary>The cooking food goes from raw to golden as it cooks, then black if it's left (only the food: a tray keeps its steel).</summary>
+        private void TintModel(GameObject model)
+        {
+            if (model == null) return;
+            Color c = IsBurnt ? Dishes.Burnt : Color.Lerp(Dishes.RawColour(_dish.Value), Dishes.Colour(_dish.Value), Mathf.Clamp01(Progress));
+            foreach (var r in model.GetComponentsInChildren<Renderer>()) Characters.ArtTint.Tint(r, c, "Food");
+        }
+
         private void Update()
         {
             if (!IsSpawned) return;
+            if (_dish.Value != DishType.None && dishVisuals != null && Time.time >= _nextTint)
+            {
+                _nextTint = Time.time + 0.25f;
+                int d = (int)_dish.Value;
+                if (d < dishVisuals.Length) TintModel(dishVisuals[d]);
+            }
             int stage = _dish.Value == DishType.None ? 0 : IsBurnt ? 4 : Progress >= 1.3f ? 3 : IsReady ? 2 : 1;
             if (stage != _lastStage)
             {
@@ -194,7 +212,15 @@ namespace BarOwner.Kitchen
         private void Refresh()
         {
             bool cooking = _dish.Value != DishType.None;
-            if (foodVisual != null) foodVisual.SetActive(cooking);
+            // The modelled food for this dish if there is one (chips in the basket, a patty on the grill, a pie in
+            // the oven), else the plain block.
+            int d = (int)_dish.Value;
+            GameObject model = cooking && dishVisuals != null && d < dishVisuals.Length ? dishVisuals[d] : null;
+            if (dishVisuals != null)
+                for (int i = 0; i < dishVisuals.Length; i++)
+                    if (dishVisuals[i] != null && dishVisuals[i].activeSelf != (dishVisuals[i] == model)) dishVisuals[i].SetActive(dishVisuals[i] == model);
+            TintModel(model);
+            if (foodVisual != null) foodVisual.SetActive(cooking && model == null);
             if (smoke != null) smoke.SetActive(cooking && IsBurnt);
             if (foodRenderer != null && cooking)
             {

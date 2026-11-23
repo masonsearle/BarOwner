@@ -292,6 +292,8 @@ namespace BarOwner.Staff
                     if (HorizontalDistance(_pass.StandPositionFor(transform.position)) < 0.9f || Arrived(0.4f))
                     {
                         kitchen.ServerSpawnFood(FoodKind.Plated, _foodDish, 1, _pass.NextPlatePosition(), Quaternion.identity);
+                        OneShotRpc(2); // plate down, ding the bell (Plate_Up)
+                        _pass.ServerRingBell();
                         ClearFood();
                         _pass = null;
                         _task = Task.None;

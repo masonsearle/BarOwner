@@ -31,6 +31,15 @@ namespace BarOwner.Kitchen
 
         public Vector3 StandPosition => standSpot != null ? standSpot.position : transform.position - transform.forward * 0.7f;
 
+        /// <summary>SERVER: the chef dings the service bell (everyone hears it).</summary>
+        public void ServerRingBell()
+        {
+            if (IsServer) BellRpc();
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void BellRpc() => UI.PubSfx.At(UI.PubSfx.Bell, transform.position + Vector3.up * 1.1f);
+
         /// <summary>The side to stand on coming from <paramref name="from"/> (a food window has two; the pass has one).</summary>
         public Vector3 StandPositionFor(Vector3 from)
         {

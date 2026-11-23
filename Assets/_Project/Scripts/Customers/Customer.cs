@@ -270,6 +270,7 @@ namespace BarOwner.Customers
             if (model != null && heldDart != null) model.Attach(heldDart.transform);
             if (model != null && heldKnife != null) model.Attach(heldKnife.transform);
             if (model != null && heldFork != null) model.AttachLeft(heldFork.transform);
+            if (model != null && heldCashNote != null) model.AttachLeft(heldCashNote.transform);
             RefreshVisuals();
 
             if (IsServer)
@@ -1062,6 +1063,7 @@ namespace BarOwner.Customers
         private void ServerPay(int pence, StaffWorker staff, ulong servedBy)
         {
             if (pence <= 0) return;
+            ServerPulsePose(PosePay, 0.8f); // hands a note over (Pay_Cash)
             if (TillRegister.Any)
             {
                 if (staff != null) { staff.ServerTakeCash(pence); return; }
@@ -1466,6 +1468,8 @@ namespace BarOwner.Customers
                 model.SetSitStyle(eating ? "Sit_Eat" : null);
                 if (heldKnife != null && heldKnife.activeSelf != eating) heldKnife.SetActive(eating);
                 if (heldFork != null && heldFork.activeSelf != eating) heldFork.SetActive(eating);
+                bool paying = _pose.Value == PosePay;
+                if (heldCashNote != null && heldCashNote.activeSelf != paying) heldCashNote.SetActive(paying);
             }
 
             // Drunk sway (troublemakers lurch about even more).

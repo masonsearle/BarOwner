@@ -62,6 +62,7 @@ namespace BarOwner.UI
             _dragging = false;
             _flying = direction > 0 ? 1 : -1;
             _flyTime = 0f;
+            PubSfx.Ui(PubSfx.Swipe);
         }
 
         private void Update()

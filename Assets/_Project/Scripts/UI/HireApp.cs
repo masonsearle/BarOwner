@@ -63,7 +63,14 @@ namespace BarOwner.UI
             PubUi.FillImg(_root, "Background", PubUi.Hex("#fff4ef"), PubUi.Rounded);
 
             // Header.
-            PubUi.Label(_root, "<color=#ff5a5f>pintr</color>", new Vector2(-110f, 308f), new Vector2(160f, 50f), 34, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
+            var art = UiArt.Current;
+            if (art != null && art.pintrLogo != null)
+                PubUi.Img(_root, "Logo", new Vector2(-105f, 308f), new Vector2(150f, 47f), Color.white, art.pintrLogo);
+            else
+            {
+                var logo = PubUi.Label(_root, "<color=#ff5a5f>pintr</color>", new Vector2(-110f, 308f), new Vector2(160f, 50f), 34, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
+                logo.font = UiArt.Display;
+            }
             PubUi.Label(_root, "swipe right to hire", new Vector2(80f, 306f), new Vector2(200f, 30f), 15, Muted, TextAnchor.MiddleRight, FontStyle.Italic);
 
             // Job filter chips.
@@ -180,7 +187,9 @@ namespace BarOwner.UI
             _shownId = a.Id;
             var profile = Profile.Of(a);
 
-            var cardImg = PubUi.Img(_cardSlot, "Card", Vector2.zero, new Vector2(360f, 450f), Color.white, PubUi.Rounded, raycast: true);
+            var cardArt = UiArt.Current != null ? UiArt.Current.cardBack : null;
+            var cardImg = PubUi.Img(_cardSlot, "Card", Vector2.zero, new Vector2(360f, 450f), Color.white, cardArt != null ? cardArt : PubUi.Rounded, raycast: true);
+            if (cardArt != null) cardImg.type = Image.Type.Simple;
             var card = cardImg.rectTransform;
             _card = card.gameObject.AddComponent<SwipeCard>();
             _card.Swiped += dir => OnSwiped(a.Id, dir);
@@ -197,7 +206,7 @@ namespace BarOwner.UI
             }
 
             var traits = StaffPersonalities.Of(a.Kind);
-            PubUi.Label(card, $"<b>{a.Name}</b>, {profile.Age}", new Vector2(0f, 2f), new Vector2(320f, 32f), 22, Ink);
+            PubUi.Label(card, $"<b>{a.Name}</b>, {profile.Age}", new Vector2(0f, 2f), new Vector2(320f, 32f), 22, Ink).font = UiArt.Display;
             PubUi.Label(card, $"<color=#ff5a5f><b>{traits.Name}</b></color>  ·  {profile.Town}", new Vector2(0f, -26f), new Vector2(320f, 22f), 14, Muted);
             PubUi.Label(card, $"<i>\"{profile.Bio}\"</i>", new Vector2(0f, -62f), new Vector2(320f, 46f), 14, Ink);
 
@@ -214,8 +223,9 @@ namespace BarOwner.UI
                 PubUi.Label(card, "<color=#ef4b4b>Your team's full: let someone go first</color>", new Vector2(0f, -214f), new Vector2(320f, 18f), 12, Bad, TextAnchor.MiddleCenter);
 
             // Stamps.
-            _hireStamp = Stamp(card, "HIRE", Good, new Vector2(-95f, 160f), 14f);
-            _nopeStamp = Stamp(card, "NOPE", Bad, new Vector2(95f, 160f), -14f);
+            var art = UiArt.Current;
+            _hireStamp = Stamp(card, "HIRE", Good, new Vector2(-95f, 160f), 14f, art != null ? art.stampHire : null);
+            _nopeStamp = Stamp(card, "NOPE", Bad, new Vector2(95f, 160f), -14f, art != null ? art.stampNope : null);
         }
 
         private void Pips(Transform card, string label, int value, float y)
@@ -225,8 +235,16 @@ namespace BarOwner.UI
                 PubUi.Img(card, "Pip", new Vector2(-20f + i * 26f, y), new Vector2(20f, 12f), i < value ? Brand : new Color(0.88f, 0.86f, 0.86f), PubUi.RoundedSmall);
         }
 
-        private static Image Stamp(Transform card, string word, Color colour, Vector2 pos, float angle)
+        private static Image Stamp(Transform card, string word, Color colour, Vector2 pos, float angle, Sprite stampArt)
         {
+            if (stampArt != null)
+            {
+                // The rubber-stamp art (already tilted a little), turned a bit more the way the card's going.
+                var inked = PubUi.Img(card, word, pos, new Vector2(150f, 60f), Color.white, stampArt);
+                inked.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle * 0.5f);
+                SetAlpha(inked, 0f);
+                return inked;
+            }
             var border = PubUi.Img(card, word, pos, new Vector2(120f, 46f), colour, PubUi.RoundedSmall);
             border.rectTransform.localRotation = Quaternion.Euler(0f, 0f, angle);
             PubUi.FillImg(border.transform, "Inner", Color.white, PubUi.RoundedSmall, 3f);
@@ -263,6 +281,7 @@ namespace BarOwner.UI
                 }
                 m.RequestHireRpc(id);
                 _matchId = id;
+                PubSfx.Ui(PubSfx.Hired);
             }
             else m.RequestRejectRpc(id);
             _shownId = -1;
