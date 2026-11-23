@@ -48,8 +48,6 @@ namespace BarOwner.EditorTools
                 importer.importBlendShapes = true;
                 importer.addCollider = false;
                 importer.importAnimation = true;
-                // Unit check (see OnPostprocessModel): "cm" means this export came out in centimetres.
-                importer.globalScale = importer.userData == CentimetreExport ? 0.01f : 1f;
             }
             else if (IsProp)
             {
@@ -95,39 +93,46 @@ namespace BarOwner.EditorTools
 
         /// <summary>Smoothness and metallic by material name (the look pass's suggested values).</summary>
         /// <summary>Bump to make Unity re-import every model this processes (after a fix to how clips are cleaned up).</summary>
-        public override uint GetVersion() => 3;
-
-        private const string CentimetreExport = "cm";
+        public override uint GetVersion() => 4;
 
         /// <summary>
-        /// Character unit check. The art pass 4 export wrote the characters in centimetres with a unit scale of 1
-        /// (the rig object scaled 100, bones and meshes in cm), so Unity read a 170 m tall person: every NPC was there
-        /// but drawn hundreds of metres up. A person should be 1-2.5 m tall, so if the skinned meshes come out
-        /// 100× too big (or, after the fix, 100× too small because a later export is in metres again), the importer
-        /// flips the model's Scale Factor and re-imports. Works either way the art is exported.
+        /// Character skeleton check. The Humanoid avatar is built from the skeleton stored in the model's import
+        /// settings (bone positions / rotations / scales), and Unity keeps that copy from the first import. Art pass 4
+        /// exported the rig differently (the rig object now carries a scale of 100 with the bones in centimetres), so
+        /// the stored skeleton no longer matched the file: the avatar drove the hips 100× too far and every NPC was
+        /// drawn hundreds of metres up (there, doing everything, but invisible). After each import this compares the
+        /// stored skeleton with the model as imported and, if they differ, refreshes it and re-imports, keeping the
+        /// bone mapping as it is.
         /// </summary>
         private void OnPostprocessModel(GameObject root)
         {
             if (!IsCharacter || assetImporter is not ModelImporter importer) return;
-            float height = 0f;
-            foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            var description = importer.humanDescription;
+            var skeleton = description.skeleton;
+            if (skeleton == null || skeleton.Length == 0) return;
+            var byName = new System.Collections.Generic.Dictionary<string, Transform>();
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t != root.transform && !byName.ContainsKey(t.name)) byName[t.name] = t;
+            bool changed = false;
+            for (int i = 0; i < skeleton.Length; i++)
             {
-                if (smr.sharedMesh == null) continue;
-                var b = smr.sharedMesh.bounds;
-                height = Mathf.Max(height, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) * smr.transform.lossyScale.x);
+                if (!byName.TryGetValue(skeleton[i].name, out var t)) continue;
+                if ((skeleton[i].position - t.localPosition).sqrMagnitude < 1e-8f
+                    && (skeleton[i].scale - t.localScale).sqrMagnitude < 1e-6f
+                    && Quaternion.Angle(skeleton[i].rotation, t.localRotation) < 0.01f) continue;
+                skeleton[i].position = t.localPosition;
+                skeleton[i].rotation = t.localRotation;
+                skeleton[i].scale = t.localScale;
+                changed = true;
             }
-            if (height <= 0f) return;
-            bool cm = importer.userData == CentimetreExport;
-            string want = null;
-            if (!cm && height > 20f) want = CentimetreExport;      // 100× too big: centimetre export
-            else if (cm && height < 0.2f) want = "";               // 100× too small: export is back in metres
-            if (want == null) return;
+            if (!changed) return;
+            description.skeleton = skeleton;
             string path = assetPath;
-            Debug.Log($"[ArtImport] {path}: character is {height:0.##} units tall; switching Scale Factor to {(want == CentimetreExport ? "0.01" : "1")} and re-importing.");
+            Debug.Log($"[ArtImport] {path}: the stored avatar skeleton didn't match the model (new export); refreshing it and re-importing.");
             EditorApplication.delayCall += () =>
             {
                 if (AssetImporter.GetAtPath(path) is not ModelImporter mi) return;
-                mi.userData = want;
+                mi.humanDescription = description;
                 mi.SaveAndReimport();
             };
         }
