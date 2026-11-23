@@ -47,6 +47,17 @@ namespace BarOwner.Building
         KitchenPass = 36,
         MenuBoard = 37,
         FoodHatch = 38,   // a serving hatch cut into the kitchen wall: the chef puts plates on it, waiters take them
+        // Art pass 4: proper old-pub decor (hung on walls / against a wall) and etched windows.
+        Fireplace = 39,
+        FrameSmall = 40,
+        FrameWide = 41,
+        BreweryMirror = 42,
+        HorseBrasses = 43,
+        Radiator = 44,
+        CoatHooks = 45,
+        Hops = 46,
+        WindowSaloon = 47,
+        WindowLounge = 48,
     }
 
     /// <summary>Where something may go.</summary>
@@ -103,6 +114,30 @@ namespace BarOwner.Building
             FurnitureType.CatalogueBoard, FurnitureType.UpgradesBoard,
             FurnitureType.KitchenFridge, FurnitureType.Fryer, FurnitureType.Grill, FurnitureType.Oven, FurnitureType.KitchenPass, FurnitureType.MenuBoard,
             FurnitureType.FoodHatch,
+            FurnitureType.WindowSaloon, FurnitureType.WindowLounge,
+            FurnitureType.Fireplace, FurnitureType.FrameSmall, FurnitureType.FrameWide, FurnitureType.BreweryMirror,
+            FurnitureType.HorseBrasses, FurnitureType.Radiator, FurnitureType.CoatHooks, FurnitureType.Hops,
+        };
+
+        /// <summary>Decor that's furniture (hung on or stood against a wall): listed in the Decor tab and adds ambience.</summary>
+        public static bool IsWallDecor(FurnitureType type) => type >= FurnitureType.Fireplace && type <= FurnitureType.Hops;
+
+        /// <summary>Plain or etched: all windows cut into a wall piece the same way.</summary>
+        public static bool IsWindow(FurnitureType type) => type == FurnitureType.Window || type == FurnitureType.WindowSaloon || type == FurnitureType.WindowLounge;
+
+        /// <summary>How much a piece of wall decor lifts the room (like the decor catalogue's ambience).</summary>
+        public static float Ambience(FurnitureType type) => type switch
+        {
+            FurnitureType.Fireplace => 6f,
+            FurnitureType.BreweryMirror => 2.5f,
+            FurnitureType.Hops => 2f,
+            FurnitureType.FrameWide => 2f,
+            FurnitureType.FrameSmall => 1.5f,
+            FurnitureType.HorseBrasses => 1.5f,
+            FurnitureType.CoatHooks => 1f,
+            FurnitureType.Radiator => 0.5f,
+            FurnitureType.WindowSaloon or FurnitureType.WindowLounge => 1f,
+            _ => 0f,
         };
 
         /// <summary>Kitchen kit (M15).</summary>
@@ -110,7 +145,9 @@ namespace BarOwner.Building
 
         public static PlacementKind Placement(FurnitureType type) => type switch
         {
-            FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.Window or FurnitureType.HalfWall or FurnitureType.FoodHatch => PlacementKind.Structure,
+            FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.Window or FurnitureType.HalfWall or FurnitureType.FoodHatch
+                or FurnitureType.WindowSaloon or FurnitureType.WindowLounge => PlacementKind.Structure,
+            _ when IsWallDecor(type) => PlacementKind.WallMount,
             FurnitureType.BarCounter or FurnitureType.BackBar => PlacementKind.BarPiece,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Glasswasher => PlacementKind.Fixture,
@@ -138,7 +175,7 @@ namespace BarOwner.Building
         public static bool IsBoard(FurnitureType type) => type >= FurnitureType.StaffBoard && type <= FurnitureType.PriceBoard;
 
         /// <summary>Doorways and windows are cut into a wall piece (and bricked back up when sold).</summary>
-        public static bool CutsIntoWall(FurnitureType type) => type == FurnitureType.Doorway || type == FurnitureType.Window || type == FurnitureType.FoodHatch;
+        public static bool CutsIntoWall(FurnitureType type) => type == FurnitureType.Doorway || IsWindow(type) || type == FurnitureType.FoodHatch;
 
         /// <summary>Counts as a wall for closing in a room (half walls don't).</summary>
         public static bool EnclosesRoom(FurnitureType type) => type == FurnitureType.Wall || CutsIntoWall(type);
@@ -187,6 +224,16 @@ namespace BarOwner.Building
             FurnitureType.KitchenPass => "Kitchen pass",
             FurnitureType.MenuBoard => "Menu board",
             FurnitureType.FoodHatch => "Food window",
+            FurnitureType.Fireplace => "Fireplace",
+            FurnitureType.FrameSmall => "Old photo",
+            FurnitureType.FrameWide => "Old photo (wide)",
+            FurnitureType.BreweryMirror => "Brewery mirror",
+            FurnitureType.HorseBrasses => "Horse brasses",
+            FurnitureType.Radiator => "Radiator",
+            FurnitureType.CoatHooks => "Coat hooks",
+            FurnitureType.Hops => "Hops garland",
+            FurnitureType.WindowSaloon => "Etched window (Saloon)",
+            FurnitureType.WindowLounge => "Etched window (Lounge)",
             _ => "Furniture",
         };
 
@@ -229,6 +276,15 @@ namespace BarOwner.Building
             FurnitureType.KitchenPass => 15000,
             FurnitureType.MenuBoard => 3000,
             FurnitureType.FoodHatch => 12000,
+            FurnitureType.Fireplace => 45000,
+            FurnitureType.FrameSmall => 2500,
+            FurnitureType.FrameWide => 4000,
+            FurnitureType.BreweryMirror => 9000,
+            FurnitureType.HorseBrasses => 3500,
+            FurnitureType.Radiator => 6000,
+            FurnitureType.CoatHooks => 2000,
+            FurnitureType.Hops => 4500,
+            FurnitureType.WindowSaloon or FurnitureType.WindowLounge => 9000,
             _ => 0,
         };
 
@@ -263,6 +319,13 @@ namespace BarOwner.Building
             FurnitureType.KitchenPass => "ticket rail of food orders; plates wait here for the waiter; bin for burnt food",
             FurnitureType.MenuBoard => "hangs on a wall: food prices and ordering boxes from the cash and carry",
             FurnitureType.FoodHatch => "cut into the kitchen wall: the chef puts finished plates here and waiters run them out",
+            FurnitureType.Fireplace => "stands against a wall: a real fire, warm light and a crackle (big ambience)",
+            FurnitureType.FrameSmall or FurnitureType.FrameWide or FurnitureType.BreweryMirror or FurnitureType.HorseBrasses
+                => "hangs on a wall inside: proper old-pub character (ambience)",
+            FurnitureType.Radiator => "stands against a wall: keeps the place cosy",
+            FurnitureType.CoatHooks => "hangs on a wall inside: somewhere for coats",
+            FurnitureType.Hops => "hangs high on a wall (over the bar looks best)",
+            FurnitureType.WindowSaloon or FurnitureType.WindowLounge => "cut into a wall piece like a window: frosted, etched glass that glows at night",
             _ => "a surface for drinks",
         };
     }

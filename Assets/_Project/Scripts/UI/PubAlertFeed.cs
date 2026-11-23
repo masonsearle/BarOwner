@@ -58,7 +58,18 @@ namespace BarOwner.UI
             row.At = Time.unscaledTime;
             row.Y = 0f;
             row.Label.text = message;
-            row.Edge.color = Colour(kind);
+            // The art's round badge (i / ! / !!) if it's in, else the coloured edge.
+            var badge = kind == AlertKind.Danger ? UiArt.Get(a => a.alertDanger) : kind == AlertKind.Warning ? UiArt.Get(a => a.alertWarning) : UiArt.Get(a => a.alertInfo);
+            if (badge != null)
+            {
+                row.Edge.sprite = badge;
+                row.Edge.type = Image.Type.Simple;
+                row.Edge.preserveAspect = true;
+                row.Edge.color = Color.white;
+                var le = row.Edge.GetComponent<LayoutElement>();
+                le.preferredWidth = le.preferredHeight = 28f;
+            }
+            else row.Edge.color = Colour(kind);
             row.Rect.SetAsLastSibling();
             _rows.Insert(0, row);
             while (_rows.Count > maxLines) Recycle(_rows[_rows.Count - 1]);

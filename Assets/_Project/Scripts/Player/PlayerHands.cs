@@ -237,7 +237,7 @@ namespace BarOwner.Player
                 leftActive = true;
                 lPos = pivot.TransformPoint(new Vector3(-0.06f, -0.1f, 0.34f));
                 lRot = pivot.rotation * Quaternion.Euler(-35f, 20f, 0f);
-                lPose = HandPose.Grip;
+                lPose = HandPose.Thumbs; // thumb free to scroll (Grip if the glove hasn't got the shape)
                 if (!rightBusy)
                 {
                     rightActive = true;
@@ -249,6 +249,8 @@ namespace BarOwner.Player
             }
             ShowPhone(phone && !leftBusy);
             ShowCashNote(phone && !leftBusy);
+            // Takings in the left hand: fingers fanned round the notes.
+            if (!leftActive && !(phone && !leftBusy) && _avatar != null && _avatar.CashInHand > 0) lPose = HandPose.Count;
 
             // A hand that isn't doing anything hangs down by your side (out of view unless you look down), swinging
             // as you walk; it only comes up into view to do something. Everyone sees the same.

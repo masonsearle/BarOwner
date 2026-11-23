@@ -17,6 +17,9 @@ namespace BarOwner.Player
     [RequireComponent(typeof(PlayerMotor))]
     public class PlayerAvatar : NetworkBehaviour
     {
+        /// <summary>Every player in the game (for things that react to people nearby, like the front door).</summary>
+        public static readonly System.Collections.Generic.List<PlayerAvatar> All = new();
+
         [SerializeField, Tooltip("The rigged body (empty = greybox capsule).")] private NpcModel model;
         [SerializeField] private Transform pivot;
         [SerializeField] private PlayerHandVisual rightHand;
@@ -73,6 +76,7 @@ namespace BarOwner.Player
 
         public override void OnNetworkDespawn()
         {
+            All.Remove(this);
             _playerName.OnValueChanged -= OnNameChanged;
             // Leaving with money in your hand: it goes in the till.
             if (IsServer && _cashInHand.Value > 0) Economy.BarTill.Instance?.ServerDeposit(_cashInHand.Value, transform.position + Vector3.up * 1.5f);
@@ -85,6 +89,7 @@ namespace BarOwner.Player
 
         public override void OnNetworkSpawn()
         {
+            if (!All.Contains(this)) All.Add(this);
             if (model != null) model.Footsteps = !IsOwner;
             if (IsOwner)
             {

@@ -135,6 +135,7 @@ namespace BarOwner.UI
 
         private void Restyle()
         {
+            UiArt.Publish(uiArt);
             Font body = uiArt != null && uiArt.body != null ? uiArt.body : null;
             Font display = uiArt != null && uiArt.display != null ? uiArt.display : body;
             if (body != null && PubUi.Font == null) PubUi.Font = body;
@@ -145,6 +146,7 @@ namespace BarOwner.UI
                 clockText.fontSize = 24;
                 clockText.supportRichText = true;
                 _clockPill = HudKit.Pillify(clockText, HudKit.PillDark, new Vector2(22f, 8f));
+                HudKit.Icon(_clockPill, UiArt.Get(a => a.hudClock), HudKit.Cream, 24f);
             }
             if (promptText != null)
             {
@@ -162,7 +164,11 @@ namespace BarOwner.UI
                 moneyText.color = new Color(0.62f, 1f, 0.6f);
                 moneyText.alignment = TextAnchor.MiddleRight;
                 _moneyPill = HudKit.Pillify(moneyText, HudKit.PillDark, new Vector2(18f, 6f));
-                // A gold £ coin in front of the balance.
+                // A gold £ coin in front of the balance (the art's coin glyph if it's in).
+                var coinArt = UiArt.Get(a => a.hudCoin);
+                if (coinArt != null) HudKit.Icon(_moneyPill, coinArt, HudKit.Gold, 34f);
+                else
+                {
                 var coin = new GameObject("Coin", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
                 var crt = (RectTransform)coin.transform;
                 crt.SetParent(_moneyPill, false);
@@ -175,6 +181,7 @@ namespace BarOwner.UI
                 le.preferredWidth = le.preferredHeight = 34f;
                 var pound = PubUi.Label(crt, "£", Vector2.zero, new Vector2(34f, 34f), 22, new Color(0.45f, 0.3f, 0.05f), TextAnchor.MiddleCenter, FontStyle.Bold);
                 pound.font = display != null ? display : moneyText.font;
+                }
             }
             if (moneyGainText != null)
             {
@@ -198,6 +205,11 @@ namespace BarOwner.UI
             {
                 dot.sprite = PubUi.Circle;
                 dot.rectTransform.sizeDelta = new Vector2(7f, 7f);
+                if (UiArt.Get(a => a.crosshair) != null)
+                {
+                    dot.sprite = UiArt.Current.crosshair;
+                    dot.rectTransform.sizeDelta = new Vector2(30f, 30f);
+                }
                 var s = dot.gameObject.AddComponent<Shadow>();
                 s.effectColor = new Color(0f, 0f, 0f, 0.5f);
                 s.effectDistance = new Vector2(0f, -1f);
@@ -209,6 +221,7 @@ namespace BarOwner.UI
                 card.sprite = PubUi.Rounded;
                 card.type = Image.Type.Sliced;
                 card.color = new Color(0.1f, 0.07f, 0.05f, 0.94f);
+                if (UiArt.Get(a => a.panel) != null) { card.sprite = UiArt.Current.panel; card.color = Color.white; }
                 var outline = reportPanel.AddComponent<Shadow>();
                 outline.effectColor = new Color(0f, 0f, 0f, 0.4f);
                 outline.effectDistance = new Vector2(0f, -6f);
@@ -223,7 +236,7 @@ namespace BarOwner.UI
         {
             if (crosshair == null) return;
             // The dot swells a little when it's on something you can use.
-            float target = _targeting ? 1.7f : 1f;
+            float target = _targeting ? (UiArt.Get(a => a.crosshairUse) != null ? 1.12f : 1.7f) : 1f;
             _crosshairScale = Mathf.Lerp(_crosshairScale, target, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime));
             crosshair.rectTransform.localScale = new Vector3(_crosshairScale, _crosshairScale, 1f);
         }
@@ -350,8 +363,13 @@ namespace BarOwner.UI
         {
             if (_instance == null || _instance.promptText == null) return;
             bool show = !string.IsNullOrEmpty(text);
-            string styled = HudKit.KeyCaps(text) ?? string.Empty;
-            if (_instance.promptText.text != styled) _instance.promptText.text = styled;
+            if (_instance._lastPrompt != text)
+            {
+                _instance._lastPrompt = text;
+                // With the key-cap art, keys become little caps in a row ([E] Pour → [E-cap] Pour); else gold text.
+                if (UiArt.Get(a => a.keyCap) != null && _instance._promptPill != null) _instance.BuildPromptRow(text);
+                else _instance.promptText.text = HudKit.KeyCaps(text) ?? string.Empty;
+            }
             if (_instance._promptPill != null)
             {
                 if (_instance._promptPill.gameObject.activeSelf != show) _instance._promptPill.gameObject.SetActive(show);
@@ -359,7 +377,73 @@ namespace BarOwner.UI
             else _instance.promptText.enabled = show;
             _instance._targeting = show;
             if (_instance.crosshair != null)
-                _instance.crosshair.color = show ? HudKit.Gold : new Color(1f, 1f, 1f, 0.75f);
+            {
+                var ring = UiArt.Get(a => a.crosshairUse);
+                if (ring != null && _instance.crosshair is Image cross)
+                {
+                    // The art's dot, and its gold ring when you're on something usable (no extra tint or swell).
+                    cross.sprite = show ? ring : UiArt.Current.crosshair;
+                    cross.color = show ? Color.white : new Color(1f, 1f, 1f, 0.8f);
+                }
+                else _instance.crosshair.color = show ? HudKit.Gold : new Color(1f, 1f, 1f, 0.75f);
+            }
+        }
+
+        private string _lastPrompt;
+        private readonly System.Collections.Generic.List<GameObject> _promptBits = new();
+
+        /// <summary>The prompt as a row of words and key caps inside the prompt pill.</summary>
+        private void BuildPromptRow(string text)
+        {
+            foreach (var bit in _promptBits) if (bit != null) Destroy(bit);
+            _promptBits.Clear();
+            promptText.text = "";
+            promptText.gameObject.SetActive(false);
+            if (string.IsNullOrEmpty(text)) return;
+            int i = 0;
+            while (i < text.Length)
+            {
+                int open = text.IndexOf('[', i);
+                int close = open >= 0 ? text.IndexOf(']', open + 1) : -1;
+                if (open < 0 || close < 0 || close - open > 14)
+                {
+                    AddWords(text.Substring(i));
+                    break;
+                }
+                if (open > i) AddWords(text.Substring(i, open - i));
+                AddKey(text.Substring(open + 1, close - open - 1));
+                i = close + 1;
+            }
+        }
+
+        private void AddWords(string words)
+        {
+            words = words.Trim();
+            if (words.Length == 0) return;
+            var label = PubUi.Label(_promptPill, words, Vector2.zero, new Vector2(10f, 30f), promptText.fontSize, HudKit.Cream);
+            label.font = promptText.font;
+            label.supportRichText = true;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            HudKit.Soften(label);
+            _promptBits.Add(label.gameObject);
+        }
+
+        private void AddKey(string key)
+        {
+            var go = new GameObject("Key_" + key, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.transform.SetParent(_promptPill, false);
+            var img = go.GetComponent<Image>();
+            img.sprite = UiArt.Current.keyCap;
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 2.4f; // 28 px borders on a ~36 px cap
+            img.raycastTarget = false;
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredHeight = 36f;
+            le.preferredWidth = Mathf.Max(36f, 14f * key.Length + 18f);
+            var letter = PubUi.Label(go.transform, key, new Vector2(0f, 2f), new Vector2(le.preferredWidth, 32f), key.Length > 2 ? 15 : 20,
+                                     new Color(0.17f, 0.11f, 0.07f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            letter.font = promptText.font;
+            _promptBits.Add(go);
         }
 
         private void OnBalanceChanged(int pence)

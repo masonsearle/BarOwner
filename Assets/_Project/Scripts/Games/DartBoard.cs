@@ -350,6 +350,7 @@ namespace BarOwner.Games
                 if (IsPractice) ServerFinish(0, $"Checked out on {label}! {visit} that visit.");
                 else ServerFinish(side, $"{name} checks out on {label}! Game shot!");
                 ServerCrowd(true, Random.value < 0.6f ? "GAME SHOT!" : "Get in!");
+                Celebrate(side);
                 return;
             }
             else
@@ -364,9 +365,17 @@ namespace BarOwner.Games
                 else ServerSay($"{name}: {label}. {left} left{(left <= 40 && left % 2 == 0 ? $" (D{left / 2} to finish)" : left == 50 ? " (bull to finish)" : "")}.");
             }
             DartFxRpc(shown, score, new FixedString32Bytes(label), fx, (byte)side);
+            if (fx == 3 || fx == 4) Celebrate(side);
             if (fx == 3) { ServerCrowd(true, "ONE HUNDRED AND EIGHTY!"); DayClock.Instance?.ServerAnnounce($"ONE HUNDRED AND EIGHTYYYY! ({name})", 4f); }
             else if (fx == 4 && Random.value < 0.6f) ServerCrowd(true, Random.value < 0.5f ? "Ton!" : "Lovely darts!");
             else if (fx == 1 && Random.value < 0.5f) ServerCrowd(false, "Bust! Unlucky.");
+        }
+
+        /// <summary>SERVER: a customer thrower gives it a fist pump (players do their own celebrating).</summary>
+        private void Celebrate(int side)
+        {
+            var thrower = side == 0 ? _custA : _custB;
+            if (thrower != null && thrower.IsSpawned) thrower.ServerDartsCelebrate();
         }
 
         private void SetLeft(int side, int value)

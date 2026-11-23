@@ -37,6 +37,14 @@ namespace BarOwner.UI
             img.pixelsPerUnitMultiplier = 1.6f; // rounder corners on short pills
             img.color = background;
             img.raycastTarget = false;
+            // The art's warm dark glass pill for dark backings (its ~80% alpha is baked in).
+            var artPill = UiArt.Get(a => a.pill);
+            if (artPill != null && background.grayscale < 0.35f)
+            {
+                img.sprite = artPill;
+                img.pixelsPerUnitMultiplier = 1.4f; // 30 px borders on pills ~44 high
+                img.color = new Color(1f, 1f, 1f, Mathf.Clamp01(background.a / 0.8f));
+            }
             var shadow = go.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.28f);
             shadow.effectDistance = new Vector2(0f, -3f);
@@ -57,6 +65,23 @@ namespace BarOwner.UI
             text.verticalOverflow = VerticalWrapMode.Overflow;
             Soften(text);
             return pill;
+        }
+
+        /// <summary>A small icon at the front of a pill (tinted; skipped if the sprite's missing).</summary>
+        public static Image Icon(RectTransform pill, Sprite sprite, Color tint, float size = 26f)
+        {
+            if (pill == null || sprite == null) return null;
+            var go = new GameObject("Icon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            go.transform.SetParent(pill, false);
+            go.transform.SetAsFirstSibling();
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.color = tint;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = le.preferredHeight = size;
+            return img;
         }
 
         /// <summary>Swap a hard black outline for a soft shadow (reads cleaner on the pills and over the pub).</summary>

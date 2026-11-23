@@ -22,6 +22,13 @@ namespace BarOwner.Customers
         public const byte PoseArgue = 13;     // in a row (held while it lasts)
         public const byte PoseConfer = 14;    // whispering an answer to the quiz team (pulse)
         private byte _poseAfter;              // what a pay/confer pulse goes back to (writing quiz answers)
+        // Art pass 4: a pub that looks social.
+        public const byte PoseLaugh = 15;     // laughing at something a mate said (seated or standing)
+        public const byte PoseClink = 16;     // "Cheers!" glasses together when a round lands
+        public const byte PoseWave = 17;      // trying to catch the bar staff's eye
+        public const byte PoseChalk = 18;     // chalking the cue between shots
+        public const byte PoseDartsWin = 19;  // fist pump after a ton, a 180 or the checkout
+        private float _nextLaughAt, _nextWaveAt, _nextChalkAt, _clinkAt;
         private readonly NetworkVariable<byte> _pose = new();
 
         /// <summary>Where they've put their pint down to play (zero = still in their hand).</summary>
@@ -200,17 +207,29 @@ namespace BarOwner.Customers
             }
         }
 
+        private string Clip(string clip, string fallback) => model != null && model.HasClip(clip) ? clip : fallback;
+
+        /// <summary>Dancers don't all do the same moves: each picks one of the dances (the same one all night).</summary>
+        private string DanceClip()
+        {
+            int pick = (_seed.Value & 0x7fffffff) % 3;
+            string clip = pick == 1 ? "Dance_2" : pick == 2 ? "Dance_3" : "Dance";
+            return Clip(clip, "Dance");
+        }
+
         /// <summary>SERVER: a cheer/groan pulse finished while they're not playing.</summary>
         private void ServerPoseTick()
         {
             // Pulses (a strike, a throw, a cheer) end on their own; held poses are ended by whatever set them.
             bool pulse = _pose.Value == PoseCheer || _pose.Value == PoseGroan || _pose.Value == 7 || (_pose.Value == PoseShoot && _activity != Activity.Pool)
-                         || _pose.Value == PosePay || _pose.Value == PoseConfer;
+                         || _pose.Value == PosePay || _pose.Value == PoseConfer
+                         || _pose.Value == PoseLaugh || _pose.Value == PoseClink || _pose.Value == PoseWave || _pose.Value == PoseChalk || _pose.Value == PoseDartsWin;
             if (pulse && Time.time > _poseUntil)
             {
                 _pose.Value = _activity == Activity.Pool ? PoseCue : _poseAfter;
                 _poseAfter = PoseNone;
             }
+            ServerSocialPulses();
             // A row: jabbing fingers while it lasts (standing only; seated they just shout).
             if (_pose.Value == PoseNone && IsArguing && !IsSeatedAtTable && _seatKind.Value == 0) _pose.Value = PoseArgue;
             else if (_pose.Value == PoseArgue && !IsArguing) _pose.Value = PoseNone;
@@ -225,6 +244,73 @@ namespace BarOwner.Customers
             _poseAfter = now == PoseArgue ? PoseNone : now;
             _pose.Value = pose;
             _poseUntil = Time.time + seconds;
+        }
+
+        /// <summary>
+        /// SERVER: the little things people do in a pub. Out with mates: a laugh every so often, and glasses together
+        /// when a round lands. Stuck at the bar: a wave to get served. Waiting to play pool: chalking the cue.
+        /// </summary>
+        private void ServerSocialPulses()
+        {
+            float now = Time.time;
+            bool drinkingWithMates = GroupId != 0 && _state.Value == CustomerState.Drinking && _activity == Activity.None;
+
+            if (_clinkAt > 0f && now >= _clinkAt)
+            {
+                _clinkAt = 0f;
+                if (drinkingWithMates && _pose.Value == PoseNone && _holding.Value != DrinkType.None)
+                {
+                    ServerPulsePose(PoseClink, 1.2f);
+                    // A mate close by with a drink joins in.
+                    foreach (var mate in All)
+                        if (mate != null && mate != this && mate.GroupId == GroupId && mate._holding.Value != DrinkType.None
+                            && mate._pose.Value == PoseNone && (mate.transform.position - transform.position).sqrMagnitude < 2.5f * 2.5f)
+                        {
+                            mate.ServerPulsePose(PoseClink, 1.2f);
+                            break;
+                        }
+                }
+            }
+
+            if (drinkingWithMates && _pose.Value == PoseNone && now >= _nextLaughAt)
+            {
+                bool first = _nextLaughAt == 0f;
+                _nextLaughAt = now + Random.Range(10f, 28f);
+                if (!first && Random.value < 0.45f) ServerPulsePose(PoseLaugh, 1.5f);
+            }
+
+            // Waiting a while at the bar: an arm up (more often the less patient they are).
+            if (_state.Value == CustomerState.Ordering && _patience.Value < 0.6f && _pose.Value == PoseNone && now >= _nextWaveAt)
+            {
+                _nextWaveAt = now + Random.Range(7f, 15f);
+                if (Random.value < 0.7f - _patience.Value * 0.5f) ServerPulsePose(PoseWave, 1.1f);
+            }
+
+            // Waiting for their shot at pool: a chalk of the cue now and then.
+            if (_activity == Activity.Pool && _pose.Value == PoseCue && now >= _nextChalkAt)
+            {
+                bool first = _nextChalkAt == 0f;
+                _nextChalkAt = now + Random.Range(12f, 26f);
+                if (!first && Random.value < 0.55f)
+                {
+                    _pose.Value = PoseChalk;
+                    _poseUntil = now + 1.5f;
+                }
+            }
+        }
+
+        /// <summary>SERVER: a round just landed in their hand: glasses together in a moment (if they're with mates).</summary>
+        private void ServerMaybeClink()
+        {
+            if (GroupId != 0 && Random.value < 0.55f) _clinkAt = Time.time + Random.Range(1.5f, 3f);
+        }
+
+        /// <summary>SERVER (DartBoard): a big visit or the checkout: a fist pump.</summary>
+        public void ServerDartsCelebrate()
+        {
+            _pose.Value = PoseDartsWin;
+            _poseUntil = Time.time + 1.1f;
+            _poseAfter = PoseNone;
         }
 
         /// <summary>SERVER (QuizNight): they've just floated a guess to their team.</summary>
@@ -336,15 +422,25 @@ namespace BarOwner.Customers
                 PoseGroan => "Groan",
                 6 => "Darts_Aim",
                 7 => "Darts_Throw",
-                PoseDance => "Dance",
+                PoseDance => DanceClip(),
                 PoseSing => "Sing",
                 PoseQuizWrite => "Quiz_Write",
                 PoseWashHands => model.HasClip("Wash_Hands") ? "Wash_Hands" : "Wash_Glass",
                 PosePay => "Pay_Cash",
                 PoseArgue => "Argue",
                 PoseConfer => "Quiz_Confer",
+                // Art pass 4 (each falls back to something close until the clip's in).
+                PoseLaugh => _seatKind.Value != 0 ? Clip("Sit_Laugh", null) : Clip("Laugh", "Cheer"),
+                PoseClink => _seatKind.Value != 0 ? Clip("Sit_Cheers_Clink", null) : Clip("Cheers_Clink", null),
+                PoseWave => Clip("Wave_Bar", null),
+                PoseChalk => Clip("Pool_Chalk", "Pool_Wait"),
+                PoseDartsWin => Clip("Darts_Celebrate", "Cheer"),
                 _ => null,
             });
+            // Chalking: the cue's upright in the left hand (the art's chalk clip), not the right.
+            bool chalking = _pose.Value == PoseChalk && model.HasClip("Pool_Chalk");
+            if (heldCueLeft != null && heldCueLeft.activeSelf != chalking) heldCueLeft.SetActive(chalking);
+            if (chalking && heldCue != null && heldCue.activeSelf) heldCue.SetActive(false);
         }
     }
 }

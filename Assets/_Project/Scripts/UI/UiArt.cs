@@ -33,6 +33,24 @@ namespace BarOwner.UI
         [Header("Sounds")]
         public AudioClip sfxText, sfxSwipe, sfxHired, sfxTillRing, sfxBell;
 
+        [Header("Pass 4: menus and HUD")]
+        public Sprite logo;
+        public Sprite buttonGold, buttonGoldPressed, buttonDark, buttonDarkPressed, buttonRed, buttonRedPressed;
+        public Sprite panel, pill, keyCap, speechBubble, speechTail, crosshair, crosshairUse;
+        public Sprite hudClock, hudStar, hudAmbience, hudPeople, hudKeg, hudGlass, hudToilet, hudSpill, hudStaff, hudFood, hudCoin;
+        public Sprite alertInfo, alertWarning, alertDanger;
+        public Texture2D cursor;
+        public Font sign;
+
+        /// <summary>Make sure <see cref="Current"/> is set by whoever wakes first (menus, HUD, laptop).</summary>
+        public static void Publish(UiArt art)
+        {
+            if (art != null && Current == null) Current = art;
+        }
+
+        /// <summary>A pass-4 sprite if the art's in (null-safe accessor for the code's fallbacks).</summary>
+        public static Sprite Get(System.Func<UiArt, Sprite> pick) => Current != null ? pick(Current) : null;
+
         /// <summary>The display font if there is one, else the body font (or the default).</summary>
         public static Font Display => Current != null && Current.display != null ? Current.display : PubUi.Font;
 

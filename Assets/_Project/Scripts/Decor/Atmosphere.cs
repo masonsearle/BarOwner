@@ -56,6 +56,18 @@ namespace BarOwner.Decor
                 score += seen.Add(item.Type) ? value : value * 0.5f;
             }
 
+            // Wall decor from build mode (the fireplace, frames, the brewery mirror...): only where customers can see it.
+            var seenFurniture = new HashSet<Building.FurnitureType>();
+            foreach (var piece in Building.Placeable.All)
+            {
+                if (piece == null || piece.IsDecor) continue;
+                float value = Building.FurnitureCatalog.Ambience(piece.Furniture);
+                if (value <= 0f) continue;
+                Vector3 front = piece.transform.position + piece.transform.forward * 0.6f + Vector3.up * 0.5f;
+                if (!PubZones.IsPublic(front)) continue;
+                score += seenFurniture.Add(piece.Furniture) ? value : value * 0.5f;
+            }
+
             int mess = 0;
             foreach (var glass in PintGlass.All)
             {

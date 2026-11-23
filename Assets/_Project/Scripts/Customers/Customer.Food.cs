@@ -22,6 +22,8 @@ namespace BarOwner.Customers
         [SerializeField, Tooltip("Knife (right hand) and fork (left hand) while eating.")] private GameObject heldKnife;
         [SerializeField] private GameObject heldFork;
         [SerializeField, Tooltip("A folded note in the left hand while paying (Prop_CashNote).")] private GameObject heldCashNote;
+        [SerializeField, Tooltip("A phone in the left hand while they scroll on their own (Prop_Phone).")] private GameObject heldPhone;
+        [SerializeField, Tooltip("A cue upright in the left hand while chalking it (Prop_CueHeld).")] private GameObject heldCueLeft;
         [SerializeField] private Renderer mealFood;
         [SerializeField, Tooltip("Seconds they'll wait for food before giving up (scaled by patience).")] private float foodPatienceSeconds = 160f;
         [SerializeField] private Vector2 eatSeconds = new(40f, 70f);

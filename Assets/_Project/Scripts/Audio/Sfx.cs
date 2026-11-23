@@ -16,7 +16,7 @@ namespace BarOwner.Audio
         public const string PourLoop = "Pour_Loop", TapPull = "Tap_Pull", KegThud = "Keg_Thud", KegConnect = "Keg_Connect", Thud = "Thud";
         public const string CashNote = "Cash_Note", Coins = "Coins", TillRing = "Till_Ring", ServiceBell = "Service_Bell", LightSwitch = "Light_Switch";
         public const string Footstep = "Footstep_Wood", DoorClose = "Door_Close", Flush = "Toilet_Flush", WaterLoop = "Water_Loop", Shove = "Shove";
-        public const string SizzleLoop = "Sizzle_Loop", FryerLoop = "Fryer_Loop", OvenLoop = "Oven_Loop";
+        public const string SizzleLoop = "Sizzle_Loop", FryerLoop = "Fryer_Loop", OvenLoop = "Oven_Loop", FireLoop = "Fire_Loop";
         public const string PoolStrike = "Pool_Strike", PoolClick = "Pool_Click", PoolPocket = "Pool_Pocket", DartThunk = "Dart_Thunk";
         public const string FruitSpin = "Fruit_Spin", FruitWin = "Fruit_Win";
         public const string CrowdMurmur = "Crowd_Murmur_Loop", CrowdCheer = "Crowd_Cheer", CrowdGroan = "Crowd_Groan";

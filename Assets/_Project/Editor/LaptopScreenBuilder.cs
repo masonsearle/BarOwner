@@ -37,6 +37,26 @@ namespace BarOwner.EditorTools
                 return null;
             }
 
+            // Pass 4: menus, HUD and the world UI.
+            art.logo = Find<Sprite>("UI_Logo");
+            art.buttonGold = Find<Sprite>("UI_Button_Gold"); art.buttonGoldPressed = Find<Sprite>("UI_Button_Gold_Pressed");
+            art.buttonDark = Find<Sprite>("UI_Button_Dark"); art.buttonDarkPressed = Find<Sprite>("UI_Button_Dark_Pressed");
+            art.buttonRed = Find<Sprite>("UI_Button_Red"); art.buttonRedPressed = Find<Sprite>("UI_Button_Red_Pressed");
+            art.panel = Find<Sprite>("UI_Panel");
+            art.pill = Find<Sprite>("UI_Pill");
+            art.keyCap = Find<Sprite>("UI_KeyCap");
+            art.speechBubble = Find<Sprite>("UI_SpeechBubble");
+            art.speechTail = Find<Sprite>("UI_SpeechTail");
+            art.crosshair = Find<Sprite>("UI_Crosshair");
+            art.crosshairUse = Find<Sprite>("UI_Crosshair_Use");
+            art.hudClock = Find<Sprite>("UI_Hud_Clock"); art.hudStar = Find<Sprite>("UI_Hud_Star"); art.hudAmbience = Find<Sprite>("UI_Hud_Ambience");
+            art.hudPeople = Find<Sprite>("UI_Hud_People"); art.hudKeg = Find<Sprite>("UI_Hud_Keg"); art.hudGlass = Find<Sprite>("UI_Hud_Glass");
+            art.hudToilet = Find<Sprite>("UI_Hud_Toilet"); art.hudSpill = Find<Sprite>("UI_Hud_Spill"); art.hudStaff = Find<Sprite>("UI_Hud_Staff");
+            art.hudFood = Find<Sprite>("UI_Hud_Food"); art.hudCoin = Find<Sprite>("UI_Hud_Coin");
+            art.alertInfo = Find<Sprite>("UI_Alert_Info"); art.alertWarning = Find<Sprite>("UI_Alert_Warning"); art.alertDanger = Find<Sprite>("UI_Alert_Danger");
+            art.cursor = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/UI_Cursor.png");
+            art.sign = Find<Font>("UI_Font_Sign");
+
             art.body = Find<Font>("UI_Font_Body");
             art.display = Find<Font>("UI_Font_Display");
             art.iconMessages = Find<Sprite>("UI_Icon_Messages");

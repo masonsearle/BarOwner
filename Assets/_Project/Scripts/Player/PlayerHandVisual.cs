@@ -4,7 +4,7 @@ using UnityEngine;
 namespace BarOwner.Player
 {
     /// <summary>How a player's floating hand is shaped.</summary>
-    public enum HandPose : byte { Relaxed, Grip, Fist, Point, Flat }
+    public enum HandPose : byte { Relaxed, Grip, Fist, Point, Flat, Thumbs, Count }
 
     /// <summary>
     /// One of a player's floating gloved hands. With the art (Player_Hands.fbx) the shape comes from blend shapes
@@ -19,9 +19,11 @@ namespace BarOwner.Player
         [SerializeField] private Renderer[] cuffRenderers;
         [SerializeField] private float blendSpeed = 14f;
 
-        private static readonly string[] Shapes = { "Grip", "Fist", "Point", "Flat" };
-        private readonly int[] _index = { -1, -1, -1, -1 };
-        private readonly float[] _weight = new float[4];
+        // Art pass 4 added Hand_Thumbs (thumb out of a fist: scrolling the phone) and Hand_Count (fingers fanned
+        // round a few notes). Missing ones fall back to Grip.
+        private static readonly string[] Shapes = { "Grip", "Fist", "Point", "Flat", "Hand_Thumbs", "Hand_Count" };
+        private readonly int[] _index = { -1, -1, -1, -1, -1, -1 };
+        private readonly float[] _weight = new float[6];
         private HandPose _pose;
         private Vector3 _fingerScale = Vector3.one;
 
@@ -60,9 +62,11 @@ namespace BarOwner.Player
         private void LateUpdate()
         {
             float k = 1f - Mathf.Exp(-blendSpeed * Time.deltaTime);
-            for (int i = 0; i < 4; i++)
+            int pose = (int)_pose;
+            if (pose >= 5 && _index[pose - 1] < 0 && art != null) pose = (int)HandPose.Grip;
+            for (int i = 0; i < Shapes.Length; i++)
             {
-                float want = (int)_pose == i + 1 ? 100f : 0f;
+                float want = pose == i + 1 ? 100f : 0f;
                 _weight[i] = Mathf.Lerp(_weight[i], want, k);
                 if (art != null && _index[i] >= 0) art.SetBlendShapeWeight(_index[i], _weight[i]);
             }

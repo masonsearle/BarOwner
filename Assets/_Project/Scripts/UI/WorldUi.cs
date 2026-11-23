@@ -21,6 +21,16 @@ namespace BarOwner.UI
             text.color = Ink;
             text.fontSize = Mathf.Max(text.fontSize, 34);
             var pill = HudKit.Pillify(text, BubbleColour, new Vector2(26f, 12f));
+            var bubbleArt = UiArt.Get(a => a.speechBubble);
+            if (bubbleArt != null && pill.TryGetComponent(out Image bubble))
+            {
+                // The hand-inked bubble (48 px borders; the canvas is scaled down, so keep them near full size).
+                bubble.sprite = bubbleArt;
+                bubble.pixelsPerUnitMultiplier = 1f;
+                bubble.color = Color.white;
+                var layout = pill.GetComponent<HorizontalLayoutGroup>();
+                if (layout != null) layout.padding = new RectOffset(40, 40, 26, 30);
+            }
             foreach (var s in text.GetComponents<Shadow>()) Object.Destroy(s); // dark text on cream needs no shadow
 
             // The tail.
@@ -34,6 +44,18 @@ namespace BarOwner.UI
             trt.localRotation = Quaternion.Euler(0f, 0f, 45f);
             var timg = tail.GetComponent<Image>();
             timg.color = BubbleColour;
+            var tailArt = UiArt.Get(a => a.speechTail);
+            if (tailArt != null)
+            {
+                // The art's tail: centred under the bubble, its top 6 px overlapping the bubble's bottom edge.
+                timg.sprite = tailArt;
+                timg.color = Color.white;
+                trt.localRotation = Quaternion.identity;
+                trt.pivot = new Vector2(0.5f, 1f);
+                trt.sizeDelta = new Vector2(48f, 40f);
+                trt.anchoredPosition = new Vector2(0f, 6f);
+                trt.SetAsLastSibling(); // drawn over the bubble's edge so they join
+            }
             timg.raycastTarget = false;
             trt.SetAsFirstSibling(); // behind the text
 

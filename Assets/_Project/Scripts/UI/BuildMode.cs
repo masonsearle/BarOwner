@@ -303,6 +303,7 @@ namespace BarOwner.UI
                             : FurnitureCatalog.IsKitchen(type) ? false
                             : tab == Tab.Walls ? kind == PlacementKind.Structure
                             : tab == Tab.Bar ? FurnitureCatalog.IsBarItem(type)
+                            : FurnitureCatalog.IsWallDecor(type) ? false // listed under Decor
                             : tab == Tab.FitOut ? kind == PlacementKind.Facility || (kind == PlacementKind.WallMount && type != FurnitureType.Dartboard)
                             : kind == PlacementKind.Furniture || type == FurnitureType.Dartboard;
                         if (!listed) continue;
@@ -317,6 +318,13 @@ namespace BarOwner.UI
                     {
                         var t = type;
                         AddItem($"{DecorCatalog.Name(t)}\n<size=17>{Money.Format(DecorCatalog.PricePence(t))}</size>", () => StartBuying(null, t));
+                    }
+                    // Wall decor (fireplace, frames, mirror, brasses, hooks, hops, radiator).
+                    foreach (var type in FurnitureCatalog.All)
+                    {
+                        if (!FurnitureCatalog.IsWallDecor(type)) continue;
+                        var t = type;
+                        AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Money.Format(BuildManager.CurrentPrice(t))}</size>", () => StartBuying(t, null));
                     }
                     break;
                 case Tab.Rooms:

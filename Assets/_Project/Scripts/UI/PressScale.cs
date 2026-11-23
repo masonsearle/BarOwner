@@ -7,6 +7,10 @@ namespace BarOwner.UI
     public class PressScale : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerEnterHandler, IPointerExitHandler
     {
         public float Pressed = 0.9f, Hover = 1.05f;
+        /// <summary>Optional: shown on the Image while held (the art's pressed button), the normal sprite otherwise.</summary>
+        public Sprite PressedSprite;
+        private Sprite _normalSprite;
+        private UnityEngine.UI.Image _image;
 
         private float _target = 1f;
         private bool _down, _over;
@@ -16,7 +20,13 @@ namespace BarOwner.UI
         public void OnPointerEnter(PointerEventData e) { _over = true; Pick(); }
         public void OnPointerExit(PointerEventData e) { _over = false; _down = false; Pick(); }
 
-        private void Pick() => _target = _down ? Pressed : _over ? Hover : 1f;
+        private void Pick()
+        {
+            _target = _down ? Pressed : _over ? Hover : 1f;
+            if (PressedSprite == null) return;
+            if (_image == null) { _image = GetComponent<UnityEngine.UI.Image>(); _normalSprite = _image != null ? _image.sprite : null; }
+            if (_image != null) _image.sprite = _down ? PressedSprite : _normalSprite;
+        }
 
         private void OnDisable()
         {

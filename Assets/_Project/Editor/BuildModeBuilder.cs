@@ -114,6 +114,8 @@ namespace BarOwner.EditorTools
                         BuildBarCounter(root, m, box);
                         break;
                     case FurnitureType.Window:
+                    case FurnitureType.WindowSaloon:
+                    case FurnitureType.WindowLounge:
                     {
                         // A 1 m wall piece with a window in it: sill, header, side posts and a pane of glass.
                         const float h = 3.15f, sill = 0.9f, top = 2.3f;
@@ -124,7 +126,11 @@ namespace BarOwner.EditorTools
                         Primitive(PrimitiveType.Cube, "Sill", root.transform, new Vector3(0f, sill + 0.02f, 0f), new Vector3(0.86f, 0.04f, 0.2f), m.WoodDark, false);
                         Primitive(PrimitiveType.Cube, "Pane", root.transform, new Vector3(0f, (sill + top) / 2f, 0f), new Vector3(0.8f, top - sill, 0.02f), m.WindowGlass, false);
                         Primitive(PrimitiveType.Cube, "Skirting", root.transform, new Vector3(0f, 0.06f, 0f), new Vector3(1f, 0.12f, 0.15f), m.WoodDark, false);
-                        ArtSkin(root, "Prop_Window");
+                        // Plain, or the pass-4 etched ones (frosted lower glass that glows at night).
+                        string windowArt = type == FurnitureType.WindowSaloon ? "Prop_Window_Etched"
+                                         : type == FurnitureType.WindowLounge ? "Prop_Window_Etched_Lounge" : "Prop_Window";
+                        var windowGo = ArtSkin(root, HasArt(windowArt) ? windowArt : "Prop_Window");
+                        if (windowGo != null && type != FurnitureType.Window) AddWindowGlow(root);
                         box.center = new Vector3(0f, h / 2f, 0f); box.size = new Vector3(1f, h, 0.12f);
                         break;
                     }
@@ -181,6 +187,16 @@ namespace BarOwner.EditorTools
                     case FurnitureType.Dartboard:
                         root.AddComponent<NetworkObject>();
                         BuildDartboard(root, m, box);
+                        break;
+                    case FurnitureType.Fireplace:
+                    case FurnitureType.FrameSmall:
+                    case FurnitureType.FrameWide:
+                    case FurnitureType.BreweryMirror:
+                    case FurnitureType.HorseBrasses:
+                    case FurnitureType.Radiator:
+                    case FurnitureType.CoatHooks:
+                    case FurnitureType.Hops:
+                        BuildWallDecor(type, root, m, box);
                         break;
                     case FurnitureType.PoolTable:
                     {
@@ -369,6 +385,9 @@ namespace BarOwner.EditorTools
                 Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 1.08f, 0.05f), new Vector3(1.02f, 0.06f, 0.8f), m.WoodDark, false);
                 Primitive(PrimitiveType.Cube, "FootRail", root.transform, new Vector3(0f, 0.15f, 0.36f), new Vector3(1f, 0.05f, 0.05f), m.Brass, false);
             }
+            // Brass foot rail along the customer side, bar towel and beer mats on top (pass 4): its origin is the
+            // counter's front face (customers are on +Z).
+            ArtProp(root.transform, "Prop_BarRail", new Vector3(0f, 0f, 0.3f));
             box.center = new Vector3(0f, 0.555f, 0.05f); box.size = new Vector3(1f, 1.11f, 0.8f);
             var piece = root.AddComponent<BarPiece>();
             var so = new SerializedObject(piece);
@@ -387,6 +406,8 @@ namespace BarOwner.EditorTools
                 Primitive(PrimitiveType.Cube, "Cabinet", root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(1f, 0.9f, 0.45f), m.WoodDark, false);
                 Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 0.915f, 0f), new Vector3(1.0f, 0.03f, 0.47f), m.Wood, false);
             }
+            // Optics on a brass rail and two shelves of bottles behind the bar (pass 4).
+            ArtProp(root.transform, "Prop_BackBarBottles", Vector3.zero);
             box.center = new Vector3(0f, 0.465f, 0f); box.size = new Vector3(1f, 0.93f, 0.45f);
             var piece = root.AddComponent<BarPiece>();
             var so = new SerializedObject(piece);
@@ -424,6 +445,9 @@ namespace BarOwner.EditorTools
                 Primitive(PrimitiveType.Cube, "Handle", pivot, new Vector3(0f, 0.09f, 0f), new Vector3(0.035f, 0.16f, 0.035f), handleMat, false);
                 Primitive(PrimitiveType.Cube, "SpoutVisual", root.transform, new Vector3(0f, 0.33f, -0.1f), new Vector3(0.03f, 0.08f, 0.03f), m.Brass, false);
             }
+            // The pump clip on the customer side of the handle, so it rocks with every pull (pass 4).
+            string clip = drink == DrinkType.Bitter ? "Prop_PumpClip_Bitter" : drink == DrinkType.Cider ? "Prop_PumpClip_Cider" : "Prop_PumpClip_Lager";
+            ArtProp(pivot, clip, new Vector3(0f, 0.035f, 0.024f));
             var spout = Child(root, "Spout", new Vector3(0f, 0.29f, -0.12f), Quaternion.identity);
 
             var stream = Primitive(PrimitiveType.Cylinder, "Stream", root.transform, new Vector3(0f, 0.155f, -0.12f), new Vector3(0.012f, 0.135f, 0.012f), streamMat, false);

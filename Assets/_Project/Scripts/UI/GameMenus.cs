@@ -379,8 +379,11 @@ namespace BarOwner.UI
         /// </summary>
         private void Restyle()
         {
+            UiArt.Publish(uiArt);
             Font display = uiArt != null && uiArt.display != null ? uiArt.display : null;
             Font body = uiArt != null && uiArt.body != null ? uiArt.body : null;
+            // The glove pointer (hotspot at the index fingertip).
+            if (uiArt != null && uiArt.cursor != null) Cursor.SetCursor(uiArt.cursor, new Vector2(20f, 4f), CursorMode.Auto);
 
             // Each screen fills the window exactly (the builder made them oversized squares centred on screen,
             // so anything anchored to their edges would end up off-screen).
@@ -432,6 +435,8 @@ namespace BarOwner.UI
                         cardImage.sprite = PubUi.Rounded;
                         cardImage.type = Image.Type.Sliced;
                         cardImage.color = new Color(0.12f, 0.085f, 0.06f, 0.97f);
+                        // The art's wood-and-leather panel with brass corners.
+                        if (uiArt != null && uiArt.panel != null) { cardImage.sprite = uiArt.panel; cardImage.color = Color.white; }
                         var sh = card.gameObject.AddComponent<Shadow>();
                         sh.effectColor = new Color(0f, 0f, 0f, 0.45f);
                         sh.effectDistance = new Vector2(0f, -8f);
@@ -482,7 +487,23 @@ namespace BarOwner.UI
             if (mainCard != null)
                 foreach (var text in mainCard.GetComponentsInChildren<Text>(true))
                 {
-                    if (text.text == "BAROWNER")
+                    if (text.text == "BAROWNER" && uiArt != null && uiArt.logo != null)
+                    {
+                        // The wordmark (its O is a foaming pint) in place of the typed title.
+                        var logoGo = new GameObject("Logo", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                        var lrt = (RectTransform)logoGo.transform;
+                        lrt.SetParent(text.transform.parent, false);
+                        lrt.anchorMin = lrt.anchorMax = lrt.pivot = new Vector2(0.5f, 0.5f);
+                        lrt.anchoredPosition = text.rectTransform.anchoredPosition + new Vector2(0f, 20f);
+                        lrt.sizeDelta = new Vector2(540f, 189f);
+                        var logo = logoGo.GetComponent<Image>();
+                        logo.sprite = uiArt.logo;
+                        logo.preserveAspect = true;
+                        logo.raycastTarget = false;
+                        logoGo.AddComponent<PopIn>().From = 0.85f;
+                        text.gameObject.SetActive(false);
+                    }
+                    else if (text.text == "BAROWNER")
                     {
                         text.text = "BarOwner";
                         text.fontSize = 96;
@@ -511,7 +532,29 @@ namespace BarOwner.UI
                 img.type = Image.Type.Sliced;
                 img.color = Color.white; // the ColorBlock below does the colouring
             }
+            Sprite art = uiArt == null ? null : primary ? uiArt.buttonGold : danger ? uiArt.buttonRed : uiArt.buttonDark;
+            Sprite artPressed = uiArt == null ? null : primary ? uiArt.buttonGoldPressed : danger ? uiArt.buttonRedPressed : uiArt.buttonDarkPressed;
             var colours = b.colors;
+            if (art != null && img != null)
+            {
+                // The enamel-sign buttons: the art carries the colour; tint only for hover and disabled.
+                img.sprite = art;
+                img.pixelsPerUnitMultiplier = 2f; // 32 px borders on 48 px buttons
+                colours.normalColor = new Color(0.94f, 0.94f, 0.94f);
+                colours.highlightedColor = Color.white;
+                colours.selectedColor = colours.normalColor;
+                colours.pressedColor = Color.white;
+                colours.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.7f);
+                colours.colorMultiplier = 1f;
+                colours.fadeDuration = 0.08f;
+                b.colors = colours;
+                var t = b.GetComponentInChildren<Text>(true);
+                if (t != null) { t.color = primary ? InkDark : Cream; t.fontStyle = FontStyle.Bold; t.rectTransform.anchoredPosition = new Vector2(0f, 2f); }
+                if (!b.TryGetComponent(out PressScale press)) press = b.gameObject.AddComponent<PressScale>();
+                press.Hover = 1.03f; press.Pressed = 0.97f; press.PressedSprite = artPressed;
+                b.onClick.AddListener(() => Audio.Sfx.Ui(Audio.Sfx.Click, 0.6f));
+                return;
+            }
             colours.normalColor = primary ? Gold : danger ? new Color(0.55f, 0.2f, 0.17f, 0.95f) : Warm;
             colours.highlightedColor = primary ? GoldHover : danger ? new Color(0.75f, 0.28f, 0.22f, 1f) : WarmHover;
             colours.selectedColor = colours.normalColor;

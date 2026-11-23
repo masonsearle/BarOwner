@@ -273,6 +273,8 @@ namespace BarOwner.Customers
             if (model != null && heldKnife != null) model.Attach(heldKnife.transform);
             if (model != null && heldFork != null) model.AttachLeft(heldFork.transform);
             if (model != null && heldCashNote != null) model.AttachLeft(heldCashNote.transform);
+            if (model != null && heldPhone != null) model.AttachLeft(heldPhone.transform);
+            if (model != null && heldCueLeft != null) model.AttachLeft(heldCueLeft.transform);
             RefreshVisuals();
 
             if (IsServer)
@@ -1470,7 +1472,9 @@ namespace BarOwner.Customers
                 // How they walk, wait and sit: legless, desperate for the loo, tucking into their dinner.
                 bool eating = seated && IsEating;
                 model.SetWalkStyle(_drunk.Value >= 0.65f || IsTroublemaker ? "Drunk_Walk" : null);
-                model.SetStandStyle(_state.Value == CustomerState.UsingToilet ? "Toilet_Wait" : null);
+                model.SetStandStyle(StandStyle());
+                bool onPhone = _standStyle == "Check_Phone";
+                if (heldPhone != null && heldPhone.activeSelf != onPhone) heldPhone.SetActive(onPhone);
                 model.SetSitStyle(eating ? "Sit_Eat" : null);
                 if (heldKnife != null && heldKnife.activeSelf != eating) heldKnife.SetActive(eating);
                 if (heldFork != null && heldFork.activeSelf != eating) heldFork.SetActive(eating);
@@ -1499,9 +1503,31 @@ namespace BarOwner.Customers
         private void OnWantsChanged(DrinkType previous, DrinkType current) => RefreshVisuals();
         private void OnHoldingChanged(DrinkType previous, DrinkType current)
         {
+            if (IsServer && previous == DrinkType.None && current != DrinkType.None) ServerMaybeClink();
             // A pint handed over: the clink of the glass leaving the bar.
             if (previous == DrinkType.None && current != DrinkType.None) Sfx.At(Sfx.GlassPickup, transform.position + Vector3.up * 1.1f, 0.5f, 0.08f, 14f);
             RefreshVisuals();
+        }
+
+        private string _standStyle;
+
+        /// <summary>
+        /// How they stand while idle: waiting for the loo; leaning on the bar while they wait to be served; swaying
+        /// when they're sloshed; on their phone if they're drinking on their own (some people, not all).
+        /// </summary>
+        private string StandStyle()
+        {
+            string style = null;
+            if (_state.Value == CustomerState.UsingToilet) style = "Toilet_Wait";
+            else if (_seatKind.Value == 0 && _activity == Activity.None && model != null)
+            {
+                if (_state.Value == CustomerState.Ordering && model.HasClip("Lean_Bar")) style = "Lean_Bar";
+                else if (_drunk.Value >= 0.6f && model.HasClip("Drunk_Idle")) style = "Drunk_Idle";
+                else if (_state.Value == CustomerState.Drinking && GroupId == 0 && (_seed.Value & 0x7fffffff) % 5 < 2 && model.HasClip("Check_Phone"))
+                    style = "Check_Phone";
+            }
+            _standStyle = style;
+            return style;
         }
 
         private PopIn _bubblePop;
@@ -1532,6 +1558,7 @@ namespace BarOwner.Customers
             else if (current == PoseCheer) Sfx.At(Sfx.CrowdCheer, head, 0.75f, 0.1f, 28f, 1.2f);
             else if (current == PoseGroan) Sfx.At(Sfx.CrowdGroan, head, 0.7f, 0.1f, 28f, 1.2f);
             else if (current == PoseWashHands) Sfx.At(Sfx.WaterLoop, head - Vector3.up * 0.6f, 0.4f, 0.05f, 10f);
+            else if (current == PoseClink) Sfx.At(Sfx.GlassCheers, head - Vector3.up * 0.2f, 0.6f, 0.06f, 14f, 1.0f);
             RefreshVisuals();
         }
         private void OnLookChanged(int previous, int current) => ApplyLook();

@@ -20,7 +20,12 @@ namespace BarOwner.EditorTools
         public const string UiDir = "Assets/_Project/Art/UI";
 
         /// <summary>Clips that play once (the code holds the pose for about the clip's length). Everything else loops.</summary>
-        public static readonly string[] OneShotClips = { "Pool_Shoot", "Darts_Throw", "Shove", "Take_Cash", "Pay_Cash", "Plate_Up" };
+        public static readonly string[] OneShotClips =
+        {
+            "Pool_Shoot", "Darts_Throw", "Shove", "Take_Cash", "Pay_Cash", "Plate_Up",
+            // Art pass 4.
+            "Laugh", "Sit_Laugh", "Cheers_Clink", "Sit_Cheers_Clink", "Wave_Bar", "Greet_Handshake", "Greet_Hug", "Pool_Chalk", "Darts_Celebrate",
+        };
 
         private bool IsCharacter => assetPath.StartsWith(CharactersDir + "/") && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
         private bool IsProp => assetPath.StartsWith(PropsDir + "/") && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
@@ -131,6 +136,24 @@ namespace BarOwner.EditorTools
                 tex.sRGBTexture = true;
                 tex.maxTextureSize = 4096;
                 tex.wrapMode = TextureWrapMode.Clamp;
+                string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
+                // 9-slices (borders from the pass-4 README): full-rect meshes so the middle stretches cleanly.
+                float border = file.StartsWith("UI_Button_") ? 32f : file == "UI_Panel" ? 64f : file == "UI_Pill" ? 30f
+                             : file == "UI_KeyCap" ? 28f : file == "UI_SpeechBubble" ? 48f : 0f;
+                if (border > 0f)
+                {
+                    var settings = new TextureImporterSettings();
+                    tex.ReadTextureSettings(settings);
+                    settings.spriteMeshType = SpriteMeshType.FullRect;
+                    tex.SetTextureSettings(settings);
+                    tex.spriteBorder = new Vector4(border, border, border, border);
+                }
+                // The mouse pointer is a cursor texture, not a sprite.
+                if (file == "UI_Cursor")
+                {
+                    tex.textureType = TextureImporterType.Cursor;
+                    tex.isReadable = true;
+                }
             }
             else if (assetPath.StartsWith("Assets/_Project/Art/Characters/") || assetPath.StartsWith("Assets/_Project/Art/Props/")
                      || assetPath.StartsWith("Assets/_Project/Art/Textures/"))

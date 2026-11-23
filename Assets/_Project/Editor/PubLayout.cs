@@ -111,6 +111,7 @@ namespace BarOwner.EditorTools
             WallX(shell, "Wall_North", 9f, -9f, -1f, m.Brick, m.WallBack);
             WallZ(shell, "Wall_StairsEast", -1f, 3f, 9f, m.Brick, m.WallBack);
             Windows(shell, m);
+            BuildBeams(shell);
 
             // --- Inside: the bar room's back wall (staff door to the landing), and the office off the landing.
             WallX(shell, "Wall_BarBack", 3f, -9f, -1f, m.WallBack, m.Wallpaper, (-2.9f, -1.9f, 0f, DoorHeight));
@@ -141,6 +142,12 @@ namespace BarOwner.EditorTools
             Pane(new Vector3(-7.4f, 1.6f, -6f), new Vector3(1.6f, 1.4f, 0.04f));
             Pane(new Vector3(-2.6f, 1.6f, -6f), new Vector3(1.6f, 1.4f, 0.04f));
             Pane(new Vector3(-9f, 1.6f, -0.3f), new Vector3(0.04f, 1.4f, 1.8f));
+            // Lit warm from inside after dark: the pub looks open from the street.
+            var glow = shell.gameObject.AddComponent<WindowGlow>();
+            var gso = new SerializedObject(glow);
+            gso.FindProperty("materialPrefix").stringValue = m.WindowGlass.name;
+            gso.FindProperty("strength").floatValue = 0.9f;
+            gso.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // ================================================================ tables, chairs, sofas…
@@ -228,8 +235,13 @@ namespace BarOwner.EditorTools
             var streetLight = Lamp(outside, "StreetLamp", new Vector3(-10.5f, 3.9f, -7.5f), 3f, true, warm: true);
             streetLight.color = new Color(1f, 0.7f, 0.35f);
             streetLight.range = 12f;
-            Block("PubSign_Bracket", outside, new Vector3(-9.4f, 3f, -6.4f), new Vector3(0.8f, 0.06f, 0.06f), m.Dark);
-            Primitive(PrimitiveType.Cube, "PubSign", outside, new Vector3(-9.6f, 2.55f, -6.4f), new Vector3(0.05f, 0.8f, 0.6f), m.WoodDark, false);
+            if (!BuildArtPubSign(outside))
+            {
+                Block("PubSign_Bracket", outside, new Vector3(-9.4f, 3f, -6.4f), new Vector3(0.8f, 0.06f, 0.06f), m.Dark);
+                Primitive(PrimitiveType.Cube, "PubSign", outside, new Vector3(-9.6f, 2.55f, -6.4f), new Vector3(0.05f, 0.8f, 0.6f), m.WoodDark, false);
+            }
+            // The frontage, door, baskets, A-board, roof and street dressing (pass 4 art; skipped if missing).
+            BuildStreetFront(outside);
             // A little lamp on the bracket lighting the sign after dark.
             var signLight = new GameObject("PubSign_Light").AddComponent<Light>();
             signLight.transform.SetParent(outside, false);
@@ -763,17 +775,25 @@ namespace BarOwner.EditorTools
         private static Light[] BuildFascia(Transform outside, Palette m)
         {
             const float z = -6f - WallThick / 2f - 0.04f, y = 2.72f;
-            var board = Primitive(PrimitiveType.Cube, "Fascia", outside, new Vector3(-5f, y, z), new Vector3(7.6f, 0.5f, 0.06f), m.Dark, false);
-            Primitive(PrimitiveType.Cube, "Fascia_TrimTop", outside, new Vector3(-5f, y + 0.27f, z - 0.02f), new Vector3(7.8f, 0.05f, 0.1f), m.Brass, false);
-            Primitive(PrimitiveType.Cube, "Fascia_TrimBottom", outside, new Vector3(-5f, y - 0.27f, z - 0.02f), new Vector3(7.8f, 0.05f, 0.1f), m.Brass, false);
+            // The modelled fascia (pass 4): green board, gold lines, brass rails and swan-neck lamps; its street side
+            // is the model's +Z, so it turns 180°. Its back face sits at z −6.14 and it's 0.12 deep.
+            var fasciaArt = ArtAt(outside, "Prop_Fascia", new Vector3(-5f, y, -6.14f), 180f);
+            float textZ = fasciaArt != null ? -6.14f - 0.12f - 0.012f : z - 0.045f;
+            if (fasciaArt == null)
+            {
+                Primitive(PrimitiveType.Cube, "Fascia", outside, new Vector3(-5f, y, z), new Vector3(7.6f, 0.5f, 0.06f), m.Dark, false);
+                Primitive(PrimitiveType.Cube, "Fascia_TrimTop", outside, new Vector3(-5f, y + 0.27f, z - 0.02f), new Vector3(7.8f, 0.05f, 0.1f), m.Brass, false);
+                Primitive(PrimitiveType.Cube, "Fascia_TrimBottom", outside, new Vector3(-5f, y - 0.27f, z - 0.02f), new Vector3(7.8f, 0.05f, 0.1f), m.Brass, false);
+            }
 
             var art = BuildUiArt();
-            var canvas = WorldCanvas("Fascia_Name", outside, new Vector3(-5f, y, z - 0.045f), new Vector2(1800f, 120f), 0.004f);
+            var canvas = WorldCanvas("Fascia_Name", outside, new Vector3(-5f, y, textZ), new Vector2(1650f, 90f), 0.004f);
             Object.DestroyImmediate(canvas.GetComponent<Billboard>()); // painted on: never turns to face you
             canvas.localRotation = Quaternion.identity; // readable from the street (the canvas faces +z, away from the viewer)
             var name = UiElement<Text>("Name", canvas, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1800f, 120f));
-            name.font = art != null && art.display != null ? art.display : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            name.fontSize = 86;
+            // Sign-writer lettering (Abril Fatface) if it's in, else the display font.
+            name.font = art != null && art.sign != null ? art.sign : art != null && art.display != null ? art.display : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            name.fontSize = 68;
             name.alignment = TextAnchor.MiddleCenter;
             name.color = new Color(0.95f, 0.78f, 0.38f);
             name.text = "THE BAROWNER  ·  FREE HOUSE";
@@ -785,10 +805,12 @@ namespace BarOwner.EditorTools
             for (int i = 0; i < 2; i++)
             {
                 float x = i == 0 ? -7.2f : -2.8f;
-                Block($"Fascia_LampArm_{i}", outside, new Vector3(x, y + 0.42f, z - 0.25f), new Vector3(0.03f, 0.03f, 0.5f), m.Brass);
+                var bulb = ArtChild(fasciaArt, i == 0 ? "Lamp_L" : "Lamp_R");
+                if (bulb == null) Block($"Fascia_LampArm_{i}", outside, new Vector3(x, y + 0.42f, z - 0.25f), new Vector3(0.03f, 0.03f, 0.5f), m.Brass);
                 var l = new GameObject($"Fascia_Lamp_{i}").AddComponent<Light>();
                 l.transform.SetParent(outside, false);
-                l.transform.position = new Vector3(x, y + 0.42f, z - 0.5f);
+                // At the modelled bulb if there is one (its origin is the bulb), shining down at the board.
+                l.transform.position = bulb != null ? bulb.position : new Vector3(x, y + 0.42f, z - 0.5f);
                 l.transform.rotation = Quaternion.LookRotation(new Vector3(0f, -0.8f, 0.6f));
                 l.type = LightType.Spot;
                 l.spotAngle = 80f;

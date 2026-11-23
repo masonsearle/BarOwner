@@ -489,6 +489,7 @@ namespace BarOwner.EditorTools
             var heldSpatula = StaffHeld("Prop_Spatula");
             var heldFryBasket = StaffHeld("Prop_FryBasket");
             var staffCashNote = StaffHeld("Prop_CashNote");
+            var polishGlass = StaffHeld("Prop_PintGlass"); // in the left hand while polishing (Staff_PolishGlass)
 
             var worker = root.AddComponent<StaffWorker>();
             if (staffModel != null) SetRef(worker, "model", staffModel);
@@ -496,6 +497,7 @@ namespace BarOwner.EditorTools
             if (heldSpatula != null) SetRef(worker, "heldSpatula", heldSpatula);
             if (heldFryBasket != null) SetRef(worker, "heldFryBasket", heldFryBasket);
             if (staffCashNote != null) SetRef(worker, "heldCashNote", staffCashNote);
+            if (polishGlass != null) SetRef(worker, "heldPolishGlass", polishGlass);
             SetRef(worker, "carriedPlate", carriedPlate);
             SetRef(worker, "carriedPlateFood", plateFood.GetComponent<Renderer>());
             if (carriedDish != null) SetRef(worker, "carriedDish", carriedDish);
@@ -692,6 +694,10 @@ namespace BarOwner.EditorTools
             if (heldFork != null) SetRef(customer, "heldFork", heldFork);
             var heldCashNote = Held("Prop_CashNote");
             if (heldCashNote != null) SetRef(customer, "heldCashNote", heldCashNote);
+            var heldPhone = Held("Prop_Phone");
+            if (heldPhone != null) SetRef(customer, "heldPhone", heldPhone);
+            var heldCueLeft = Held("Prop_CueHeld");
+            if (heldCueLeft != null) SetRef(customer, "heldCueLeft", heldCueLeft);
             SetRef(customer, "mealFood", mealFood.GetComponent<Renderer>());
 
             SetLayerRecursive(root, GameLayers.NpcIndex);

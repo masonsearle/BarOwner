@@ -42,6 +42,7 @@ namespace BarOwner.Staff
         [SerializeField, Tooltip("Mop in the hand while cleaning (Prop_Mop, grip at the origin).")] private GameObject heldMop;
         [SerializeField, Tooltip("Art pass 3 hand props (grip at the origin): a fag on a smoke break, the spatula at the grill, the fryer basket, a note when taking money.")]
         private GameObject heldCigarette, heldSpatula, heldFryBasket, heldCashNote;
+        [SerializeField, Tooltip("A pint glass in the left hand while polishing (art pass 4).")] private GameObject heldPolishGlass;
         [SerializeField, Tooltip("Seconds a finished pint waits for someone to want it before going down the sink.")]
         private float pintShelfLife = 12f;
 
@@ -56,7 +57,7 @@ namespace BarOwner.Staff
         private readonly NetworkVariable<byte> _work = new(); // what the hands are doing, for the clips (WorkAnim)
         private float _shoveUntil;
 
-        private enum WorkAnim : byte { None, Wash, Mop, Cook, Door, Talk, Smoke, Till, CookFryer, CookGrill, CookOven, CalmDown }
+        private enum WorkAnim : byte { None, Wash, Mop, Cook, Door, Talk, Smoke, Till, CookFryer, CookGrill, CookOven, CalmDown, WipeBar, PolishGlass }
         private float _pourBlend; // SERVER: 0 = where the agent stopped, 1 = in pouring position at the tap
         private Vector3 _pourSpot;
 
@@ -221,6 +222,8 @@ namespace BarOwner.Staff
                     Task.None when _role.Value == StaffRole.Bouncer => WorkAnim.Door,
                     Task.Downtime => DowntimeAnim,
                     Task.RingUp when RingingUp => WorkAnim.Till,
+                    // Nothing on behind the bar: wipe it down or polish a glass (art pass 4), swapping every so often.
+                    Task.None when _role.Value == StaffRole.Bartender && Arrived(0.3f) => BarIdleAnim(),
                     _ => WorkAnim.None,
                 };
                 if (_work.Value != (byte)work) _work.Value = (byte)work;
@@ -850,6 +853,13 @@ namespace BarOwner.Staff
 
         private void ShoutDryKeg(DrinkType drink) => SetStatus($"{Drinks.Name(drink)}'s off! Change the keg!");
 
+        /// <summary>Idle behind the bar: about 20 s of wiping, then 20 s of polishing, out of step with the others.</summary>
+        private WorkAnim BarIdleAnim()
+        {
+            float t = Time.time + _slot * 7.3f;
+            return Mathf.FloorToInt(t / 20f) % 2 == 0 ? WorkAnim.WipeBar : WorkAnim.PolishGlass;
+        }
+
         private void GoIdle()
         {
             _task = Task.None;
@@ -1011,6 +1021,7 @@ namespace BarOwner.Staff
             if (heldMop != null) model.Attach(heldMop.transform);
             foreach (var held in new[] { heldCigarette, heldSpatula, heldFryBasket, heldCashNote })
                 if (held != null) model.Attach(held.transform);
+            if (heldPolishGlass != null) model.AttachLeft(heldPolishGlass.transform);
         }
 
         /// <summary>The clip for what they're doing (washing up, mopping, cooking, on the door, a tray), the mop, and a shove.</summary>
@@ -1024,6 +1035,7 @@ namespace BarOwner.Staff
             Show(heldSpatula, work == WorkAnim.CookGrill);
             Show(heldFryBasket, work == WorkAnim.CookFryer);
             Show(heldCashNote, takingCash);
+            Show(heldPolishGlass, work == WorkAnim.PolishGlass && model != null && model.HasClip("Staff_PolishGlass"));
             if (model == null) return;
             bool tray = _carryCount.Value >= 2;
             model.SetState(_carrying.Value || _carryFood.Value != Kitchen.DishType.None, false, false, _pouring.Value, sips: false);
@@ -1042,6 +1054,8 @@ namespace BarOwner.Staff
                 WorkAnim.Talk => "Talk_Gesture",
                 WorkAnim.Smoke => model.HasClip("Smoke") ? "Smoke" : null, // (art pass 3)
                 WorkAnim.Till => model.HasClip("Till_Ring") ? "Till_Ring" : null, // (art pass 3)
+                WorkAnim.WipeBar => model.HasClip("Staff_WipeBar") ? "Staff_WipeBar" : null, // (art pass 4)
+                WorkAnim.PolishGlass => model.HasClip("Staff_PolishGlass") ? "Staff_PolishGlass" : null,
                 _ => tray ? "Stand_Tray" : null,
             });
             model.SetOverride(Time.time < _shoveUntil ? "Shove" : Time.time < _oneShotUntil ? _oneShot : null);
