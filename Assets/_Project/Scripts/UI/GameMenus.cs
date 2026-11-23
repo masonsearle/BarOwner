@@ -382,6 +382,18 @@ namespace BarOwner.UI
             Font display = uiArt != null && uiArt.display != null ? uiArt.display : null;
             Font body = uiArt != null && uiArt.body != null ? uiArt.body : null;
 
+            // Each screen fills the window exactly (the builder made them oversized squares centred on screen,
+            // so anything anchored to their edges would end up off-screen).
+            foreach (var panel in new[] { mainPanel, slotsPanel, pausePanel, settingsPanel })
+            {
+                if (panel == null) continue;
+                var prt = (RectTransform)panel.transform;
+                prt.anchorMin = Vector2.zero;
+                prt.anchorMax = Vector2.one;
+                prt.pivot = new Vector2(0.5f, 0.5f);
+                prt.offsetMin = prt.offsetMax = Vector2.zero;
+            }
+
             // Main menu: no card, no full-screen dim; a gradient down the left and the column on top of it.
             var mainImage = mainPanel.GetComponent<Image>();
             if (mainImage != null) mainImage.color = new Color(0f, 0f, 0f, 0.001f);
