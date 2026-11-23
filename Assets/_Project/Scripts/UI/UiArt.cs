@@ -100,14 +100,19 @@ namespace BarOwner.UI
             Object.Destroy(go, clip.length + 0.1f);
         }
 
-        // The art chat's sounds when they're in; otherwise the pub's own generated ones (Audio/SFX).
-        public static AudioClip Text => Or(UiArt.Current != null ? UiArt.Current.sfxText : null, Audio.Sfx.Text);
-        public static AudioClip Swipe => Or(UiArt.Current != null ? UiArt.Current.sfxSwipe : null, Audio.Sfx.Swipe);
-        public static AudioClip Hired => Or(UiArt.Current != null ? UiArt.Current.sfxHired : null, Audio.Sfx.Hired);
-        public static AudioClip TillRing => Or(UiArt.Current != null ? UiArt.Current.sfxTillRing : null, Audio.Sfx.TillRing);
-        public static AudioClip Bell => Or(UiArt.Current != null ? UiArt.Current.sfxBell : null, Audio.Sfx.ServiceBell);
+        // The pub's own sounds first (real recordings in Audio/SFX: the developer wanted realistic, not chimes);
+        // the art chat's synthesised UI sounds (Art/UI/SFX_*) only fill in if one's missing.
+        public static AudioClip Text => Or(Audio.Sfx.Text, UiArt.Current != null ? UiArt.Current.sfxText : null);
+        public static AudioClip Swipe => Or(Audio.Sfx.Swipe, UiArt.Current != null ? UiArt.Current.sfxSwipe : null);
+        public static AudioClip Hired => Or(Audio.Sfx.Hired, UiArt.Current != null ? UiArt.Current.sfxHired : null);
+        public static AudioClip TillRing => Or(Audio.Sfx.TillRing, UiArt.Current != null ? UiArt.Current.sfxTillRing : null);
+        public static AudioClip Bell => Or(Audio.Sfx.ServiceBell, UiArt.Current != null ? UiArt.Current.sfxBell : null);
         public static AudioClip Click => Audio.Sfx.Clip(Audio.Sfx.Click);
 
-        private static AudioClip Or(AudioClip art, string fallback) => art != null ? art : Audio.Sfx.Clip(fallback);
+        private static AudioClip Or(string library, AudioClip art)
+        {
+            var own = Audio.Sfx.Clip(library);
+            return own != null ? own : art;
+        }
     }
 }
