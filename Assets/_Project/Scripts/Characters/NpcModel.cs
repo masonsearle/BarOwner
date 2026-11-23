@@ -25,7 +25,8 @@ namespace BarOwner.Characters
         // Animator states (named after the clips in NPC.controller).
         public const string StandIdle = "Stand_Idle", StandHoldPint = "Stand_HoldPint", StandCarryPint = "Stand_CarryPint",
             Walk = "Walk", WalkCarryPint = "Walk_CarryPint", SitIdle = "Sit_Idle", SitDrink = "Sit_Drink",
-            SitStoolIdle = "SitStool_Idle", SitStoolDrink = "SitStool_Drink", PourLoop = "Pour_Loop";
+            SitStoolIdle = "SitStool_Idle", SitStoolDrink = "SitStool_Drink", PourLoop = "Pour_Loop",
+            WalkCue = "Walk_Cue"; // (art pass 5: walking with a pool cue)
 
         private static readonly int SpeedId = Animator.StringToHash("Speed");
         private static readonly int WalkSpeedId = Animator.StringToHash("WalkSpeed");
@@ -289,6 +290,65 @@ namespace BarOwner.Characters
             }
             TintSkin(skin);
             ApplyBulk();
+        }
+
+        /// <summary>Is this clothing / hair part in the art (for the character screen's option lists)?</summary>
+        public bool HasPart(string part) => _parts.ContainsKey(part);
+
+        /// <summary>
+        /// A player's own look (the character screen): the chosen hair, face, glasses, hat, skin and build, in the
+        /// landlord's kit with the tee in their chosen colour. Shows the right body first.
+        /// </summary>
+        public void DressLook(CharacterLook look)
+        {
+            look = look.Clamped();
+            Show(look.female);
+            if (_active == null) return;
+            string sex = _isFemale ? "F" : "M";
+            foreach (var p in _parts.Values) p.gameObject.SetActive(false);
+            if (_body != null) { _body.gameObject.SetActive(true); _body.enabled = true; }
+
+            HairColour = look.HairColour;
+            TopColour = look.ShirtColour;
+            SkinColour = look.SkinColour;
+            HairStyle = look.HairStyle;
+            FacialStyle = look.FacialStyle;
+            if (HairStyle != null && !_parts.ContainsKey($"Hair_{sex}_{HairStyle}")) HairStyle = null;
+            if (HairStyle != null) Wear($"Hair_{sex}_{HairStyle}", HairColour);
+            if (!_isFemale && FacialStyle != null) Wear($"Facial_M_{FacialStyle}", HairColour);
+
+            if (_parts.ContainsKey($"Kit_{sex}_Tee"))
+            {
+                Wear($"Kit_{sex}_Tee", TopColour);
+                Wear($"Kit_{sex}_Apron", null); Wear($"Kit_{sex}_ApronTie", null);
+                Wear($"Kit_{sex}_Towel", null);
+                Wear($"Kit_{sex}_Badge", TopColour);
+            }
+            else
+            {
+                Wear($"Top_{sex}_TShirt", TopColour);
+                Wear($"Staff_{sex}_Apron", null); Wear($"Staff_{sex}_ApronTie", null);
+            }
+            Wear($"Bottom_{sex}_Trousers", new Color(0.1f, 0.1f, 0.13f));
+            Wear($"Shoes_{sex}_Trainers", new Color(0.05f, 0.05f, 0.05f));
+
+            HatStyle = null;
+            GlassesStyle = null;
+            if (look.HatStyle != null && _parts.ContainsKey($"Hat_{sex}_{look.HatStyle}"))
+            {
+                HatStyle = look.HatStyle;
+                Wear($"Hat_{sex}_{HatStyle}", look.HatColour);
+            }
+            if (look.GlassesStyle != null && _parts.ContainsKey($"Glasses_{sex}_{look.GlassesStyle}"))
+            {
+                GlassesStyle = look.GlassesStyle;
+                Wear($"Glasses_{sex}_{GlassesStyle}", null);
+            }
+            Dressed = true;
+            TintSkin(SkinColour);
+            _bulk = look.build * 0.7f; // the top of the slider is a big lad, not a bouncer
+            ApplyBulk();
+            if (_armless) SetArmless(true);
         }
 
         // ---------------------------------------------------------------- armless (players: their hands float)
@@ -561,7 +621,15 @@ namespace BarOwner.Characters
                 string talk = _seated ? (_stool ? "SitStool_Talk" : "Sit_Talk") : "Talk_Gesture";
                 if (Has(talk)) want = talk;
             }
-            if (_override != null && _animator.HasState(0, Animator.StringToHash(_override))) want = _override;
+            if (_override != null && _animator.HasState(0, Animator.StringToHash(_override)))
+            {
+                // A pose that's held while standing (cue in hand between shots, waiting at the oche...) gives way to
+                // walking while they move, so their legs go instead of gliding; with a cue, the cue-carrying walk
+                // once the art has it.
+                if (_walking && !_seated && !_override.Contains("Walk"))
+                    want = _override.StartsWith("Pool_") && Has(WalkCue) ? WalkCue : want;
+                else want = _override;
+            }
 
             _animator.SetFloat(SpeedId, _speed);
             _animator.SetFloat(WalkSpeedId, Mathf.Clamp(_speed / walkClipSpeed, 0.6f, 2f));

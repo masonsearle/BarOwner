@@ -56,7 +56,7 @@ namespace BarOwner.Saving
 
         private void OnApplicationQuit()
         {
-            if (IsServer && IsSpawned) ServerRecordPlaytime();
+            if (IsServer && IsSpawned) ServerSaveNow();
         }
 
         private double PlaySecondsNow => _playSecondsBefore + (Time.unscaledTime - _sessionStart);
@@ -154,6 +154,60 @@ namespace BarOwner.Saving
         public void ServerSave()
         {
             if (!IsServer) return;
+            Write(Capture());
+        }
+
+        /// <summary>The pub as it was when the doors opened today (what a mid-shift save writes).</summary>
+        private SaveData _openingSnapshot;
+
+        /// <summary>SERVER: remember the pub as it is right now, just before opening (DayClock calls this).</summary>
+        public void ServerSnapshotOpening()
+        {
+            if (IsServer) _openingSnapshot = Capture();
+        }
+
+        /// <summary>
+        /// SERVER: save from the pause menu (and when the host leaves or quits). Between shifts that's the pub exactly
+        /// as it is, building and all. During a shift it's the pub as it was when you opened this morning (you'd
+        /// carry on from opening time), since a half-served pub can't be written down. Returns what to tell the host.
+        /// </summary>
+        public string ServerSaveNow()
+        {
+            if (!IsServer) return "";
+            var clock = DayClock.Instance;
+            bool between = clock == null || clock.Phase == PubPhase.Closed;
+            if (between)
+            {
+                ServerSave();
+                return "Game saved.";
+            }
+            if (_openingSnapshot != null)
+            {
+                _openingSnapshot.playSeconds = PlaySecondsNow;
+                _openingSnapshot.lastPlayed = DateTime.Now.ToString("o");
+                Write(_openingSnapshot);
+                return "Saved as of this morning: today's shift isn't saved until it ends.";
+            }
+            ServerRecordPlaytime();
+            return "Today's shift isn't saved until it ends.";
+        }
+
+        private void Write(SaveData data)
+        {
+            try
+            {
+                File.WriteAllText(SavePath, JsonUtility.ToJson(data, true));
+                Debug.Log($"[SaveSystem] Saved day {data.day} to {SavePath}");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[SaveSystem] Save failed: {e.Message}");
+                DayClock.Instance?.ServerAnnounce("Couldn't save the game! (see Console)", 4f);
+            }
+        }
+
+        private SaveData Capture()
+        {
             var ledger = PubLedger.Instance;
             var data = new SaveData
             {
@@ -203,17 +257,7 @@ namespace BarOwner.Saving
                     ? Kitchen.Kitchen.Instance.ServerPendingDeliveries().Select(d => (int)d).ToArray()
                     : Array.Empty<int>(),
             };
-
-            try
-            {
-                File.WriteAllText(SavePath, JsonUtility.ToJson(data, true));
-                Debug.Log($"[SaveSystem] Saved day {data.day} to {SavePath}");
-            }
-            catch (Exception e)
-            {
-                Debug.LogError($"[SaveSystem] Save failed: {e.Message}");
-                DayClock.Instance?.ServerAnnounce("Couldn't save the game! (see Console)", 4f);
-            }
+            return data;
         }
 
         // ---------------------------------------------------------------- load

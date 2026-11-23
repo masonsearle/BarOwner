@@ -39,6 +39,11 @@ namespace BarOwner.Player
         private readonly NetworkVariable<FixedString32Bytes> _playerName = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public string PlayerName => _playerName.Value.ToString();
 
+        /// <summary>Your character from the main menu's character screen, the same on every machine.</summary>
+        private readonly NetworkVariable<CharacterLook> _look = new(default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public CharacterLook Look => _look.Value;
+        private GameObject _badgeCanvas;
+
         // ---------------------------------------------------------------- cash in hand (server writes)
 
         /// <summary>
@@ -78,6 +83,7 @@ namespace BarOwner.Player
         {
             All.Remove(this);
             _playerName.OnValueChanged -= OnNameChanged;
+            _look.OnValueChanged -= OnLookChanged;
             // Leaving with money in your hand: it goes in the till.
             if (IsServer && _cashInHand.Value > 0) Economy.BarTill.Instance?.ServerDeposit(_cashInHand.Value, transform.position + Vector3.up * 1.5f);
         }
@@ -97,8 +103,10 @@ namespace BarOwner.Player
                 if (string.IsNullOrWhiteSpace(name)) name = "Landlord";
                 if (name.Length > 24) name = name.Substring(0, 24);
                 _playerName.Value = new FixedString32Bytes(name);
+                _look.Value = CharacterLook.Mine;
             }
             _playerName.OnValueChanged += OnNameChanged;
+            _look.OnValueChanged += OnLookChanged;
 
             Colour = PlayerColours.For(OwnerClientId);
             var dark = PlayerColours.Dark(Colour);
@@ -109,31 +117,8 @@ namespace BarOwner.Player
             bool rigged = model != null && model.HasModel;
             if (rigged)
             {
-                // Same random look on every machine (by client id); always in the landlord's kit.
-                var rng = new System.Random((int)OwnerClientId * 7919 + 17);
-                model.Show(OwnerClientId % 2 == 1);
-                Color hair = Customers.Customer.HairColour(Customers.CustomerType.Local, rng.Next(Customers.Identity.HairColours));
-                model.Dress(rng, NpcOutfit.Player, hair, Colour, older: false, shorts: false);
-                model.SetArmless(true);
-                model.SetState(holding: false, seated: false, stool: false, pouring: false, sips: false);
+                ApplyLook();
                 if (greybox != null) foreach (var g in greybox) if (g != null) g.SetActive(false);
-
-                var anim = model.GetComponentInChildren<Animator>();
-                if (anim != null && anim.isHuman)
-                {
-                    _head = anim.GetBoneTransform(HumanBodyBones.Head);
-                    _chest = anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest);
-                }
-                // Greybox towel and badge until the Kit_ parts come with the player art.
-                bool modelledKit = HasKitArt();
-                if (modelledKit) BuildBadgeName();
-                if (chestKit != null)
-                    foreach (var k in chestKit)
-                    {
-                        if (k == null) continue;
-                        if (modelledKit || _chest == null) k.gameObject.SetActive(false);
-                        else k.SetParent(_chest, true);
-                    }
             }
 
             // Outlines: your hands for you; your hands and body for everyone else.
@@ -171,6 +156,50 @@ namespace BarOwner.Player
             }
         }
 
+        /// <summary>
+        /// Dress the body in this player's character (their pick from the character screen; a fixed random one for
+        /// anyone who joined with an old build that doesn't send one), find the head and chest, put the name badge on.
+        /// </summary>
+        private void ApplyLook()
+        {
+            var look = _look.Value;
+            if (!look.set) look = CharacterLook.Random(new System.Random((int)OwnerClientId * 7919 + 17));
+            model.DressLook(look);
+            model.SetArmless(true);
+            model.SetState(holding: false, seated: false, stool: false, pouring: false, sips: false);
+
+            _head = _chest = null;
+            var anim = model.GetComponentInChildren<Animator>();
+            if (anim != null && anim.isHuman)
+            {
+                _head = anim.GetBoneTransform(HumanBodyBones.Head);
+                _chest = anim.GetBoneTransform(HumanBodyBones.UpperChest) ?? anim.GetBoneTransform(HumanBodyBones.Chest);
+            }
+            if (_badgeCanvas != null) { Destroy(_badgeCanvas); _badgeCanvas = null; _badgeText = null; }
+            // Greybox towel and badge until the Kit_ parts come with the player art.
+            bool modelledKit = HasKitArt();
+            if (modelledKit) BuildBadgeName();
+            if (chestKit != null)
+                foreach (var k in chestKit)
+                {
+                    if (k == null) continue;
+                    if (modelledKit || _chest == null) k.gameObject.SetActive(false);
+                    else { k.gameObject.SetActive(true); k.SetParent(_chest, true); }
+                }
+        }
+
+        private void OnLookChanged(CharacterLook previous, CharacterLook current)
+        {
+            if (model == null || !model.HasModel || previous.Equals(current)) return;
+            ApplyLook();
+            if (IsOwner && _badgeText != null)
+            {
+                int own = LayerMask.NameToLayer(GameLayers.OwnBodyName);
+                if (own < 0) own = GameLayers.OwnBodyIndex;
+                foreach (var t in _badgeText.canvas.rootCanvas.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = own;
+            }
+        }
+
         /// <summary>Your name written on the modelled badge (the art leaves the front face blank for it).</summary>
         private void BuildBadgeName()
         {
@@ -198,6 +227,7 @@ namespace BarOwner.Player
             centre += fwd * (front - Vector3.Dot(centre, fwd) + 0.002f);
 
             var go = new GameObject("BadgeName", typeof(RectTransform));
+            _badgeCanvas = go;
             go.layer = gameObject.layer;
             var canvas = go.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;

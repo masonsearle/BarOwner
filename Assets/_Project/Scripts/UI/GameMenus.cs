@@ -70,6 +70,9 @@ namespace BarOwner.UI
 
         private bool _settingsFromPause;
         private bool _leaving;
+        private Button _characterButton, _saveButton;
+        private CharacterCreator _creator;
+        private Text _pauseNote;
         private float[] _deleteArmedUntil;
 
         /// <summary>Message to show on the main menu after the scene reloads (e.g. "Disconnected").</summary>
@@ -77,6 +80,7 @@ namespace BarOwner.UI
 
         private void Awake()
         {
+            AddButtons();
             Restyle();
             playButton.onClick.AddListener(OpenSlots);
             _deleteArmedUntil = new float[SaveSystem.SlotCount];
@@ -99,7 +103,7 @@ namespace BarOwner.UI
             resumeButton.onClick.AddListener(Resume);
             pauseSettingsButton.onClick.AddListener(() => OpenSettings(fromPause: true));
             leaveButton.onClick.AddListener(() => _ = Leave());
-            pauseQuitButton.onClick.AddListener(Quit);
+            pauseQuitButton.onClick.AddListener(() => { SaveIfHost(); Quit(); });
 
             sensitivitySlider.SetValueWithoutNotify(GameSettings.Sensitivity);
             fovSlider.SetValueWithoutNotify(GameSettings.FieldOfView);
@@ -155,11 +159,74 @@ namespace BarOwner.UI
             // Joined the game while the main menu was up: hide it.
             if (inGame && (mainPanel.activeSelf || slotsPanel.activeSelf)) HideAll();
 
-            AnyOpen = mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf || slotsPanel.activeSelf
+            if (pausePanel.activeSelf && _saveButton != null)
+                _saveButton.gameObject.SetActive(NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer);
+
+            AnyOpen = (_creator != null && _creator.IsOpen) || mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf || slotsPanel.activeSelf
                       || CustomerPanel.IsOpen || LaptopScreen.IsOpen || PhoneScreen.IsOpen || BuildMode.IsActive;
         }
 
         // ---------------------------------------------------------------- main menu
+
+        /// <summary>
+        /// Buttons added after the scene builder's layout (copies of its own buttons, so they get the same look):
+        /// "Your landlord" (the character screen) on the main menu; "Save game" on the pause menu. The rows below
+        /// them move down to make room.
+        /// </summary>
+        private void AddButtons()
+        {
+            _characterButton = CloneBelow(mainSettingsButton, "Your landlord", "CharacterButton",
+                new Component[] { mainSettingsButton, quitButton, mainStatus });
+            _characterButton.onClick.AddListener(OpenCharacter);
+
+            _saveButton = CloneBelow(leaveButton, "Save game", "SaveButton", new Component[] { leaveButton, pauseQuitButton });
+            _saveButton.onClick.AddListener(() =>
+            {
+                string said = SaveSystem.Instance != null ? SaveSystem.Instance.ServerSaveNow() : "";
+                if (_pauseNote != null && said.Length > 0) _pauseNote.text = said;
+            });
+            leaveButton.GetComponentInChildren<Text>(true).text = "Save & leave";
+            foreach (var t in pausePanel.GetComponentsInChildren<Text>(true))
+                if (t.text.StartsWith("The pub saves itself"))
+                {
+                    _pauseNote = t;
+                    t.rectTransform.anchoredPosition += new Vector2(0f, -45f);
+                    t.rectTransform.sizeDelta = new Vector2(440f, 50f);
+                }
+        }
+
+        /// <summary>A copy of <paramref name="template"/> in its place; <paramref name="shift"/> move down a row.</summary>
+        private static Button CloneBelow(Button template, string label, string name, Component[] shift)
+        {
+            var copy = Instantiate(template, template.transform.parent);
+            copy.name = name;
+            copy.onClick.RemoveAllListeners();
+            copy.GetComponentInChildren<Text>(true).text = label;
+            copy.transform.SetSiblingIndex(template.transform.GetSiblingIndex());
+            foreach (var c in shift)
+                if (c != null) ((RectTransform)c.transform).anchoredPosition += new Vector2(0f, -60f);
+            return copy;
+        }
+
+        private void OpenCharacter()
+        {
+            if (_creator == null)
+            {
+                var canvas = mainPanel.transform.parent;
+                _creator = CharacterCreator.Create(canvas, StyleButton,
+                    uiArt != null ? uiArt.body : null, uiArt != null ? uiArt.display : null,
+                    joinField, sensitivitySlider, uiArt != null ? uiArt.panel : null, () => ShowMain(""));
+            }
+            mainPanel.SetActive(false);
+            _creator.transform.SetAsLastSibling();
+            _creator.Open();
+        }
+
+        private static void SaveIfHost()
+        {
+            var nm = NetworkManager.Singleton;
+            if (nm != null && nm.IsServer) SaveSystem.Instance?.ServerSaveNow();
+        }
 
         // ---------------------------------------------------------------- save slots
 
@@ -298,6 +365,12 @@ namespace BarOwner.UI
         private void OpenPause()
         {
             pausePanel.SetActive(true);
+            if (_pauseNote != null)
+                _pauseNote.text = NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer
+                    ? Day.DayClock.Instance != null && Day.DayClock.Instance.Phase != Day.PubPhase.Closed
+                        ? "Mid-shift: saving keeps the pub as it was when you opened today."
+                        : "Saves everything, building included. The pub also saves itself when each day ends."
+                    : "Only the host can save the pub.";
             settingsPanel.SetActive(false);
             string code = SessionManager.Instance != null ? SessionManager.Instance.JoinCode : null;
             inviteText.text = code != null
@@ -318,7 +391,7 @@ namespace BarOwner.UI
         private async Task Leave()
         {
             _leaving = true;
-            SaveSystem.Instance?.ServerRecordPlaytime(); // host: remember time played
+            SaveIfHost(); // host: save (between shifts: everything; mid-shift: as of this morning)
             await SessionManager.Instance.LeaveAsync();
             StartCoroutine(ReloadForMenu(""));
         }
@@ -523,7 +596,8 @@ namespace BarOwner.UI
 
         private void StyleButton(Button b)
         {
-            bool primary = b == playButton || b == resumeButton || b == joinButton || System.Array.IndexOf(slotPlayButtons, b) >= 0;
+            bool primary = b == playButton || b == resumeButton || b == joinButton || b.name == "DoneButton"
+                           || System.Array.IndexOf(slotPlayButtons, b) >= 0;
             bool danger = System.Array.IndexOf(slotDeleteButtons, b) >= 0;
             var img = b.GetComponent<Image>();
             if (img != null)

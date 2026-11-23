@@ -109,6 +109,7 @@ namespace BarOwner.Day
                 AnnounceRpc($"Put up your {string.Join(", ", names)} first (build mode [B], Fit-out tab: the first of each is free)", 5f);
                 return;
             }
+            Saving.SaveSystem.Instance?.ServerSnapshotOpening(); // (a mid-shift save goes back to this)
             _minutes.Value = openHour * 60f;
             PubLedger.Instance?.ServerBeginDay();
             EventSchedule.Instance?.ServerOnDayStarted(_day.Value);

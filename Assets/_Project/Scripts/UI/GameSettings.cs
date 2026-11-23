@@ -37,6 +37,15 @@ namespace BarOwner.UI
         public static void SetVolume(float v) { Volume = Mathf.Clamp01(v); Save(); }
         public static void SetFullscreen(bool v) { Fullscreen = v; Save(); }
 
+        /// <summary>The name other players see on your badge (set in the character screen).</summary>
+        public static void SetPlayerName(string v)
+        {
+            v = (v ?? "").Trim();
+            if (v.Length == 0) v = "Landlord";
+            PlayerName = v.Length > 24 ? v.Substring(0, 24) : v;
+            Save();
+        }
+
         private static void Save()
         {
             PlayerPrefs.SetFloat(SensitivityKey, Sensitivity);
