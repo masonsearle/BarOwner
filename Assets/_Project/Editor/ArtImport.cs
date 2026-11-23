@@ -48,6 +48,7 @@ namespace BarOwner.EditorTools
                 importer.importBlendShapes = true;
                 importer.addCollider = false;
                 importer.importAnimation = true;
+                ResetAvatarIfNewExport(importer);
             }
             else if (IsProp)
             {
@@ -93,48 +94,33 @@ namespace BarOwner.EditorTools
 
         /// <summary>Smoothness and metallic by material name (the look pass's suggested values).</summary>
         /// <summary>Bump to make Unity re-import every model this processes (after a fix to how clips are cleaned up).</summary>
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         /// <summary>
-        /// Character skeleton check. The Humanoid avatar is built from the skeleton stored in the model's import
-        /// settings (bone positions / rotations / scales), and Unity keeps that copy from the first import. Art pass 4
-        /// exported the rig differently (the rig object now carries a scale of 100 with the bones in centimetres), so
-        /// the stored skeleton no longer matched the file: the avatar drove the hips 100× too far and every NPC was
-        /// drawn hundreds of metres up (there, doing everything, but invisible). After each import this compares the
-        /// stored skeleton with the model as imported and, if they differ, refreshes it and re-imports, keeping the
-        /// bone mapping as it is.
+        /// A Humanoid avatar is built from the bone mapping and reference pose saved in the model's import settings,
+        /// and Unity keeps that saved copy from the first import even when the FBX is replaced. When the art chat
+        /// re-exports a character (a new file), throw the saved copy away so Unity maps the bones and takes the pose
+        /// afresh from the new file. The file's fingerprint is kept in the importer's user data, so changes made in
+        /// the Rig tab afterwards (Configure → Enforce T-Pose) stick until the next export.
         /// </summary>
-        private void OnPostprocessModel(GameObject root)
+        private void ResetAvatarIfNewExport(ModelImporter importer)
         {
-            if (!IsCharacter || assetImporter is not ModelImporter importer) return;
-            var description = importer.humanDescription;
-            var skeleton = description.skeleton;
-            if (skeleton == null || skeleton.Length == 0) return;
-            var byName = new System.Collections.Generic.Dictionary<string, Transform>();
-            foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                if (t != root.transform && !byName.ContainsKey(t.name)) byName[t.name] = t;
-            bool changed = false;
-            for (int i = 0; i < skeleton.Length; i++)
+            string stamp;
+            try
             {
-                if (!byName.TryGetValue(skeleton[i].name, out var t)) continue;
-                if ((skeleton[i].position - t.localPosition).sqrMagnitude < 1e-8f
-                    && (skeleton[i].scale - t.localScale).sqrMagnitude < 1e-6f
-                    && Quaternion.Angle(skeleton[i].rotation, t.localRotation) < 0.01f) continue;
-                skeleton[i].position = t.localPosition;
-                skeleton[i].rotation = t.localRotation;
-                skeleton[i].scale = t.localScale;
-                changed = true;
+                using var md5 = System.Security.Cryptography.MD5.Create();
+                using var stream = System.IO.File.OpenRead(assetPath);
+                stamp = "fbx:" + System.BitConverter.ToString(md5.ComputeHash(stream)).Replace("-", "");
             }
-            if (!changed) return;
-            description.skeleton = skeleton;
-            string path = assetPath;
-            Debug.Log($"[ArtImport] {path}: the stored avatar skeleton didn't match the model (new export); refreshing it and re-importing.");
-            EditorApplication.delayCall += () =>
-            {
-                if (AssetImporter.GetAtPath(path) is not ModelImporter mi) return;
-                mi.humanDescription = description;
-                mi.SaveAndReimport();
-            };
+            catch (System.Exception) { return; }
+            if (importer.userData == stamp) return;
+            var description = importer.humanDescription;
+            description.human = new HumanBone[0];
+            description.skeleton = new SkeletonBone[0];
+            importer.humanDescription = description;
+            importer.autoGenerateAvatarMappingIfUnspecified = true;
+            importer.userData = stamp;
+            Debug.Log($"[ArtImport] {assetPath}: new export, rebuilding its avatar from the file's rest pose.");
         }
 
         /// <summary>

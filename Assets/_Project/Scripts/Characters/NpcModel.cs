@@ -603,7 +603,6 @@ namespace BarOwner.Characters
 
         private void LateUpdate()
         {
-            if (_rigRoot != null && _rigRoot.localScale != _rigScale) _rigRoot.localScale = _rigScale;
             CollapseArms();
             foreach (var (item, offset) in _followers)
             {
