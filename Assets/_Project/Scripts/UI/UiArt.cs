@@ -68,6 +68,7 @@ namespace BarOwner.UI
         public static void At(AudioClip clip, Vector3 position, float volume = 0.9f)
         {
             if (clip == null) return;
+            if (Audio.Sfx.Clip(Audio.Sfx.Click) != null) { Audio.Sfx.At(clip, position, volume, 0.03f, 18f); return; } // pooled once the pub's sound is up
             var go = new GameObject("Sfx_" + clip.name);
             go.transform.position = position;
             var source = go.AddComponent<AudioSource>();
@@ -81,10 +82,14 @@ namespace BarOwner.UI
             Object.Destroy(go, clip.length + 0.1f);
         }
 
-        public static AudioClip Text => UiArt.Current != null ? UiArt.Current.sfxText : null;
-        public static AudioClip Swipe => UiArt.Current != null ? UiArt.Current.sfxSwipe : null;
-        public static AudioClip Hired => UiArt.Current != null ? UiArt.Current.sfxHired : null;
-        public static AudioClip TillRing => UiArt.Current != null ? UiArt.Current.sfxTillRing : null;
-        public static AudioClip Bell => UiArt.Current != null ? UiArt.Current.sfxBell : null;
+        // The art chat's sounds when they're in; otherwise the pub's own generated ones (Audio/SFX).
+        public static AudioClip Text => Or(UiArt.Current != null ? UiArt.Current.sfxText : null, Audio.Sfx.Text);
+        public static AudioClip Swipe => Or(UiArt.Current != null ? UiArt.Current.sfxSwipe : null, Audio.Sfx.Swipe);
+        public static AudioClip Hired => Or(UiArt.Current != null ? UiArt.Current.sfxHired : null, Audio.Sfx.Hired);
+        public static AudioClip TillRing => Or(UiArt.Current != null ? UiArt.Current.sfxTillRing : null, Audio.Sfx.TillRing);
+        public static AudioClip Bell => Or(UiArt.Current != null ? UiArt.Current.sfxBell : null, Audio.Sfx.ServiceBell);
+        public static AudioClip Click => Audio.Sfx.Clip(Audio.Sfx.Click);
+
+        private static AudioClip Or(AudioClip art, string fallback) => art != null ? art : Audio.Sfx.Clip(fallback);
     }
 }

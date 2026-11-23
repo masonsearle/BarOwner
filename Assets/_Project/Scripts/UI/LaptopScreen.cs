@@ -237,6 +237,7 @@ namespace BarOwner.UI
         {
             if (_instance == null) return;
             _instance.root.SetActive(true);
+            Audio.Sfx.Ui(Audio.Sfx.Open, 0.7f);
             _instance._signature = null;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -246,6 +247,7 @@ namespace BarOwner.UI
         {
             if (_instance == null || !_instance.root.activeSelf) return;
             _instance.root.SetActive(false);
+            Audio.Sfx.Ui(Audio.Sfx.Close, 0.6f);
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }

@@ -36,7 +36,11 @@ namespace BarOwner.Interaction
         [Rpc(SendTo.Server)]
         private void ToggleRpc() => _on.Value = !_on.Value;
 
-        private void OnChanged(bool previous, bool current) => Apply(current);
+        private void OnChanged(bool previous, bool current)
+        {
+            Audio.Sfx.At(Audio.Sfx.LightSwitch, transform.position, 0.7f, 0.05f, 12f);
+            Apply(current);
+        }
 
         private void Apply(bool on)
         {

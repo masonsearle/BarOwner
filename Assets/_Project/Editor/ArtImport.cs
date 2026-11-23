@@ -105,6 +105,20 @@ namespace BarOwner.EditorTools
             if (smooth.HasValue && material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", smooth.Value);
         }
 
+        /// <summary>The pub's sounds (Audio/SFX): mono; short ones decompressed for instant playback, loops compressed.</summary>
+        private void OnPreprocessAudio()
+        {
+            if (!assetPath.StartsWith("Assets/_Project/Audio/") || assetImporter is not AudioImporter audio) return;
+            audio.forceToMono = true;
+            var s = audio.defaultSampleSettings;
+            bool loop = assetPath.Contains("_Loop");
+            s.loadType = loop ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
+            s.compressionFormat = AudioCompressionFormat.Vorbis;
+            s.quality = loop ? 0.6f : 0.8f;
+            s.preloadAudioData = true;
+            audio.defaultSampleSettings = s;
+        }
+
         private void OnPreprocessTexture()
         {
             if (assetImporter is not TextureImporter tex) return;

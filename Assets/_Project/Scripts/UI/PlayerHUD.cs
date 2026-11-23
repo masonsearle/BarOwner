@@ -25,6 +25,18 @@ namespace BarOwner.UI
         [SerializeField] private float reportSeconds = 30f;
         [SerializeField, Tooltip("Debug: +£500 (editor / development builds only). F9 does the same.")] private Button debugMoneyButton;
         [SerializeField] private int debugMoneyPence = 50000;
+        [SerializeField, Tooltip("Fonts for the HUD (Art/UI/UiArt.asset). Optional.")] private UiArt uiArt;
+
+        // The styled bits (made in Awake: the rounded sprites only exist at runtime).
+        private RectTransform _clockPill, _promptPill, _moneyPill, _announcePill;
+        private CanvasGroup _announceGroup, _reportGroup;
+        private RectTransform _gainRect;
+        private Vector2 _gainHome;
+        private float _shownPence, _targetPence;
+        private bool _moneyKnown;
+        private float _moneyPunchAt = -10f, _announceAt = -10f, _reportAt = -10f;
+        private float _crosshairScale = 1f;
+        private bool _targeting;
         [SerializeField, Tooltip("Debug: +0.5 reputation (editor / development builds only). F10 does the same.")] private Button debugReputationButton;
 
         private float _gainVisibleUntil;
@@ -35,6 +47,7 @@ namespace BarOwner.UI
         private void Awake()
         {
             _instance = this;
+            Restyle();
             SetPrompt(null);
             if (moneyText != null) moneyText.text = "";
             if (moneyGainText != null) moneyGainText.text = "";
@@ -101,6 +114,8 @@ namespace BarOwner.UI
             UpdateClock();
             UpdateAnnouncement();
             UpdateReport();
+            UpdateCrosshair();
+            UpdateMoney();
 
             if (moneyGainText == null || _gainVisibleUntil <= 0f) return;
             float remaining = _gainVisibleUntil - Time.time;
@@ -112,6 +127,122 @@ namespace BarOwner.UI
             }
             var c = moneyGainText.color;
             moneyGainText.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(remaining));
+            // The gain drifts up into the balance as it fades.
+            if (_gainRect != null) _gainRect.anchoredPosition = _gainHome + new Vector2(0f, Mathf.Lerp(18f, 0f, Mathf.Clamp01(remaining / 2f)) - 18f);
+        }
+
+        // ---------------------------------------------------------------- style
+
+        private void Restyle()
+        {
+            Font body = uiArt != null && uiArt.body != null ? uiArt.body : null;
+            Font display = uiArt != null && uiArt.display != null ? uiArt.display : body;
+            if (body != null && PubUi.Font == null) PubUi.Font = body;
+
+            if (clockText != null)
+            {
+                if (display != null) clockText.font = display;
+                clockText.fontSize = 24;
+                clockText.supportRichText = true;
+                _clockPill = HudKit.Pillify(clockText, HudKit.PillDark, new Vector2(22f, 8f));
+            }
+            if (promptText != null)
+            {
+                if (body != null) promptText.font = body;
+                promptText.fontSize = 24;
+                promptText.supportRichText = true;
+                promptText.alignment = TextAnchor.MiddleCenter;
+                _promptPill = HudKit.Pillify(promptText, HudKit.PillDark, new Vector2(20f, 9f));
+            }
+            if (moneyText != null)
+            {
+                if (display != null) moneyText.font = display;
+                moneyText.fontSize = 36;
+                moneyText.fontStyle = display != null ? FontStyle.Normal : FontStyle.Bold;
+                moneyText.color = new Color(0.62f, 1f, 0.6f);
+                moneyText.alignment = TextAnchor.MiddleRight;
+                _moneyPill = HudKit.Pillify(moneyText, HudKit.PillDark, new Vector2(18f, 6f));
+                // A gold £ coin in front of the balance.
+                var coin = new GameObject("Coin", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                var crt = (RectTransform)coin.transform;
+                crt.SetParent(_moneyPill, false);
+                crt.SetAsFirstSibling();
+                var cimg = coin.GetComponent<Image>();
+                cimg.sprite = PubUi.Circle;
+                cimg.color = HudKit.Gold;
+                cimg.raycastTarget = false;
+                var le = coin.AddComponent<LayoutElement>();
+                le.preferredWidth = le.preferredHeight = 34f;
+                var pound = PubUi.Label(crt, "£", Vector2.zero, new Vector2(34f, 34f), 22, new Color(0.45f, 0.3f, 0.05f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                pound.font = display != null ? display : moneyText.font;
+            }
+            if (moneyGainText != null)
+            {
+                if (display != null) moneyGainText.font = display;
+                HudKit.Soften(moneyGainText);
+                _gainRect = moneyGainText.rectTransform;
+                _gainHome = _gainRect.anchoredPosition;
+            }
+            if (announcementText != null)
+            {
+                if (display != null) announcementText.font = display;
+                announcementText.fontSize = 40;
+                announcementText.fontStyle = display != null ? FontStyle.Normal : FontStyle.Bold;
+                announcementText.color = HudKit.Cream;
+                _announcePill = HudKit.Pillify(announcementText, new Color(0.12f, 0.07f, 0.04f, 0.85f), new Vector2(34f, 14f));
+                _announceGroup = _announcePill.gameObject.AddComponent<CanvasGroup>();
+                _announceGroup.alpha = 0f;
+                _announceGroup.blocksRaycasts = false;
+            }
+            if (crosshair is Image dot)
+            {
+                dot.sprite = PubUi.Circle;
+                dot.rectTransform.sizeDelta = new Vector2(7f, 7f);
+                var s = dot.gameObject.AddComponent<Shadow>();
+                s.effectColor = new Color(0f, 0f, 0f, 0.5f);
+                s.effectDistance = new Vector2(0f, -1f);
+            }
+            if (reportPanel != null && reportPanel.TryGetComponent(out Image card))
+            {
+                card.sprite = PubUi.Rounded;
+                card.type = Image.Type.Sliced;
+                card.color = new Color(0.1f, 0.07f, 0.05f, 0.94f);
+                var outline = reportPanel.AddComponent<Shadow>();
+                outline.effectColor = new Color(0f, 0f, 0f, 0.4f);
+                outline.effectDistance = new Vector2(0f, -6f);
+                if (reportText != null && body != null) reportText.font = body;
+                var hint = PubUi.Label(reportPanel.transform, "<color=#c9b9a0>Enter to close</color>", new Vector2(0f, 22f), new Vector2(400f, 24f), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(0.5f, 0f));
+                hint.font = body != null ? body : reportText != null ? reportText.font : hint.font;
+                _reportGroup = reportPanel.AddComponent<CanvasGroup>();
+            }
+        }
+
+        private void UpdateCrosshair()
+        {
+            if (crosshair == null) return;
+            // The dot swells a little when it's on something you can use.
+            float target = _targeting ? 1.7f : 1f;
+            _crosshairScale = Mathf.Lerp(_crosshairScale, target, 1f - Mathf.Exp(-18f * Time.unscaledDeltaTime));
+            crosshair.rectTransform.localScale = new Vector3(_crosshairScale, _crosshairScale, 1f);
+        }
+
+        private void UpdateMoney()
+        {
+            if (_moneyPill != null && _moneyPill.gameObject.activeSelf != _moneyKnown) _moneyPill.gameObject.SetActive(_moneyKnown);
+            if (moneyText == null || !_moneyKnown) return;
+            // The balance counts up (or down) to the new figure instead of jumping.
+            if (!Mathf.Approximately(_shownPence, _targetPence))
+            {
+                float step = Mathf.Max(Mathf.Abs(_targetPence - _shownPence) * 8f, 120f) * Time.unscaledDeltaTime;
+                _shownPence = Mathf.MoveTowards(_shownPence, _targetPence, step);
+                moneyText.text = Money.Format(Mathf.RoundToInt(_shownPence));
+            }
+            if (_moneyPill != null)
+            {
+                float t = (Time.unscaledTime - _moneyPunchAt) / 0.35f;
+                float s = t < 1f ? 1f + 0.12f * Mathf.Sin(t * Mathf.PI) : 1f;
+                _moneyPill.localScale = new Vector3(s, s, 1f);
+            }
         }
 
         private void UpdateClock()
@@ -121,27 +252,31 @@ namespace BarOwner.UI
             string text = "";
             if (clock != null && clock.IsSpawned)
             {
+                // Chips: the day (dim), the time (big), whether you're open (coloured), tonight's theme, reputation, ambience.
                 string phase = clock.Phase switch
                 {
-                    PubPhase.Closed => "CLOSED · flip the sign by the door to open",
-                    PubPhase.Open => "OPEN",
-                    PubPhase.LastOrders => "LAST ORDERS",
-                    _ => "CLOSING",
+                    PubPhase.Closed => $"<color={HudKit.DimHex}>● CLOSED</color>  <size=18><color={HudKit.DimHex}>flip the sign by the door to open</color></size>",
+                    PubPhase.Open => $"<color={HudKit.GreenHex}>● OPEN</color>",
+                    PubPhase.LastOrders => $"<color={HudKit.AmberHex}>● LAST ORDERS</color>",
+                    _ => $"<color={HudKit.RedHex}>● CLOSING</color>",
                 };
-                string day = $"{Staff.StaffNames.Weekdays[Staff.StaffNames.WeekdayOf(clock.Day)]} · Day {clock.Day}";
-                text = clock.Phase == PubPhase.Closed ? $"{day}  ·  {phase}" : $"{day}  ·  {clock.ClockText}  ·  {phase}";
+                const string gap = "   <color=#6b5a48>|</color>   ";
+                string day = $"<color={HudKit.DimHex}>{Staff.StaffNames.Weekdays[Staff.StaffNames.WeekdayOf(clock.Day)]} · Day {clock.Day}</color>";
+                text = clock.Phase == PubPhase.Closed ? $"{day}{gap}{phase}" : $"{day}{gap}<size=28>{clock.ClockText}</size>{gap}{phase}";
                 if (EventSchedule.Instance != null && EventSchedule.Instance.Tonight != ThemeNight.None)
-                    text += $"  ·  {ThemeNights.Name(EventSchedule.Instance.Tonight).ToUpperInvariant()}";
+                    text += $"{gap}<color={HudKit.GoldHex}>{ThemeNights.Name(EventSchedule.Instance.Tonight).ToUpperInvariant()}</color>";
                 if (PubLedger.Instance != null && PubLedger.Instance.IsSpawned)
-                    text += $"  ·  Reputation {PubLedger.Instance.Reputation:0.0}/5";
+                    text += $"{gap}<color={HudKit.GoldHex}>★</color> {PubLedger.Instance.Reputation:0.0}";
                 if (Atmosphere.Instance != null && Atmosphere.Instance.IsSpawned)
-                    text += $"  ·  Ambience {Atmosphere.Instance.Ambience:0}/{Atmosphere.Max:0}";
+                    text += $"{gap}<color={HudKit.DimHex}>Ambience</color> {Atmosphere.Instance.Ambience:0}<color={HudKit.DimHex}>/{Atmosphere.Max:0}</color>";
             }
             if (text != _lastClock)
             {
                 _lastClock = text;
                 clockText.text = text;
             }
+            bool show = text.Length > 0;
+            if (_clockPill != null && _clockPill.gameObject.activeSelf != show) _clockPill.gameObject.SetActive(show);
         }
 
         private void UpdateAnnouncement()
@@ -152,10 +287,21 @@ namespace BarOwner.UI
             {
                 announcementText.text = "";
                 _announcementUntil = 0f;
+                if (_announceGroup != null) _announceGroup.alpha = 0f;
                 return;
             }
-            var c = announcementText.color;
-            announcementText.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(remaining * 2f));
+            if (_announceGroup != null)
+            {
+                // Pops in with a little overshoot, fades out at the end.
+                _announceGroup.alpha = Mathf.Clamp01(remaining * 2f) * Mathf.Clamp01((Time.unscaledTime - _announceAt) / 0.12f);
+                float s = Mathf.LerpUnclamped(0.85f, 1f, HudKit.Pop((Time.unscaledTime - _announceAt) / 0.35f));
+                _announcePill.localScale = new Vector3(s, s, 1f);
+            }
+            else
+            {
+                var c = announcementText.color;
+                announcementText.color = new Color(c.r, c.g, c.b, Mathf.Clamp01(remaining * 2f));
+            }
         }
 
         private void UpdateReport()
@@ -164,6 +310,13 @@ namespace BarOwner.UI
             var keyboard = Keyboard.current;
             bool dismissed = keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame);
             if (dismissed || Time.time >= _reportUntil) reportPanel.SetActive(false);
+            if (_reportGroup != null)
+            {
+                float t = (Time.unscaledTime - _reportAt) / 0.4f;
+                _reportGroup.alpha = Mathf.Clamp01(t * 1.5f);
+                float s = Mathf.LerpUnclamped(0.92f, 1f, HudKit.Pop(t));
+                reportPanel.transform.localScale = new Vector3(s, s, 1f);
+            }
         }
 
         private void OnDayReport(string report)
@@ -172,6 +325,8 @@ namespace BarOwner.UI
             reportText.text = report;
             reportPanel.SetActive(true);
             _reportUntil = Time.time + reportSeconds;
+            _reportAt = Time.unscaledTime;
+            Audio.Sfx.Ui(Audio.Sfx.Open, 0.7f);
         }
 
         private void OnAnnouncement(string text, float seconds)
@@ -179,6 +334,8 @@ namespace BarOwner.UI
             if (announcementText == null) return;
             announcementText.text = text;
             _announcementUntil = Time.time + seconds;
+            _announceAt = Time.unscaledTime;
+            if (_announceGroup != null) { var c = announcementText.color; announcementText.color = new Color(c.r, c.g, c.b, 1f); }
         }
 
         /// <summary>A centre-screen message just for this player.</summary>
@@ -191,15 +348,23 @@ namespace BarOwner.UI
         {
             if (_instance == null || _instance.promptText == null) return;
             bool show = !string.IsNullOrEmpty(text);
-            if (_instance.promptText.text != text) _instance.promptText.text = text ?? string.Empty;
-            _instance.promptText.enabled = show;
+            string styled = HudKit.KeyCaps(text) ?? string.Empty;
+            if (_instance.promptText.text != styled) _instance.promptText.text = styled;
+            if (_instance._promptPill != null)
+            {
+                if (_instance._promptPill.gameObject.activeSelf != show) _instance._promptPill.gameObject.SetActive(show);
+            }
+            else _instance.promptText.enabled = show;
+            _instance._targeting = show;
             if (_instance.crosshair != null)
-                _instance.crosshair.color = show ? new Color(1f, 0.85f, 0.4f, 1f) : new Color(1f, 1f, 1f, 0.7f);
+                _instance.crosshair.color = show ? HudKit.Gold : new Color(1f, 1f, 1f, 0.75f);
         }
 
         private void OnBalanceChanged(int pence)
         {
-            if (moneyText != null) moneyText.text = Money.Format(pence);
+            if (moneyText == null) return;
+            _targetPence = pence;
+            if (!_moneyKnown) { _moneyKnown = true; _shownPence = pence; moneyText.text = Money.Format(pence); }
         }
 
         private void OnMoneyReceived(int pence, Vector3 where)
@@ -208,6 +373,7 @@ namespace BarOwner.UI
             moneyGainText.text = pence >= 0 ? $"+{Money.Format(pence)}" : Money.Format(pence);
             moneyGainText.color = pence >= 0 ? new Color(1f, 0.9f, 0.4f) : new Color(1f, 0.45f, 0.4f);
             _gainVisibleUntil = Time.time + 2f;
+            if (pence > 0) _moneyPunchAt = Time.unscaledTime;
         }
     }
 }

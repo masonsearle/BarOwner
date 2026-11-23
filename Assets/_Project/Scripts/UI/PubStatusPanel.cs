@@ -39,7 +39,20 @@ namespace BarOwner.UI
         private void Awake()
         {
             if (bodyText != null) bodyText.supportRichText = true;
-            if (panel != null) panel.SetActive(false);
+            if (panel != null)
+            {
+                panel.SetActive(false);
+                // Same rounded, warm-dark card as the rest of the HUD.
+                if (panel.TryGetComponent(out Image card))
+                {
+                    card.sprite = PubUi.Rounded;
+                    card.type = Image.Type.Sliced;
+                    card.color = HudKit.PillDark;
+                    var shadow = panel.AddComponent<Shadow>();
+                    shadow.effectColor = new Color(0f, 0f, 0f, 0.25f);
+                    shadow.effectDistance = new Vector2(0f, -4f);
+                }
+            }
         }
 
         private void Update()

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using BarOwner.Audio;
 using BarOwner.Bar;
 using BarOwner.Building;
 using BarOwner.Customers;
@@ -72,6 +73,7 @@ namespace BarOwner.EditorTools
             BuildZones(m);
             BuildExpansionAreas();
             BuildPostProcessing();
+            BuildAudio();
             BuildSpawnPoints();
             return BuildLobbyCamera();
         }
@@ -228,6 +230,17 @@ namespace BarOwner.EditorTools
             streetLight.range = 12f;
             Block("PubSign_Bracket", outside, new Vector3(-9.4f, 3f, -6.4f), new Vector3(0.8f, 0.06f, 0.06f), m.Dark);
             Primitive(PrimitiveType.Cube, "PubSign", outside, new Vector3(-9.6f, 2.55f, -6.4f), new Vector3(0.05f, 0.8f, 0.6f), m.WoodDark, false);
+            // A little lamp on the bracket lighting the sign after dark.
+            var signLight = new GameObject("PubSign_Light").AddComponent<Light>();
+            signLight.transform.SetParent(outside, false);
+            signLight.transform.position = new Vector3(-9.3f, 3.05f, -6.4f);
+            signLight.transform.rotation = Quaternion.LookRotation(new Vector3(-0.3f, -1f, 0f));
+            signLight.type = LightType.Spot;
+            signLight.spotAngle = 70f;
+            signLight.range = 3f;
+            signLight.intensity = 2.5f;
+            signLight.color = new Color(1f, 0.78f, 0.5f);
+            signLight.shadows = LightShadows.None;
 
             // Day and night (Day.DayNightCycle): one directional light that's the sun by day and the moon by night,
             // a procedural sky, and the street lamp coming on at dusk.
@@ -242,7 +255,22 @@ namespace BarOwner.EditorTools
             var sky = SkyMaterial();
             if (sky != null) { SetRef(cycle, "sky", sky); RenderSettings.skybox = sky; }
             RenderSettings.sun = sun;
-            SetRefs(cycle, "nightLights", streetLight);
+            SetRefs(cycle, "nightLights", streetLight, signLight);
+
+            // Reflections of the room itself (lamps, wood) on glasses, brass and the bar top, not the sky.
+            var probeGo = new GameObject("PubReflections");
+            probeGo.transform.position = new Vector3(-5f, 1.6f, -1f);
+            var probe = probeGo.AddComponent<ReflectionProbe>();
+            probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+            probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+            probe.resolution = 128;
+            probe.hdr = true;
+            probe.boxProjection = false;
+            probe.size = new Vector3(30f, 8f, 25f);
+            probe.center = new Vector3(3f, 0.5f, 3.5f) - probeGo.transform.position;
+            probe.nearClipPlane = 0.1f;
+            probe.farClipPlane = 40f;
+            probeGo.AddComponent<PubReflections>();
 
         }
 
@@ -623,11 +651,13 @@ namespace BarOwner.EditorTools
                 return c;
             }
 
+            RenderQuality.Apply(); // interior shadow distances + SSAO on the renderer
+
             var tone = Get<Tonemapping>();
             tone.mode.Override(TonemappingMode.ACES);
             var bloom = Get<Bloom>();
-            bloom.threshold.Override(0.95f);
-            bloom.intensity.Override(0.6f);
+            bloom.threshold.Override(0.9f);   // lamps, the jukebox and the fruit machine glow a little
+            bloom.intensity.Override(0.7f);
             bloom.scatter.Override(0.65f);
             var vignette = Get<Vignette>();
             vignette.intensity.Override(0.28f);
@@ -637,6 +667,13 @@ namespace BarOwner.EditorTools
             colour.contrast.Override(12f);
             colour.saturation.Override(8f);
             colour.colorFilter.Override(new Color(1f, 0.95f, 0.88f));
+            // A touch warmer overall, with warm highlights and slightly cooler shadows (the classic cosy-pub split).
+            var balance = Get<WhiteBalance>();
+            balance.temperature.Override(8f);
+            var split = Get<SplitToning>();
+            split.highlights.Override(new Color(1f, 0.86f, 0.68f));
+            split.shadows.Override(new Color(0.62f, 0.66f, 0.78f));
+            split.balance.Override(15f);
             var grain = Get<FilmGrain>();
             grain.intensity.Override(0.15f);
             EditorUtility.SetDirty(profile);
@@ -645,6 +682,45 @@ namespace BarOwner.EditorTools
             var volume = go.AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = profile;
+        }
+
+        /// <summary>The pub's sound: the SFX library (every clip in Audio/SFX by name) and the AudioDirector (ambience).</summary>
+        private static void BuildAudio()
+        {
+            const string dir = "Assets/_Project/Audio/SFX";
+            const string path = "Assets/_Project/Audio/SfxLibrary.asset";
+            var library = AssetDatabase.LoadAssetAtPath<SfxLibrary>(path);
+            if (library == null)
+            {
+                if (!AssetDatabase.IsValidFolder("Assets/_Project/Audio")) AssetDatabase.CreateFolder("Assets/_Project", "Audio");
+                library = ScriptableObject.CreateInstance<SfxLibrary>();
+                AssetDatabase.CreateAsset(library, path);
+            }
+            library.entries.Clear();
+            if (AssetDatabase.IsValidFolder(dir))
+            {
+                var clips = AssetDatabase.FindAssets("t:AudioClip", new[] { dir })
+                    .Select(g => AssetDatabase.LoadAssetAtPath<AudioClip>(AssetDatabase.GUIDToAssetPath(g)))
+                    .Where(c => c != null)
+                    .OrderBy(c => c.name);
+                foreach (var group in clips.GroupBy(c => SfxLibrary.BaseName(c.name)))
+                    library.entries.Add(new SfxLibrary.Entry { name = group.Key, clips = group.ToArray() });
+            }
+            else Debug.LogWarning("[PubLayout] No Audio/SFX folder: the pub will be silent.");
+            EditorUtility.SetDirty(library);
+            AssetDatabase.SaveAssets();
+
+            var go = new GameObject("Audio");
+            var barRoom = new GameObject("Audio_BarRoom").transform;
+            barRoom.SetParent(go.transform, false);
+            barRoom.position = new Vector3(-5f, 1.6f, -1f);
+            var street = new GameObject("Audio_Street").transform;
+            street.SetParent(go.transform, false);
+            street.position = new Vector3(-6f, 1.5f, -9.5f);
+            var director = go.AddComponent<AudioDirector>();
+            SetRef(director, "library", library);
+            SetRef(director, "barRoom", barRoom);
+            SetRef(director, "street", street);
         }
 
         private static void BuildSpawnPoints()

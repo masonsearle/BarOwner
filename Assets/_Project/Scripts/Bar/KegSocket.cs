@@ -157,7 +157,11 @@ namespace BarOwner.Bar
 
         // ---------------------------------------------------------------- visuals
 
-        private void OnConnectedChanged(bool previous, bool current) => Refresh();
+        private void OnConnectedChanged(bool previous, bool current)
+        {
+            if (current && !previous) Audio.Sfx.At(Audio.Sfx.KegConnect, transform.position + Vector3.up * 0.5f, 0.8f, 0.05f, 16f);
+            Refresh();
+        }
 
         private void Refresh()
         {

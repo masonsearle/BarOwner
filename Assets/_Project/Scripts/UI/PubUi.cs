@@ -142,6 +142,7 @@ namespace BarOwner.UI
             colours.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
             b.colors = colours;
             b.targetGraphic = img;
+            b.onClick.AddListener(() => PubSfx.Ui(PubSfx.Click, 0.6f));
             if (onClick != null) b.onClick.AddListener(() => onClick());
             if (!string.IsNullOrEmpty(text))
             {

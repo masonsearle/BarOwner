@@ -1,3 +1,4 @@
+using BarOwner.Audio;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using BarOwner.Staff;
@@ -256,10 +257,21 @@ namespace BarOwner.Bar
         private void OnPourerChanged(ulong previous, ulong current) => ApplyVisuals();
         private void OnTrayFillChanged(float previous, float current) => ApplyVisuals();
 
+        private AudioSource _pourLoop;
+        private bool _soundPouring;
+
         private void ApplyVisuals()
         {
             bool pouring = IsPouring;
             if (stream != null) stream.SetActive(pouring);
+            // The handle clunks and the beer runs.
+            if (pouring != _soundPouring)
+            {
+                _soundPouring = pouring;
+                Sfx.At(Sfx.TapPull, transform.position + Vector3.up * 0.3f, pouring ? 0.7f : 0.45f, 0.08f, 14f);
+                if (_pourLoop == null && pouring) _pourLoop = Sfx.Loop(Sfx.PourLoop, stream != null ? stream.transform : transform, 0.55f, 12f);
+            }
+            Sfx.SetPlaying(_pourLoop, pouring && HasBeer);
             if (handle != null) handle.localRotation = Quaternion.Euler(pouring ? -35f : 0f, 0f, 0f);
 
             // Staff stand the glass on the drip tray while it fills.

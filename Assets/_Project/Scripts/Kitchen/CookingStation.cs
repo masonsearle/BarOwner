@@ -177,9 +177,17 @@ namespace BarOwner.Kitchen
             foreach (var r in model.GetComponentsInChildren<Renderer>()) Characters.ArtTint.Tint(r, c, "Food");
         }
 
+        private AudioSource _cookLoop;
+
         private void Update()
         {
             if (!IsSpawned) return;
+            // The fryer bubbles, the grill sizzles, the oven hums while something's in (and keeps going if it burns).
+            bool cooking = _dish.Value != DishType.None;
+            if (cooking && _cookLoop == null)
+                _cookLoop = Audio.Sfx.Loop(kind == StationKind.Fryer ? Audio.Sfx.FryerLoop : kind == StationKind.Grill ? Audio.Sfx.SizzleLoop : Audio.Sfx.OvenLoop,
+                                           transform, kind == StationKind.Oven ? 0.5f : 0.6f, 12f);
+            Audio.Sfx.SetPlaying(_cookLoop, cooking);
             if (_dish.Value != DishType.None && dishVisuals != null && Time.time >= _nextTint)
             {
                 _nextTint = Time.time + 0.25f;

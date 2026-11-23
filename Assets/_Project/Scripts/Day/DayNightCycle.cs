@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace BarOwner.Day
 {
@@ -33,6 +34,7 @@ namespace BarOwner.Day
         [SerializeField] private Color ambientDay = new(0.32f, 0.33f, 0.37f);
         [SerializeField] private Color ambientDusk = new(0.3f, 0.21f, 0.2f);
         [SerializeField] private Color ambientNight = new(0.11f, 0.1f, 0.13f);
+        [SerializeField, Tooltip("Light bounced up off the floor and furniture (the ground part of the ambient).")] private Color warmBounce = new(0.22f, 0.15f, 0.1f);
         [SerializeField] private Color fogDay = new(0.62f, 0.7f, 0.8f);
         [SerializeField] private Color fogDusk = new(0.55f, 0.38f, 0.3f);
         [SerializeField] private Color fogNight = new(0.05f, 0.06f, 0.09f);
@@ -132,7 +134,13 @@ namespace BarOwner.Day
             }
 
             Color ambient = Color.Lerp(ambientNight, ambientDay, dayK);
-            RenderSettings.ambientLight = Color.Lerp(ambient, ambientDusk, Mathf.Max(duskK, lowK * dayK) * 0.6f);
+            ambient = Color.Lerp(ambient, ambientDusk, Mathf.Max(duskK, lowK * dayK) * 0.6f);
+            // Three-tone ambient: the sky's colour from above, a warm bounce off the floor and furniture from below,
+            // so the pub's shadows read as wood-and-lamplight rather than one flat blue-grey.
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = ambient;
+            RenderSettings.ambientEquatorColor = Color.Lerp(ambient, warmBounce, 0.45f);
+            RenderSettings.ambientGroundColor = warmBounce * Mathf.Lerp(0.55f, 1f, dayK);
             Color fog = Color.Lerp(fogNight, fogDay, dayK);
             RenderSettings.fogColor = Color.Lerp(fog, fogDusk, Mathf.Max(duskK, lowK * dayK) * 0.6f);
             RenderSettings.fogStartDistance = Mathf.Lerp(fogNightRange.x, fogDayRange.x, dayK);

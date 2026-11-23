@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BarOwner.Audio;
 using BarOwner.Bar;
 using BarOwner.Day;
 using BarOwner.Decor;
@@ -263,7 +264,8 @@ namespace BarOwner.Customers
             _seed.OnValueChanged += OnLookChanged;
             _type.OnValueChanged += OnTypeChanged;
             _regularName.OnValueChanged += OnNameChanged;
-            _pose.OnValueChanged += (_, _) => RefreshVisuals();
+            _pose.OnValueChanged += OnPoseChanged;
+            StyleOverheads();
             ApplyLook();
             if (model != null && heldPint != null) model.Attach(heldPint.transform); // in the hand of whichever body is shown
             if (model != null && heldCue != null) model.Attach(heldCue.transform);
@@ -286,6 +288,7 @@ namespace BarOwner.Customers
         {
             All.Remove(this);
             _state.OnValueChanged -= OnStateChanged;
+            _pose.OnValueChanged -= OnPoseChanged;
             _wants.OnValueChanged -= OnWantsChanged;
             _holding.OnValueChanged -= OnHoldingChanged;
             _seed.OnValueChanged -= OnLookChanged;
@@ -1398,6 +1401,11 @@ namespace BarOwner.Customers
         private void ReactRpc(string line)
         {
             if (speech != null) speech.text = line;
+            if (_bubblePop != null && _bubblePop.isActiveAndEnabled) _bubblePop.Replay();
+            // Gibberish blips while the bubble's up (a syllable every few letters), pitched by who's talking.
+            bool woman = Characters.NpcNames.IsFemale(DisplayName);
+            float pitch = (woman ? 1.3f : 0.85f) * (0.92f + 0.16f * Mathf.Abs(Characters.NpcNames.StableHash(DisplayName) % 100) / 100f);
+            Sfx.Babble(transform, Mathf.CeilToInt(line.Length / 4.5f), pitch, IsSloshed ? 0.55f : 0.42f);
             _reactionUntil = Time.time + Mathf.Clamp(1.5f + line.Length * 0.045f, 2.5f, 6f);
             RefreshVisuals();
         }
@@ -1491,7 +1499,43 @@ namespace BarOwner.Customers
         /// <summary>How much longer they'll wait (1 = just arrived, 0 = storming out).</summary>
         public float Patience => _patience.Value;
         private void OnWantsChanged(DrinkType previous, DrinkType current) => RefreshVisuals();
-        private void OnHoldingChanged(DrinkType previous, DrinkType current) => RefreshVisuals();
+        private void OnHoldingChanged(DrinkType previous, DrinkType current)
+        {
+            // A pint handed over: the clink of the glass leaving the bar.
+            if (previous == DrinkType.None && current != DrinkType.None) Sfx.At(Sfx.GlassPickup, transform.position + Vector3.up * 1.1f, 0.5f, 0.08f, 14f);
+            RefreshVisuals();
+        }
+
+        private PopIn _bubblePop;
+        private bool _overheadsStyled;
+
+        /// <summary>Rounded speech bubble that fits the words (with a pop), and a rounded patience bar.</summary>
+        private void StyleOverheads()
+        {
+            if (_overheadsStyled) return;
+            _overheadsStyled = true;
+            if (speech != null)
+            {
+                var oldBackground = speech.transform.parent != null ? speech.transform.parent.Find("Background") : null;
+                _bubblePop = WorldUi.StyleBubble(speech, oldBackground != null ? oldBackground.gameObject : null);
+            }
+            if (patienceRoot != null)
+            {
+                var bg = patienceRoot.transform.Find("Background");
+                WorldUi.StyleBar(bg != null ? bg.GetComponent<Image>() : null, patienceImage);
+            }
+        }
+
+        private void OnPoseChanged(byte previous, byte current)
+        {
+            Vector3 head = transform.position + Vector3.up * 1.5f;
+            if (current == PosePay) Sfx.At(Sfx.CashNote, head - Vector3.up * 0.35f, 0.6f, 0.1f, 12f);
+            // A cheer or a groan: one per little crowd (everyone round the telly reacting at once is one roar).
+            else if (current == PoseCheer) Sfx.At(Sfx.CrowdCheer, head, 0.75f, 0.1f, 28f, 1.2f);
+            else if (current == PoseGroan) Sfx.At(Sfx.CrowdGroan, head, 0.7f, 0.1f, 28f, 1.2f);
+            else if (current == PoseWashHands) Sfx.At(Sfx.WaterLoop, head - Vector3.up * 0.6f, 0.4f, 0.05f, 10f);
+            RefreshVisuals();
+        }
         private void OnLookChanged(int previous, int current) => ApplyLook();
         private void OnTypeChanged(CustomerType previous, CustomerType current) => ApplyLook();
         private void OnNameChanged(FixedString32Bytes previous, FixedString32Bytes current) { ApplyLook(); RefreshVisuals(); }

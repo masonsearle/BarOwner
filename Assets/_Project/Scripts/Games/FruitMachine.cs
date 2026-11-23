@@ -188,6 +188,8 @@ namespace BarOwner.Games
             _resultText = text;
             _spinUntil = Time.time + spinSeconds;
             if (display != null) display.text = "...";
+            Audio.Sfx.At(Audio.Sfx.FruitSpin, transform.position + Vector3.up, 0.7f, 0.02f, 16f);
+            if (text.StartsWith("WIN") || text.StartsWith("JACKPOT")) Audio.Sfx.AtDelayed(Audio.Sfx.FruitWin, transform.position + Vector3.up, spinSeconds, text.StartsWith("JACKPOT") ? 1f : 0.7f);
         }
 
         private void Update()

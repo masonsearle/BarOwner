@@ -113,8 +113,12 @@ namespace BarOwner.Bar
             if (!IsSpawned) return;
             GlassSink.Instance?.ServerLoseGlass();
             Day.DayClock.Instance?.ServerAnnounce("*SMASH*  That's a glass gone.", 1.5f);
+            SmashFxRpc(transform.position);
             NetworkObject.Despawn();
         }
+
+        [Rpc(SendTo.Everyone)]
+        private void SmashFxRpc(Vector3 at) => Audio.Sfx.At(Audio.Sfx.GlassSmash, at, 1f, 0.06f, 30f);
 
         /// <summary>SERVER: pour some drink in. Returns how much spilled over the top.</summary>
         public float ServerAddDrink(DrinkType type, float amount)

@@ -54,6 +54,10 @@ namespace BarOwner.Characters
         private string _override;
         private string _current;
         private Vector3 _lastPosition;
+        private float _strideLeft;
+
+        /// <summary>Off for your own body (your footsteps come from the first-person movement).</summary>
+        [System.NonSerialized] public bool Footsteps = true;
         private float _speed;
         private bool _walking;
 
@@ -455,6 +459,16 @@ namespace BarOwner.Characters
             if (instant > 6f) instant = 0f; // a teleport (snapping onto a seat), not a sprint
             _speed = Mathf.Lerp(_speed, instant, 1f - Mathf.Exp(-10f * dt));
             if (_walking ? _speed < 0.12f : _speed > 0.3f) _walking = !_walking;
+            // Footsteps, one per stride.
+            if (_walking && !_seated && Footsteps)
+            {
+                _strideLeft -= delta.magnitude;
+                if (_strideLeft <= 0f)
+                {
+                    _strideLeft = 0.72f;
+                    Audio.Sfx.Step(p, 0.22f);
+                }
+            }
 
             if (_animator == null || !_animator.isActiveAndEnabled || _animator.runtimeAnimatorController == null) return;
 
@@ -505,6 +519,7 @@ namespace BarOwner.Characters
                     if (mesh.GetBlendShapeName(k).EndsWith(n)) return k;
                 return -1;
             }
+            for (int k = 0; k < _faceWeights.Length; k++) _faceWeights[k] = -1f; // new body: write everything once
             _blink = Find("Blink"); _sleepy = Find("Sleepy"); _smile = Find("Smile"); _frown = Find("Frown"); _open = Find("Open");
         }
 
@@ -521,6 +536,11 @@ namespace BarOwner.Characters
 
             if (_body == null || !_body.gameObject.activeInHierarchy) return;
             float now = Time.time;
+            // Faces only matter up close and on screen: skip the blend shapes for everyone else (a full pub is
+            // 40+ faces). They pick up where they left off when you look back.
+            if (!_body.isVisible) return;
+            var cam = Camera.main;
+            if (cam != null && (cam.transform.position - _body.transform.position).sqrMagnitude > FaceDistance * FaceDistance) return;
 
             // Blink: a quick 0 → 100 → 0 every few seconds.
             float blink = 0f;
@@ -543,9 +563,20 @@ namespace BarOwner.Characters
             Set(_open, _mouthOpen ? 60f : 0f);
         }
 
+        private const float FaceDistance = 14f;
+        private readonly float[] _faceWeights = { -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f };
+
         private void Set(int index, float weight)
         {
-            if (index >= 0) _body.SetBlendShapeWeight(index, weight);
+            if (index < 0) return;
+            // Only touch the mesh when the weight actually moves (each write re-skins the blend shapes).
+            int slot = index < _faceWeights.Length ? index : -1;
+            if (slot >= 0)
+            {
+                if (Mathf.Abs(_faceWeights[slot] - weight) < 0.5f) return;
+                _faceWeights[slot] = weight;
+            }
+            _body.SetBlendShapeWeight(index, weight);
         }
 
         private static Transform FindDeep(Transform root, string name)

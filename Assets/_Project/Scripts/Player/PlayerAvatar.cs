@@ -85,6 +85,7 @@ namespace BarOwner.Player
 
         public override void OnNetworkSpawn()
         {
+            if (model != null) model.Footsteps = !IsOwner;
             if (IsOwner)
             {
                 string name = UI.GameSettings.PlayerName;

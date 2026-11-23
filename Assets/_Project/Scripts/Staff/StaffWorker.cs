@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BarOwner.Audio;
 using BarOwner.Bar;
 using BarOwner.Building;
 using BarOwner.Customers;
@@ -125,7 +126,12 @@ namespace BarOwner.Staff
             RefreshFoodVisual();
             _glassFill.OnValueChanged += (_, _) => RefreshGlass();
             _glassDrink.OnValueChanged += (_, _) => RefreshGlass();
-            _carryCount.OnValueChanged += (_, _) => RefreshGlass();
+            _carryCount.OnValueChanged += (previous, current) =>
+            {
+                // Another empty collected: it clinks against the ones they've got.
+                if (current > previous && current >= 2) Sfx.At(Sfx.GlassPickup, transform.position + Vector3.up * 1.1f, 0.5f, 0.1f, 14f);
+                RefreshGlass();
+            };
             if (nameTag != null) nameTag.text = _name.Value.ToString();
             if (statusText != null) statusText.text = _status.Value.ToString();
             RefreshGlass();
@@ -1047,7 +1053,11 @@ namespace BarOwner.Staff
         }
 
         [Rpc(SendTo.Everyone)]
-        private void ShoveRpc() => _shoveUntil = Time.time + 0.65f;
+        private void ShoveRpc()
+        {
+            _shoveUntil = Time.time + 0.65f;
+            Sfx.At(Sfx.Shove, transform.position + Vector3.up, 0.9f);
+        }
 
         // One-shot clips over whatever they're doing: taking the money (Take_Cash), plating up (Plate_Up).
         private string _oneShot;
@@ -1058,6 +1068,9 @@ namespace BarOwner.Staff
         {
             _oneShot = which == 2 ? "Plate_Up" : "Take_Cash";
             _oneShotUntil = Time.time + (which == 2 ? 1.0f : 0.8f);
+            Vector3 hands = transform.position + Vector3.up * 1.1f + transform.forward * 0.4f;
+            if (which == 2) Sfx.At(Sfx.GlassSetDown, hands, 0.45f, 0.05f, 14f); // plate on the steel
+            else Sfx.At(Sfx.CashNote, hands, 0.6f, 0.1f, 12f);
         }
 
         private void RefreshGlass()

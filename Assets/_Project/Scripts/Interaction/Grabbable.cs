@@ -1,3 +1,4 @@
+using BarOwner.Audio;
 using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -39,7 +40,29 @@ namespace BarOwner.Interaction
         public ulong HolderId => _holderId.Value;
         public bool IsHeldByLocalPlayer => IsSpawned && _holderId.Value == NetworkManager.LocalClientId;
 
-        private void Awake() => Body = GetComponent<Rigidbody>();
+        private void Awake()
+        {
+            Body = GetComponent<Rigidbody>();
+            _sound = GetComponent<Bar.PintGlass>() != null ? Sfx.GlassSetDown : GetComponent<Bar.Keg>() != null ? Sfx.KegThud : Sfx.Thud;
+        }
+
+        // ---------------------------------------------------------------- sound
+        private string _sound;
+        private float _nextImpactAt;
+
+        // Whoever simulates it (its owner) hears it land and tells everyone. Soft touches stay quiet.
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (!IsSpawned || !IsOwner || IsHeld || Time.time < _nextImpactAt) return;
+            float speed = collision.relativeVelocity.magnitude;
+            if (speed < 0.8f) return;
+            _nextImpactAt = Time.time + 0.15f;
+            ImpactRpc(Mathf.Clamp01((speed - 0.8f) / 4f));
+        }
+
+        [Rpc(SendTo.Everyone)]
+        private void ImpactRpc(float strength) =>
+            Sfx.At(_sound, transform.position, Mathf.Lerp(0.25f, 1f, strength), 0.07f, 18f, 0.08f);
 
         public override void OnNetworkSpawn()
         {
@@ -69,6 +92,8 @@ namespace BarOwner.Interaction
 
         private void OnHolderChanged(ulong previous, ulong current)
         {
+            if (previous == NoHolder && current != NoHolder && IsSpawned)
+                Sfx.At(_sound == Sfx.GlassSetDown ? Sfx.GlassPickup : _sound, transform.position, _sound == Sfx.KegThud ? 0.35f : 0.4f, 0.08f, 12f);
             // The server made us the holder without a request from us: queue it up for the local player.
             if (current == NetworkManager.LocalClientId && _pendingRequester == null && PlayerInteractor.Local != null &&
                 PlayerInteractor.Local.Held != this)

@@ -194,6 +194,7 @@ namespace BarOwner.UI
             if (_instance == null) return;
             _instance._root.gameObject.SetActive(true);
             _instance._openT = 0f; // pops up from the bottom with a little bounce
+            Audio.Sfx.Ui(Audio.Sfx.Open, 0.7f);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -202,6 +203,7 @@ namespace BarOwner.UI
         {
             if (!IsOpen) return;
             _instance._root.gameObject.SetActive(false);
+            Audio.Sfx.Ui(Audio.Sfx.Close, 0.6f);
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }

@@ -81,10 +81,27 @@ namespace BarOwner.Building
         public override void OnNetworkSpawn()
         {
             _mess.OnValueChanged += OnMessChanged;
+            _engaged.OnValueChanged += OnEngagedChanged;
             OnMessChanged(0f, _mess.Value);
         }
 
-        public override void OnNetworkDespawn() => _mess.OnValueChanged -= OnMessChanged;
+        public override void OnNetworkDespawn()
+        {
+            _mess.OnValueChanged -= OnMessChanged;
+            _engaged.OnValueChanged -= OnEngagedChanged;
+        }
+
+        // In: the door bangs shut behind them. Out: a flush, then the door.
+        private void OnEngagedChanged(bool previous, bool current)
+        {
+            Vector3 at = UseSpot.position + Vector3.up;
+            if (current) Audio.Sfx.AtDelayed(Audio.Sfx.DoorClose, at, 0.35f, 0.6f);
+            else
+            {
+                Audio.Sfx.At(Audio.Sfx.Flush, at, 0.55f, 0.05f, 16f);
+                Audio.Sfx.AtDelayed(Audio.Sfx.DoorClose, at, 0.9f, 0.4f);
+            }
+        }
 
         private void OnMessChanged(float previous, float current)
         {

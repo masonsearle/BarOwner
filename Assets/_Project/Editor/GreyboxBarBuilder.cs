@@ -764,7 +764,9 @@ namespace BarOwner.EditorTools
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            // The UI art's body font when it's in (Art/UI), else Unity's built-in one.
+            var uiArt = BuildUiArt();
+            Font font = uiArt != null && uiArt.body != null ? uiArt.body : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
             var crosshair = UiElement<Image>("Crosshair", canvasGo.transform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(6f, 6f));
 
@@ -834,6 +836,7 @@ namespace BarOwner.EditorTools
             SetRef(hud, "crosshair", crosshair);
             SetRef(hud, "moneyText", money);
             SetRef(hud, "moneyGainText", moneyGain);
+            SetRef(hud, "uiArt", uiArt);
 
             BuildStatusAndAlerts(canvasGo.transform, font);
             BuildMinigameHud(canvasGo.transform, font);

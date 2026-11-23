@@ -153,6 +153,7 @@ namespace BarOwner.Games
             _flightTo = BoardToWorld(position);
             _flightStart = Time.time;
             _flightEnd = Time.time + flightSeconds;
+            Audio.Sfx.AtDelayed(Audio.Sfx.DartThunk, _flightTo, flightSeconds, 0.9f);
             if (flyingDart != null) flyingDart.gameObject.SetActive(true);
             RefreshDarts();
 

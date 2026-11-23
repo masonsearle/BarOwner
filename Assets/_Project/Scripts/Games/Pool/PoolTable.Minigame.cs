@@ -197,6 +197,7 @@ namespace BarOwner.Games.Pool
         [Rpc(SendTo.Everyone)]
         private void ShotFxRpc(Vector2 direction, float power, byte side)
         {
+            Audio.Sfx.At(Audio.Sfx.PoolStrike, balls[PoolRules.Cue].position, Mathf.Lerp(0.4f, 1f, power), 0.05f, 20f);
             _strikeAt = Time.time;
             _strikeDir = direction;
             _strikePower = power;
@@ -206,6 +207,7 @@ namespace BarOwner.Games.Pool
         [Rpc(SendTo.Everyone)]
         private void PotFxRpc(byte ball)
         {
+            if (ball < balls.Length && balls[ball] != null) Audio.Sfx.At(Audio.Sfx.PoolPocket, balls[ball].position, 0.85f, 0.05f, 20f);
             if (!Minigame.IsOwnedBy(this) || MinigameHud.Instance == null) return;
             string what = ball == PoolRules.Cue ? "In-off! The white's gone down" : ball == PoolRules.Black ? "The black's down!" : PoolRules.GroupOf(ball) == BallGroup.Reds ? "Red down" : "Yellow down";
             MinigameHud.Instance.Toast(what);
