@@ -28,6 +28,7 @@ namespace BarOwner.UI
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private GameObject slotsPanel;
         [SerializeField] private GameObject lobbyCamera;
+        [SerializeField, Tooltip("Scenery only for the menu (the stand-in east wall); hidden as soon as a game starts.")] private GameObject menuOnly;
 
         [Header("Main menu")]
         [SerializeField] private Button playButton;
@@ -64,6 +65,9 @@ namespace BarOwner.UI
         [Header("In-game")]
         [SerializeField] private Text netStatus;
 
+        [Header("Look")]
+        [SerializeField, Tooltip("Fonts (Art/UI/UiArt.asset). Optional.")] private UiArt uiArt;
+
         private bool _settingsFromPause;
         private bool _leaving;
         private float[] _deleteArmedUntil;
@@ -73,6 +77,7 @@ namespace BarOwner.UI
 
         private void Awake()
         {
+            Restyle();
             playButton.onClick.AddListener(OpenSlots);
             _deleteArmedUntil = new float[SaveSystem.SlotCount];
             for (int i = 0; i < SaveSystem.SlotCount && i < slotPlayButtons.Length; i++)
@@ -126,6 +131,9 @@ namespace BarOwner.UI
             bool inGame = PlayerMotor.LocalPlayer != null;
 
             if (lobbyCamera != null && lobbyCamera.activeSelf == inGame) lobbyCamera.SetActive(!inGame);
+            // Gone before the pub's own layout loads (hosting or joining), so it never doubles up with real walls.
+            bool menuScenery = !inGame && (nm == null || !nm.IsListening);
+            if (menuOnly != null && menuOnly.activeSelf != menuScenery) menuOnly.SetActive(menuScenery);
 
             // Esc: pause / back out of settings.
             var kb = Keyboard.current;
@@ -356,6 +364,172 @@ namespace BarOwner.UI
             settingsPanel.SetActive(false);
             if (_settingsFromPause) OpenPause();
             else ShowMain("");
+        }
+
+        // ---------------------------------------------------------------- look
+
+        private static readonly Color Gold = new(0.98f, 0.76f, 0.36f), GoldHover = new(1f, 0.85f, 0.5f);
+        private static readonly Color Warm = new(0.16f, 0.11f, 0.08f, 0.92f), WarmHover = new(0.26f, 0.18f, 0.12f, 0.95f);
+        private static readonly Color Cream = new(1f, 0.94f, 0.84f), InkDark = new(0.17f, 0.09f, 0.03f);
+
+        /// <summary>
+        /// The menus' look (runtime: the rounded sprites are generated). Main menu: the pub at dusk behind, a soft dark
+        /// gradient on the left with the title and a column of chunky buttons. Other screens: rounded warm cards that
+        /// pop in. Gold primary buttons, warm dark secondary ones, every button squashes and clicks.
+        /// </summary>
+        private void Restyle()
+        {
+            Font display = uiArt != null && uiArt.display != null ? uiArt.display : null;
+            Font body = uiArt != null && uiArt.body != null ? uiArt.body : null;
+
+            // Main menu: no card, no full-screen dim; a gradient down the left and the column on top of it.
+            var mainImage = mainPanel.GetComponent<Image>();
+            if (mainImage != null) mainImage.color = new Color(0f, 0f, 0f, 0.001f);
+            var shade = new GameObject("LeftShade", typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+            var srt = (RectTransform)shade.transform;
+            srt.SetParent(mainPanel.transform, false);
+            srt.SetAsFirstSibling();
+            srt.anchorMin = new Vector2(0f, 0f);
+            srt.anchorMax = new Vector2(0f, 1f);
+            srt.pivot = new Vector2(0f, 0.5f);
+            srt.sizeDelta = new Vector2(1150f, 0f);
+            srt.anchoredPosition = Vector2.zero;
+            var raw = shade.GetComponent<RawImage>();
+            raw.texture = SideGradient();
+            raw.raycastTarget = false;
+            var mainCard = mainPanel.transform.Find("Card") as RectTransform;
+            if (mainCard != null)
+            {
+                mainCard.anchorMin = mainCard.anchorMax = mainCard.pivot = new Vector2(0f, 0.5f);
+                mainCard.anchoredPosition = new Vector2(120f, -10f);
+                var img = mainCard.GetComponent<Image>();
+                if (img != null) img.color = new Color(0f, 0f, 0f, 0f);
+            }
+
+            // Every menu screen.
+            foreach (var panel in new[] { mainPanel, slotsPanel, pausePanel, settingsPanel })
+            {
+                if (panel == null) continue;
+                if (panel != mainPanel)
+                {
+                    var dim = panel.GetComponent<Image>();
+                    if (dim != null) dim.color = new Color(0.05f, 0.03f, 0.02f, 0.6f);
+                    var card = panel.transform.Find("Card");
+                    if (card != null && card.TryGetComponent(out Image cardImage))
+                    {
+                        cardImage.sprite = PubUi.Rounded;
+                        cardImage.type = Image.Type.Sliced;
+                        cardImage.color = new Color(0.12f, 0.085f, 0.06f, 0.97f);
+                        var sh = card.gameObject.AddComponent<Shadow>();
+                        sh.effectColor = new Color(0f, 0f, 0f, 0.45f);
+                        sh.effectDistance = new Vector2(0f, -8f);
+                        card.gameObject.AddComponent<PopIn>().From = 0.92f;
+                    }
+                }
+
+                foreach (var text in panel.GetComponentsInChildren<Text>(true))
+                {
+                    if (body != null) text.font = body;
+                    // Headings (the big labels) in the display font.
+                    if (text.fontSize >= 40 && display != null) { text.font = display; text.fontStyle = FontStyle.Normal; }
+                }
+                foreach (var slotRow in panel.GetComponentsInChildren<Image>(true))
+                    if (slotRow.name.StartsWith("Slot_"))
+                    {
+                        slotRow.sprite = PubUi.Rounded;
+                        slotRow.type = Image.Type.Sliced;
+                        slotRow.color = new Color(0.2f, 0.14f, 0.1f, 1f);
+                    }
+                foreach (var field in panel.GetComponentsInChildren<InputField>(true))
+                {
+                    var img = field.GetComponent<Image>();
+                    img.sprite = PubUi.RoundedSmall;
+                    img.type = Image.Type.Sliced;
+                    img.color = new Color(0.07f, 0.05f, 0.04f, 0.9f);
+                    field.textComponent.color = Cream;
+                    if (field.placeholder is Text ph) ph.color = new Color(1f, 0.9f, 0.75f, 0.4f);
+                    field.selectionColor = new Color(1f, 0.76f, 0.36f, 0.4f);
+                    field.caretColor = Gold;
+                }
+                foreach (var slider in panel.GetComponentsInChildren<Slider>(true))
+                {
+                    if (slider.fillRect != null && slider.fillRect.TryGetComponent(out Image fill)) { fill.sprite = PubUi.RoundedSmall; fill.color = Gold; }
+                    if (slider.handleRect != null && slider.handleRect.TryGetComponent(out Image handle)) { handle.sprite = PubUi.Circle; handle.color = Cream; }
+                    var bg = slider.transform.Find("Background");
+                    if (bg != null && bg.TryGetComponent(out Image bgi)) { bgi.sprite = PubUi.RoundedSmall; bgi.color = new Color(0.07f, 0.05f, 0.04f, 0.9f); }
+                }
+                foreach (var toggle in panel.GetComponentsInChildren<Toggle>(true))
+                {
+                    if (toggle.targetGraphic is Image box) { box.sprite = PubUi.RoundedSmall; box.color = new Color(0.07f, 0.05f, 0.04f, 0.9f); }
+                    if (toggle.graphic is Image tick) tick.color = Gold;
+                }
+                foreach (var button in panel.GetComponentsInChildren<Button>(true)) StyleButton(button);
+            }
+
+            // The title: big, warm, in the display font.
+            if (mainCard != null)
+                foreach (var text in mainCard.GetComponentsInChildren<Text>(true))
+                {
+                    if (text.text == "BAROWNER")
+                    {
+                        text.text = "BarOwner";
+                        text.fontSize = 96;
+                        text.color = Cream;
+                        text.rectTransform.sizeDelta = new Vector2(520f, 120f);
+                        var sh = text.gameObject.AddComponent<Shadow>();
+                        sh.effectColor = new Color(0f, 0f, 0f, 0.55f);
+                        sh.effectDistance = new Vector2(0f, -5f);
+                    }
+                    else if (text.text.StartsWith("Your own run-down local"))
+                    {
+                        text.color = new Color(1f, 0.85f, 0.6f, 0.85f);
+                        text.fontSize = 22;
+                    }
+                }
+        }
+
+        private void StyleButton(Button b)
+        {
+            bool primary = b == playButton || b == resumeButton || b == joinButton || System.Array.IndexOf(slotPlayButtons, b) >= 0;
+            bool danger = System.Array.IndexOf(slotDeleteButtons, b) >= 0;
+            var img = b.GetComponent<Image>();
+            if (img != null)
+            {
+                img.sprite = PubUi.RoundedSmall;
+                img.type = Image.Type.Sliced;
+                img.color = Color.white; // the ColorBlock below does the colouring
+            }
+            var colours = b.colors;
+            colours.normalColor = primary ? Gold : danger ? new Color(0.55f, 0.2f, 0.17f, 0.95f) : Warm;
+            colours.highlightedColor = primary ? GoldHover : danger ? new Color(0.75f, 0.28f, 0.22f, 1f) : WarmHover;
+            colours.selectedColor = colours.normalColor;
+            colours.pressedColor = colours.normalColor * 0.85f;
+            colours.disabledColor = new Color(0.3f, 0.25f, 0.22f, 0.6f);
+            colours.colorMultiplier = 1f;
+            colours.fadeDuration = 0.08f;
+            b.colors = colours;
+            var label = b.GetComponentInChildren<Text>(true);
+            if (label != null)
+            {
+                label.color = primary ? InkDark : Cream;
+                label.fontStyle = FontStyle.Bold;
+            }
+            if (b.GetComponent<PressScale>() == null) { var ps = b.gameObject.AddComponent<PressScale>(); ps.Hover = 1.03f; ps.Pressed = 0.95f; }
+            b.onClick.AddListener(() => Audio.Sfx.Ui(Audio.Sfx.Click, 0.6f));
+        }
+
+        /// <summary>Warm near-black on the left fading to nothing by the middle of the screen.</summary>
+        private static Texture2D SideGradient()
+        {
+            var tex = new Texture2D(256, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int x = 0; x < 256; x++)
+            {
+                float k = x / 255f;
+                float a = Mathf.Lerp(0.88f, 0f, Mathf.SmoothStep(0f, 1f, k));
+                tex.SetPixel(x, 0, new Color(0.06f, 0.035f, 0.02f, a));
+            }
+            tex.Apply();
+            return tex;
         }
 
         // ---------------------------------------------------------------- helpers

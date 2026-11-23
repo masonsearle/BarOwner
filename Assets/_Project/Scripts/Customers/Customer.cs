@@ -1402,10 +1402,8 @@ namespace BarOwner.Customers
         {
             if (speech != null) speech.text = line;
             if (_bubblePop != null && _bubblePop.isActiveAndEnabled) _bubblePop.Replay();
-            // Gibberish blips while the bubble's up (a syllable every few letters), pitched by who's talking.
-            bool woman = Characters.NpcNames.IsFemale(DisplayName);
-            float pitch = (woman ? 1.3f : 0.85f) * (0.92f + 0.16f * Mathf.Abs(Characters.NpcNames.StableHash(DisplayName) % 100) / 100f);
-            Sfx.Babble(transform, Mathf.CeilToInt(line.Length / 4.5f), pitch, IsSloshed ? 0.55f : 0.42f);
+            // They say something out loud (a line of pub chatter in their own voice; louder when they've had a few).
+            Sfx.Voice(transform, Characters.NpcNames.IsFemale(DisplayName), Sfx.PitchFor(DisplayName), IsSloshed ? 0.7f : 0.55f);
             _reactionUntil = Time.time + Mathf.Clamp(1.5f + line.Length * 0.045f, 2.5f, 6f);
             RefreshVisuals();
         }

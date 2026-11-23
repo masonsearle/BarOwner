@@ -1114,6 +1114,9 @@ namespace BarOwner.EditorTools
             Set("pausePanel", pause.gameObject);
             Set("settingsPanel", settings.gameObject);
             Set("lobbyCamera", lobbyCamera);
+            Set("uiArt", BuildUiArt());
+            var menuOnly = GameObject.Find("MenuOnly");
+            if (menuOnly != null) Set("menuOnly", menuOnly);
             Set("playButton", playButton);
             Set("slotsPanel", slots.gameObject);
             Set("slotsBackButton", slotsBack);

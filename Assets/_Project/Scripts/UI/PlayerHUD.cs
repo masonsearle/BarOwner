@@ -202,6 +202,8 @@ namespace BarOwner.UI
                 s.effectColor = new Color(0f, 0f, 0f, 0.5f);
                 s.effectDistance = new Vector2(0f, -1f);
             }
+            FpsCounter.Create(transform, body != null ? body : moneyText != null ? moneyText.font : null);
+
             if (reportPanel != null && reportPanel.TryGetComponent(out Image card))
             {
                 card.sprite = PubUi.Rounded;

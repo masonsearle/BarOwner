@@ -43,7 +43,10 @@ namespace BarOwner.Interaction
         private void Awake()
         {
             Body = GetComponent<Rigidbody>();
-            _sound = GetComponent<Bar.PintGlass>() != null ? Sfx.GlassSetDown : GetComponent<Bar.Keg>() != null ? Sfx.KegThud : Sfx.Thud;
+            _sound = GetComponent<Bar.PintGlass>() != null ? Sfx.GlassSetDown
+                   : GetComponent<Bar.Keg>() != null ? Sfx.KegThud
+                   : GetComponent<Kitchen.FoodItem>() != null ? Sfx.Plate
+                   : Sfx.Thud;
         }
 
         // ---------------------------------------------------------------- sound

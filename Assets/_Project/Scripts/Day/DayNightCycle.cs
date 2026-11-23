@@ -18,6 +18,7 @@ namespace BarOwner.Day
         [SerializeField, Tooltip("Lights that come on at dusk (street lamp).")] private Light[] nightLights;
 
         [Header("Sun")]
+        [SerializeField, Tooltip("Time of day shown behind the main menu.")] private float menuHour = 20.2f;
         [SerializeField] private float sunrise = 6f;
         [SerializeField] private float sunset = 20.5f;
         [SerializeField] private float maxElevation = 55f;
@@ -90,7 +91,7 @@ namespace BarOwner.Day
         private float TargetHour()
         {
             var clock = DayClock.Instance;
-            if (clock == null) return 12f;
+            if (clock == null || !clock.IsSpawned) return menuHour; // the main menu: dusk, lamps coming on
             return clock.Phase == PubPhase.Closed ? closedHour : Mathf.Repeat(clock.Hour, 24f);
         }
 

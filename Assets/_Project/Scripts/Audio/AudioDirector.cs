@@ -17,6 +17,7 @@ namespace BarOwner.Audio
 
         private AudioSource _murmur, _tone, _street;
         private float _murmurVolume;
+        private float _nextChatterAt;
 
         private void Awake()
         {
@@ -33,6 +34,29 @@ namespace BarOwner.Audio
         private void OnEnable() => BarTill.MoneyReceived += OnMoney;
         private void OnDisable() => BarTill.MoneyReceived -= OnMoney;
 
+        /// <summary>
+        /// People near you chatting: every second or so, someone sat or stood with their mates says something in
+        /// their own voice. Far-off conversation is the murmur loop; this is the table next to you.
+        /// </summary>
+        private void UpdateChatter()
+        {
+            if (Time.unscaledTime < _nextChatterAt) return;
+            _nextChatterAt = Time.unscaledTime + Random.Range(0.5f, 1.3f);
+            var all = Customers.Customer.All;
+            if (all.Count == 0) return;
+            Vector3 ear = Sfx.ListenerPosition;
+            for (int tries = 0; tries < 5; tries++)
+            {
+                var c = all[Random.Range(0, all.Count)];
+                if (c == null || c.GroupId == 0) continue;
+                if (c.State != Customers.CustomerState.Drinking && c.State != Customers.CustomerState.WaitingAtTable) continue;
+                if ((c.transform.position - ear).sqrMagnitude > 11f * 11f) continue;
+                string name = c.DisplayName;
+                Sfx.Voice(c.transform, Characters.NpcNames.IsFemale(name), Sfx.PitchFor(name), c.IsSloshed ? 0.5f : 0.38f, 11f);
+                return;
+            }
+        }
+
         private void OnMoney(int pence, Vector3 where)
         {
             if (pence > 0) Sfx.At(Sfx.Coins, where, Mathf.Lerp(0.35f, 0.7f, pence / 2000f), 0.08f, 16f, 0.15f);
@@ -40,6 +64,7 @@ namespace BarOwner.Audio
 
         private void Update()
         {
+            UpdateChatter();
             if (_murmur == null) return;
             // A few people murmur quietly; a full house is loud. Eased so it doesn't jump as people come and go.
             float crowd = Mathf.Clamp01(Customers.Customer.All.Count / (float)Mathf.Max(1, fullCrowd));

@@ -19,7 +19,8 @@ namespace BarOwner.Audio
         public const string SizzleLoop = "Sizzle_Loop", FryerLoop = "Fryer_Loop", OvenLoop = "Oven_Loop";
         public const string PoolStrike = "Pool_Strike", PoolClick = "Pool_Click", PoolPocket = "Pool_Pocket", DartThunk = "Dart_Thunk";
         public const string FruitSpin = "Fruit_Spin", FruitWin = "Fruit_Win";
-        public const string CrowdMurmur = "Crowd_Murmur_Loop", CrowdCheer = "Crowd_Cheer", CrowdGroan = "Crowd_Groan", TalkBlip = "Talk_Blip";
+        public const string CrowdMurmur = "Crowd_Murmur_Loop", CrowdCheer = "Crowd_Cheer", CrowdGroan = "Crowd_Groan";
+        public const string VoiceMale = "Voice_M", VoiceFemale = "Voice_F", Plate = "Plate", FootstepOutside = "Footstep_Outside", DoorOpen = "Door_Open";
         public const string RoomTone = "Room_Tone_Loop", Street = "Street_Loop";
         public const string Click = "UI_Click", Open = "UI_Open", Close = "UI_Close", Text = "UI_Text", Swipe = "UI_Swipe", Hired = "UI_Hired";
 
@@ -81,7 +82,8 @@ namespace BarOwner.Audio
         public static void Step(Vector3 position, float volume = 0.3f)
         {
             if (Pool.Count == 0 || (ListenerPosition - position).sqrMagnitude > 10f * 10f) return;
-            var clip = Clip(Footstep);
+            // Boards indoors, pavement and paths outside.
+            var clip = Clip(Building.PubZones.IsIndoorOpen(position + Vector3.up) ? Footstep : FootstepOutside) ?? Clip(Footstep);
             if (clip == null) return;
             for (int i = 0; i < Pool.Count; i++)
             {
@@ -144,31 +146,38 @@ namespace BarOwner.Audio
             else if (!on && loop.isPlaying) loop.Stop();
         }
 
-        /// <summary>Gibberish "speech" while a speech bubble's up: a blip per syllable, pitched for the speaker.</summary>
-        public static void Babble(Transform speaker, int syllables, float pitch, float volume = 0.45f)
+        // Who's mid-sentence (so one person never talks over themselves).
+        private static readonly Dictionary<int, float> SpeakingUntil = new();
+
+        /// <summary>
+        /// Someone says something: a line of pub chatter in a man's or woman's voice, pitched for that person (the
+        /// same person always sounds the same), heard from their head. Returns false if they're already talking
+        /// or out of earshot.
+        /// </summary>
+        public static bool Voice(Transform speaker, bool female, float pitch, float volume = 0.5f, float maxDistance = 12f)
         {
-            if (_runner == null || speaker == null) return;
-            if ((ListenerPosition - speaker.position).sqrMagnitude > 9f * 9f) return;
-            _runner.StartCoroutine(BabbleRoutine(speaker, Mathf.Clamp(syllables, 2, 14), pitch, volume));
+            if (speaker == null || Pool.Count == 0) return false;
+            Vector3 head = speaker.position + Vector3.up * 1.6f;
+            if ((ListenerPosition - head).sqrMagnitude > maxDistance * maxDistance) return false;
+            int id = speaker.GetInstanceID();
+            if (SpeakingUntil.TryGetValue(id, out float until) && Time.unscaledTime < until) return false;
+            var clip = Clip(female ? VoiceFemale : VoiceMale);
+            if (clip == null) return false;
+            var s = NextVoice();
+            s.transform.position = head;
+            s.clip = clip;
+            s.volume = volume;
+            s.pitch = pitch * Random.Range(0.98f, 1.02f);
+            s.maxDistance = maxDistance;
+            s.loop = false;
+            s.Play();
+            SpeakingUntil[id] = Time.unscaledTime + clip.length / Mathf.Max(0.5f, s.pitch) + 0.2f;
+            if (SpeakingUntil.Count > 200) SpeakingUntil.Clear();
+            return true;
         }
 
-        private static IEnumerator BabbleRoutine(Transform speaker, int syllables, float pitch, float volume)
-        {
-            for (int i = 0; i < syllables && speaker != null; i++)
-            {
-                var clip = Clip(TalkBlip);
-                if (clip == null) yield break;
-                var s = NextVoice();
-                s.transform.position = speaker.position + Vector3.up * 1.6f;
-                s.clip = clip;
-                s.volume = volume * Random.Range(0.7f, 1f);
-                s.pitch = pitch * Random.Range(0.88f, 1.15f);
-                s.maxDistance = 9f;
-                s.loop = false;
-                s.Play();
-                yield return new WaitForSeconds(Random.Range(0.075f, 0.12f) + (Random.value < 0.15f ? 0.12f : 0f));
-            }
-        }
+        /// <summary>A voice pitch for someone, from their name: the same person always sounds the same.</summary>
+        public static float PitchFor(string name) => 0.88f + 0.24f * (Mathf.Abs(Characters.NpcNames.StableHash(name ?? "")) % 1000) / 1000f;
 
         private static AudioSource NextVoice()
         {

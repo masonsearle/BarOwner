@@ -255,7 +255,14 @@ namespace BarOwner.EditorTools
             var sky = SkyMaterial();
             if (sky != null) { SetRef(cycle, "sky", sky); RenderSettings.skybox = sky; }
             RenderSettings.sun = sun;
-            SetRefs(cycle, "nightLights", streetLight, signLight);
+            // The fascia: a long painted board over the front windows with the pub's name in gold, lit after dark.
+            var fasciaLights = BuildFascia(outside, m);
+            SetRefs(cycle, "nightLights", new Object[] { streetLight, signLight }.Concat(fasciaLights).ToArray());
+
+            // The bar room's east wall is placeable pieces that only appear once a game loads; on the menu a plain
+            // stand-in fills the gap so the pub isn't missing a side (GameMenus hides it before any game starts).
+            var menuOnly = Group("MenuOnly", outside);
+            WallZ(menuOnly, "Wall_East_MenuStandIn", -1f, -6f, 3f, m.Brick, m.Wallpaper);
 
             // Reflections of the room itself (lamps, wood) on glasses, brass and the bar top, not the sky.
             var probeGo = new GameObject("PubReflections");
@@ -738,16 +745,60 @@ namespace BarOwner.EditorTools
             }
         }
 
+        /// <summary>The menu's view: out on the street at dusk, drifting slowly across the pub front.</summary>
         private static GameObject BuildLobbyCamera()
         {
             var go = new GameObject("LobbyCamera") { tag = "MainCamera" };
-            go.transform.position = new Vector3(-1.7f, 2.4f, -5.4f);
-            go.transform.LookAt(new Vector3(-5.5f, 0.9f, 1.6f));
+            go.transform.position = new Vector3(0.6f, 1.55f, -12.6f);
+            go.transform.LookAt(new Vector3(-5.2f, 1.9f, -6f));
             var cam = go.AddComponent<Camera>();
-            cam.fieldOfView = 62f;
+            cam.fieldOfView = 50f;
+            go.AddComponent<MenuCamera>();
             go.AddComponent<AudioListener>();
             go.AddComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
             return go;
+        }
+
+        /// <summary>The fascia board over the front windows: dark paint, the pub's name in gold, two little lamps.</summary>
+        private static Light[] BuildFascia(Transform outside, Palette m)
+        {
+            const float z = -6f - WallThick / 2f - 0.04f, y = 2.72f;
+            var board = Primitive(PrimitiveType.Cube, "Fascia", outside, new Vector3(-5f, y, z), new Vector3(7.6f, 0.5f, 0.06f), m.Dark, false);
+            Primitive(PrimitiveType.Cube, "Fascia_TrimTop", outside, new Vector3(-5f, y + 0.27f, z - 0.02f), new Vector3(7.8f, 0.05f, 0.1f), m.Brass, false);
+            Primitive(PrimitiveType.Cube, "Fascia_TrimBottom", outside, new Vector3(-5f, y - 0.27f, z - 0.02f), new Vector3(7.8f, 0.05f, 0.1f), m.Brass, false);
+
+            var art = BuildUiArt();
+            var canvas = WorldCanvas("Fascia_Name", outside, new Vector3(-5f, y, z - 0.045f), new Vector2(1800f, 120f), 0.004f);
+            Object.DestroyImmediate(canvas.GetComponent<Billboard>()); // painted on: never turns to face you
+            canvas.localRotation = Quaternion.identity; // readable from the street (the canvas faces +z, away from the viewer)
+            var name = UiElement<Text>("Name", canvas, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1800f, 120f));
+            name.font = art != null && art.display != null ? art.display : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            name.fontSize = 86;
+            name.alignment = TextAnchor.MiddleCenter;
+            name.color = new Color(0.95f, 0.78f, 0.38f);
+            name.text = "THE BAROWNER  ·  FREE HOUSE";
+            var shadow = name.gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
+            shadow.effectDistance = new Vector2(3f, -3f);
+
+            var lights = new Light[2];
+            for (int i = 0; i < 2; i++)
+            {
+                float x = i == 0 ? -7.2f : -2.8f;
+                Block($"Fascia_LampArm_{i}", outside, new Vector3(x, y + 0.42f, z - 0.25f), new Vector3(0.03f, 0.03f, 0.5f), m.Brass);
+                var l = new GameObject($"Fascia_Lamp_{i}").AddComponent<Light>();
+                l.transform.SetParent(outside, false);
+                l.transform.position = new Vector3(x, y + 0.42f, z - 0.5f);
+                l.transform.rotation = Quaternion.LookRotation(new Vector3(0f, -0.8f, 0.6f));
+                l.type = LightType.Spot;
+                l.spotAngle = 80f;
+                l.range = 3f;
+                l.intensity = 2.2f;
+                l.color = new Color(1f, 0.8f, 0.55f);
+                l.shadows = LightShadows.None;
+                lights[i] = l;
+            }
+            return lights;
         }
 
         // ================================================================ building blocks

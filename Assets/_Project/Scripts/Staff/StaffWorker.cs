@@ -1069,7 +1069,7 @@ namespace BarOwner.Staff
             _oneShot = which == 2 ? "Plate_Up" : "Take_Cash";
             _oneShotUntil = Time.time + (which == 2 ? 1.0f : 0.8f);
             Vector3 hands = transform.position + Vector3.up * 1.1f + transform.forward * 0.4f;
-            if (which == 2) Sfx.At(Sfx.GlassSetDown, hands, 0.45f, 0.05f, 14f); // plate on the steel
+            if (which == 2) Sfx.At(Sfx.Plate, hands, 0.6f, 0.05f, 14f); // plate on the steel
             else Sfx.At(Sfx.CashNote, hands, 0.6f, 0.1f, 12f);
         }
 
