@@ -465,8 +465,50 @@ namespace BarOwner.Characters
 
         private bool Has(string state) => state != null && _animator.HasState(0, Animator.StringToHash(state));
 
+        // ---------------------------------------------------------------- diagnostics (temporary)
+
+        private static bool _reported;
+        private float _reportAt = -1f;
+
+        /// <summary>
+        /// TEMPORARY: the first NPC to be dressed writes what its renderers are doing to Logs/npc_debug.txt (in the
+        /// project folder) a few seconds in, to track down people being invisible. Remove once fixed.
+        /// </summary>
+        private void MaybeReport()
+        {
+            if (_reported || _active == null) return;
+            if (_reportAt < 0f) { _reportAt = Time.time + 3f; return; }
+            if (Time.time < _reportAt) return;
+            _reported = true;
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"NPC debug {System.DateTime.Now}  object={name}  active={_active.name}  pos={transform.position}  layer={LayerMask.LayerToName(gameObject.layer)}");
+            sb.AppendLine($"lossyScale root={transform.lossyScale} active={_active.transform.lossyScale}  activeInHierarchy={_active.activeInHierarchy}");
+            var cam = Camera.main;
+            sb.AppendLine($"camera={(cam != null ? cam.name : "none")} mask={(cam != null ? cam.cullingMask : 0)} pos={(cam != null ? cam.transform.position : Vector3.zero)}");
+            if (_animator != null) sb.AppendLine($"animator avatar={(_animator.avatar != null ? _animator.avatar.name : "none")} valid={(_animator.avatar != null && _animator.avatar.isValid)} human={_animator.isHuman} controller={(_animator.runtimeAnimatorController != null ? _animator.runtimeAnimatorController.name : "none")}");
+            foreach (var r in _active.GetComponentsInChildren<Renderer>(true))
+            {
+                var smr = r as SkinnedMeshRenderer;
+                string mats = "";
+                foreach (var m in r.sharedMaterials) mats += m == null ? "null," : $"{m.name}[{(m.shader != null ? m.shader.name : "no shader")} surf={(m.HasProperty("_Surface") ? m.GetFloat("_Surface") : -1)} a={(m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor").a : -1)}],";
+                if (!r.gameObject.activeInHierarchy) continue;
+                sb.AppendLine($"  {r.name}: enabled={r.enabled} visible={r.isVisible} layer={LayerMask.LayerToName(r.gameObject.layer)} bounds={r.bounds.center}/{r.bounds.size}"
+                              + (smr != null ? $" mesh={(smr.sharedMesh != null ? smr.sharedMesh.name + " v" + smr.sharedMesh.vertexCount : "NULL")} root={(smr.rootBone != null ? smr.rootBone.name + " " + smr.rootBone.position : "none")} bones={smr.bones.Length}" : "")
+                              + $" shadows={r.shadowCastingMode} mats={mats}");
+            }
+            try
+            {
+                string path = System.IO.Path.Combine(Application.dataPath, "..", "Logs", "npc_debug.txt");
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+                System.IO.File.WriteAllText(path, sb.ToString());
+                Debug.Log($"[NPC debug] written to {path}");
+            }
+            catch (System.Exception e) { Debug.LogWarning($"[NPC debug] couldn't write: {e.Message}"); }
+        }
+
         private void Update()
         {
+            MaybeReport();
             Vector3 p = transform.position;
             Vector3 delta = p - _lastPosition;
             delta.y = 0f;
