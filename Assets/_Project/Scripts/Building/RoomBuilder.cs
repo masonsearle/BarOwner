@@ -24,6 +24,8 @@ namespace BarOwner.Building
         [SerializeField, Tooltip("The building's own outside walls next to the land, as (x0, z0, x1, z1) lines.")] private Vector4[] fixedWalls = Array.Empty<Vector4>();
         [SerializeField] private Material floorMaterial;
         [SerializeField] private Material ceilingMaterial;
+        [SerializeField, Tooltip("The flat roof over built rooms (seen from outside): felt / lead grey.")] private Material roofMaterial;
+        [SerializeField, Tooltip("The parapet wall round the edge of a built room's roof.")] private Material parapetMaterial;
         [SerializeField] private float ceilingHeight = 3.15f;
         [SerializeField, Tooltip("Layer for the ceilings (hidden from the build-mode camera).")] private int ceilingLayer = 10;
 
@@ -184,7 +186,15 @@ namespace BarOwner.Building
             {
                 _floor = MakeSurface("BuiltRooms_Floor", floorMaterial, gameObject.layer);
                 _ceiling = MakeSurface("BuiltRooms_Ceiling", ceilingMaterial, ceilingLayer);
+                _roof = MakeSurface("BuiltRooms_Roof", roofMaterial != null ? roofMaterial : ceilingMaterial, ceilingLayer);
+                _parapet = MakeSurface("BuiltRooms_Parapet", parapetMaterial != null ? parapetMaterial : ceilingMaterial, ceilingLayer);
             }
+            var roofVerts = new List<Vector3>();
+            var roofUvs = new List<Vector2>();
+            var roofTris = new List<int>();
+            var wallVerts = new List<Vector3>();
+            var wallUvs = new List<Vector2>();
+            var wallTris = new List<int>();
             var verts = new List<Vector3>();
             var uvs = new List<Vector2>();
             var tris = new List<int>();
@@ -198,11 +208,56 @@ namespace BarOwner.Building
                     float x0 = gridMin.x + i * Cell, z0 = gridMin.y + j * Cell, x1 = x0 + Cell, z1 = z0 + Cell;
                     Quad(verts, uvs, tris, x0, z0, x1, z1, 0.012f, up: true);
                     Quad(ceilVerts, ceilUvs, ceilTris, x0, z0, x1, z1, ceilingHeight, up: false);  // seen from inside
-                    Quad(ceilVerts, ceilUvs, ceilTris, x0, z0, x1, z1, ceilingHeight + 0.08f, up: true); // the roof from outside
+                    // A flat roof over every built room, whatever its shape (like a pub's flat-roofed extension),
+                    // with a brick parapet and coping along every outside edge.
+                    Quad(roofVerts, roofUvs, roofTris, x0, z0, x1, z1, ceilingHeight + RoofLift, up: true);
+                    if (!Built(i - 1, j)) Parapet(wallVerts, wallUvs, wallTris, new Vector3(x0, 0f, z0), new Vector3(x0, 0f, z1), Vector3.left);
+                    if (!Built(i + 1, j)) Parapet(wallVerts, wallUvs, wallTris, new Vector3(x1, 0f, z1), new Vector3(x1, 0f, z0), Vector3.right);
+                    if (!Built(i, j - 1)) Parapet(wallVerts, wallUvs, wallTris, new Vector3(x1, 0f, z0), new Vector3(x0, 0f, z0), Vector3.back);
+                    if (!Built(i, j + 1)) Parapet(wallVerts, wallUvs, wallTris, new Vector3(x0, 0f, z1), new Vector3(x1, 0f, z1), Vector3.forward);
                 }
             SetMesh(_floor, verts, uvs, tris);
             SetMesh(_ceiling, ceilVerts, ceilUvs, ceilTris);
+            SetMesh(_roof, roofVerts, roofUvs, roofTris);
+            SetMesh(_parapet, wallVerts, wallUvs, wallTris);
             BuildLights();
+        }
+
+        private GameObject _roof, _parapet;
+        private const float RoofLift = 0.1f, ParapetHeight = 0.45f, ParapetThick = 0.16f;
+
+        private bool Built(int i, int j) => i >= 0 && j >= 0 && i < _w && j < _h && _built[i + j * _w];
+
+        /// <summary>One cell's length of parapet along an outside edge (a to b), outer face pointing <paramref name="outward"/>.</summary>
+        private void Parapet(List<Vector3> v, List<Vector2> uv, List<int> t, Vector3 a, Vector3 b, Vector3 outward)
+        {
+            float y0 = ceilingHeight - 0.05f, y1 = ceilingHeight + RoofLift + ParapetHeight;
+            Vector3 o = outward * (ParapetThick * 0.5f), inn = -o;
+            Face(v, uv, t, a + o, b + o, y0, y1, outward);           // outside
+            Face(v, uv, t, b + inn, a + inn, ceilingHeight + RoofLift, y1, -outward); // roof side
+            // Coping on top.
+            int n = v.Count;
+            v.Add(new Vector3(a.x + inn.x, y1, a.z + inn.z)); v.Add(new Vector3(a.x + o.x, y1, a.z + o.z));
+            v.Add(new Vector3(b.x + o.x, y1, b.z + o.z)); v.Add(new Vector3(b.x + inn.x, y1, b.z + inn.z));
+            uv.Add(new Vector2(0f, 0f)); uv.Add(new Vector2(0f, 0.2f)); uv.Add(new Vector2(Cell, 0.2f)); uv.Add(new Vector2(Cell, 0f));
+            AddFacing(t, v, n, Vector3.up);
+        }
+
+        private static void Face(List<Vector3> v, List<Vector2> uv, List<int> t, Vector3 a, Vector3 b, float y0, float y1, Vector3 normal)
+        {
+            int n = v.Count;
+            v.Add(new Vector3(a.x, y0, a.z)); v.Add(new Vector3(a.x, y1, a.z)); v.Add(new Vector3(b.x, y1, b.z)); v.Add(new Vector3(b.x, y0, b.z));
+            float len = Vector3.Distance(new Vector3(a.x, 0f, a.z), new Vector3(b.x, 0f, b.z));
+            uv.Add(new Vector2(0f, y0)); uv.Add(new Vector2(0f, y1)); uv.Add(new Vector2(len, y1)); uv.Add(new Vector2(len, y0));
+            AddFacing(t, v, n, normal);
+        }
+
+        /// <summary>Two triangles for the quad v[n..n+3], wound so they face <paramref name="normal"/>.</summary>
+        private static void AddFacing(List<int> t, List<Vector3> v, int n, Vector3 normal)
+        {
+            Vector3 cross = Vector3.Cross(v[n + 1] - v[n], v[n + 2] - v[n]);
+            if (Vector3.Dot(cross, normal) >= 0f) { t.Add(n); t.Add(n + 1); t.Add(n + 2); t.Add(n); t.Add(n + 2); t.Add(n + 3); }
+            else { t.Add(n); t.Add(n + 2); t.Add(n + 1); t.Add(n); t.Add(n + 3); t.Add(n + 2); }
         }
 
         private GameObject MakeSurface(string name, Material material, int layer)

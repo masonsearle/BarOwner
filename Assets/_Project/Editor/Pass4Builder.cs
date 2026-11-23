@@ -36,8 +36,10 @@ namespace BarOwner.EditorTools
 
             // Pilasters, stall risers, sills, the cornice and the door surround, over the brick.
             ArtAt(front, "Prop_PubFront", new Vector3(-5f, 0f, -6.1f), 0f);
-            // The slate roof with its chimneys, gutters and downpipes (only ever seen from the street).
-            ArtAt(front, "Prop_Roof", new Vector3(-5f, 3.2f, -6.2f), 0f);
+            // The slate roof with its chimneys, gutters and downpipes. Hidden from the build-mode camera (like the
+            // ceilings), so you can see into the pub while you build.
+            var roof = ArtAt(front, "Prop_Roof", new Vector3(-5f, 3.2f, -6.2f), 0f);
+            if (roof != null) foreach (var t in roof.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = BuildHiddenLayerIndex;
 
             // The front door: hinge at x −4.4, the leaf swinging into the bar (its street face is the model's +Z).
             var door = ArtAt(front, "Prop_FrontDoor", new Vector3(-4.4f, 0f, -6f), 180f);

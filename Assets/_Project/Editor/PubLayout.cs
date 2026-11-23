@@ -630,6 +630,8 @@ namespace BarOwner.EditorTools
             for (int i = 0; i < walls.Length; i++) fixedWalls.GetArrayElementAtIndex(i).vector4Value = walls[i];
             rb.FindProperty("floorMaterial").objectReferenceValue = m.Floorboards;
             rb.FindProperty("ceilingMaterial").objectReferenceValue = m.Nicotine;
+            rb.FindProperty("roofMaterial").objectReferenceValue = m.RoofFelt;
+            rb.FindProperty("parapetMaterial").objectReferenceValue = m.Brick;
             rb.FindProperty("ceilingLayer").intValue = BuildHiddenLayerIndex;
             rb.ApplyModifiedPropertiesWithoutUndo();
         }

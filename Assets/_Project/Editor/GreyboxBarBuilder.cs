@@ -1298,6 +1298,7 @@ namespace BarOwner.EditorTools
             public readonly Material WallBack = Make("WallBack", new Color(0.62f, 0.6f, 0.52f));
             public readonly Material Concrete = Make("Concrete", new Color(0.45f, 0.45f, 0.47f));
             public readonly Material Brick = Make("Brick", new Color(0.5f, 0.28f, 0.22f));
+            public readonly Material RoofFelt = Make("RoofFelt", new Color(0.19f, 0.2f, 0.22f), smoothness: 0.15f);
             public readonly Material Leaves = Make("Leaves", new Color(0.2f, 0.5f, 0.2f));
             public readonly Material Pitch = Make("Pitch", new Color(0.2f, 0.65f, 0.25f), smoothness: 0.8f);
             // Corner pub (run-down to start with).

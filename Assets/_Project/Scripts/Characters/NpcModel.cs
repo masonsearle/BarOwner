@@ -112,6 +112,7 @@ namespace BarOwner.Characters
             _body = null;
             foreach (var smr in want.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
+                FitBounds(smr, want.transform);
                 // (The player art's armless body is a part, never the default body.)
                 if (smr.sharedMesh != null && smr.sharedMesh.blendShapeCount > 0 && !smr.gameObject.name.Contains("Armless")
                     && (_body == null || smr.sharedMesh.blendShapeCount > _body.sharedMesh.blendShapeCount))
@@ -125,6 +126,22 @@ namespace BarOwner.Characters
             foreach (var t in _heldLeft) if (t != null) PutInHand(t, left: true);
             ApplyBulk();
             _current = null;
+        }
+
+        /// <summary>
+        /// Give every skinned part a generous box round the whole person (in its root bone's space). If an export's
+        /// bounds come in wrong, Unity thinks the mesh is off-screen and never draws it (people working away but
+        /// invisible); this keeps them drawn wherever they are, at no per-frame cost.
+        /// </summary>
+        private static void FitBounds(SkinnedMeshRenderer smr, Transform character)
+        {
+            var bone = smr.rootBone != null ? smr.rootBone : smr.transform;
+            Vector3 middle = character.position + Vector3.up * 0.95f;
+            Vector3 scale = bone.lossyScale;
+            if (Mathf.Abs(scale.x) < 1e-5f || Mathf.Abs(scale.y) < 1e-5f || Mathf.Abs(scale.z) < 1e-5f) return;
+            Vector3 size = new(2.4f / Mathf.Abs(scale.x), 2.4f / Mathf.Abs(scale.y), 2.4f / Mathf.Abs(scale.z));
+            smr.localBounds = new Bounds(bone.InverseTransformPoint(middle), size);
+            smr.updateWhenOffscreen = false;
         }
 
         // ---------------------------------------------------------------- dressing
