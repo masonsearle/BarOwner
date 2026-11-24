@@ -66,6 +66,15 @@ namespace BarOwner.Building
                 if (go != null && go.TryGetComponent(out Light l)) l.enabled = on;
         }
 
+        /// <summary>Have you built any rooms on your land yet?</summary>
+        public static bool AnyRoom()
+        {
+            var r = Instance;
+            if (r == null || r._built == null) return false;
+            foreach (bool b in r._built) if (b) return true;
+            return false;
+        }
+
         /// <summary>Is this point inside a room built on the land?</summary>
         public static bool IsBuilt(Vector3 p)
         {

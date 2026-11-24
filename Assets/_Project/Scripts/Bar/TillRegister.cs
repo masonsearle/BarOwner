@@ -82,6 +82,7 @@ namespace BarOwner.Bar
             int cash = avatar.ServerTakeCash();
             if (cash <= 0) return;
             BarTill.Instance?.ServerDeposit(cash, transform.position + Vector3.up * 0.6f);
+            Day.DayClock.Instance?.ServerReach(Day.Milestone.FirstRingUp);
             DrawerRpc();
         }
 

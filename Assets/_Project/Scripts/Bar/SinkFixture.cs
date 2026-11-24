@@ -138,7 +138,9 @@ namespace BarOwner.Bar
             _washProgress += Time.deltaTime;
             if (_washProgress < washSeconds) return;
             _washProgress = 0f;
-            if (stock.ServerTakeDirty() && !SpawnOnDrainer()) stock.ServerAddClean();
+            if (!stock.ServerTakeDirty()) return;
+            if (!SpawnOnDrainer()) stock.ServerAddClean();
+            Day.DayClock.Instance?.ServerReach(Day.Milestone.FirstWash);
         }
 
         private static readonly List<PintGlass> OnDrainer = new();

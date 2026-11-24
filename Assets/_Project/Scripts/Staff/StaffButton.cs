@@ -24,34 +24,23 @@ namespace BarOwner.Staff
                 case Kind.Hire:
                     if (row >= m.Applicants.Count) return null;
                     var a = m.Applicants[row];
-                    if (m.Hired.Count >= StaffManager.MaxStaff) return $"~Can't hire {a.Name}: you already have {StaffManager.MaxStaff} staff";
-                    return $"Hire {a.Name} ({Money.Format(a.WagePence)} per shift)";
+                    return $"~{a.Name} wants work ({Money.Format(a.WagePence)} a shift): hire on pintr (laptop, or phone [P])";
                 case Kind.Fire:
                     if (row >= m.Hired.Count) return null;
-                    return $"Let {m.Hired[row].Name} go";
+                    return $"~{m.Hired[row].Name}: manage your staff on the office laptop";
                 case Kind.PayRise:
                     if (row >= m.Hired.Count) return null;
                     var p = m.Hired[row];
-                    return p.WantsRaise ? $"Give {p.Name} a pay rise to {Money.Format(p.WantsPence)} a shift" : $"~{p.Name} is happy with {Money.Format(p.WagePence)}";
+                    return p.WantsRaise ? $"~{p.Name} wants {Money.Format(p.WantsPence)} a shift: pay it on the laptop or phone" : $"~{p.Name} is happy with {Money.Format(p.WagePence)}";
                 default:
                     if (row >= m.Hired.Count) return null;
                     var s = m.Hired[row];
                     string day = StaffNames.Weekdays[weekday];
-                    return s.WorksOn(weekday) ? $"Give {s.Name} {day} off" : $"Put {s.Name} on the rota for {day}";
+                    return $"~{s.Name} is {(s.WorksOn(weekday) ? "on" : "off")} {day}: change the rota on the office laptop";
             }
         }
 
-        public void Interact(PlayerInteractor interactor)
-        {
-            var m = StaffManager.Instance;
-            if (m == null) return;
-            switch (kind)
-            {
-                case Kind.Hire when row < m.Applicants.Count: m.RequestHireRpc(m.Applicants[row].Id); break;
-                case Kind.Fire when row < m.Hired.Count: m.RequestFireRpc(m.Hired[row].Id); break;
-                case Kind.PayRise when row < m.Hired.Count: m.RequestPayRiseRpc(m.Hired[row].Id); break;
-                case Kind.Rota when row < m.Hired.Count: m.RequestToggleRotaRpc(m.Hired[row].Id, weekday); break;
-            }
-        }
+        // (Display only: the rota board shows the week; the laptop runs it.)
+        public void Interact(PlayerInteractor interactor) { }
     }
 }

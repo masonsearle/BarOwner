@@ -188,6 +188,8 @@ namespace BarOwner.Customers
             float popularity = Mathf.Lerp(1.5f, 0.6f, reputation / 5f);
             if (Atmosphere.Instance != null) popularity *= Mathf.Lerp(1f, 0.8f, Atmosphere.Instance.Normalised);
             if (EventSchedule.Instance != null) popularity *= ThemeNights.ArrivalIntervalMultiplier(EventSchedule.Instance.Tonight);
+            // A gentle start: word hasn't got round yet on the first couple of nights (and you're on your own).
+            if (!Progression.EverythingUnlocked) popularity *= Progression.Day <= 1 ? 1.8f : Progression.Day == 2 ? 1.3f : 1f;
             // A party of four takes a bit longer to be followed by the next lot than someone on their own.
             float partyGap = Mathf.Lerp(1f, party, 0.6f);
             _nextSpawnAt = Time.time + ArrivalInterval(clock.Hour) * popularity * partyGap * Random.Range(0.7f, 1.3f);

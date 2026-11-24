@@ -224,7 +224,7 @@ namespace BarOwner.Customers
                 if (key != _identityKey)
                 {
                     _identityKey = key;
-                    _identity = Identity.For(_seed.Value, _type.Value, _surnameSeed.Value, canBeUnderage: !IsRegular);
+                    _identity = Identity.For(_seed.Value, _type.Value, _surnameSeed.Value, canBeUnderage: !IsRegular && Progression.Has(Feature.IdChecks));
                 }
                 return _identity;
             }
@@ -474,9 +474,10 @@ namespace BarOwner.Customers
                     else if (_mingleTarget != null) UpdateMingle();
                     else if (Arrived()) FaceTowards(_faceDirection);
 
-                    // A pint goes straight through you, and more so the more you've had.
-                    _bladder += dt * bladderPerSecond * (1f + _drunk.Value);
-                    if (_bladder >= 0.75f && _mingleTarget == null && _activity == Activity.None && Time.time >= _nextBladderCheck && clock != null && clock.Phase != PubPhase.ClosingUp)
+                    // A pint goes straight through you, and more so the more you've had. (Not in the first day:
+                    // toilets come with day 2.)
+                    if (Progression.Has(Feature.Toilets)) _bladder += dt * bladderPerSecond * (1f + _drunk.Value);
+                    if (_bladder >= 0.75f && Progression.Has(Feature.Toilets) && _mingleTarget == null && _activity == Activity.None && Time.time >= _nextBladderCheck && clock != null && clock.Phase != PubPhase.ClosingUp)
                     {
                         _nextBladderCheck = Time.time + 8f;
                         if (_director.HasToilets) { StartToiletTrip(); break; }
@@ -589,10 +590,23 @@ namespace BarOwner.Customers
         // ---------------------------------------------------------------- ordering
 
         /// <summary>Regulars mostly have "the usual"; everyone leans towards their favourite.</summary>
-        private DrinkType PickDrink() =>
+        private DrinkType PickDrink() => OnTapOr(
             _usual.Value != DrinkType.None && Random.value < 0.8f ? _usual.Value
             : Random.value < 0.55f ? Identity.Favourite
-            : CustomerTypes.PickDrink(_type.Value, Tonight);
+            : CustomerTypes.PickDrink(_type.Value, Tonight));
+
+        /// <summary>Nobody orders what the pub doesn't sell: no cider tap, they'll have something you do pour.</summary>
+        private static DrinkType OnTapOr(DrinkType wanted)
+        {
+            if (Drinks.Pours(wanted)) return wanted;
+            int n = 0;
+            foreach (var d in Drinks.OnTap) if (Drinks.Pours(d)) n++;
+            if (n == 0) return wanted;
+            int pick = Random.Range(0, n);
+            foreach (var d in Drinks.OnTap)
+                if (Drinks.Pours(d) && pick-- == 0) return d;
+            return wanted;
+        }
 
         /// <summary>Waiting to be served, at the bar or (table service) in their seat.</summary>
         public bool WantsServing => (_state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable) && _wants.Value != DrinkType.None;
@@ -677,7 +691,7 @@ namespace BarOwner.Customers
             }
 
             // Had a few and the rowdy sort? They might kick off.
-            if (!closing && IsSloshed && Random.value < traits.Rowdiness * (_drunk.Value + 0.2f))
+            if (!closing && IsSloshed && Progression.Has(Feature.Trouble) && Random.value < traits.Rowdiness * (_drunk.Value + 0.2f))
             {
                 StartTrouble();
                 return;
@@ -1056,7 +1070,7 @@ namespace BarOwner.Customers
             partner._nextChatAt = Mathf.Max(partner._nextChatAt, Time.time + 6f);
 
             // A heated row between two sloshed people can boil over.
-            if (argue && IsSloshed && Random.value < Traits.Rowdiness * 0.5f) StartTrouble();
+            if (argue && IsSloshed && Progression.Has(Feature.Trouble) && Random.value < Traits.Rowdiness * 0.5f) StartTrouble();
         }
 
         // ---------------------------------------------------------------- paying (server)
@@ -1278,6 +1292,7 @@ namespace BarOwner.Customers
         /// <summary>SERVER: take payment, then go and sit down with the drink (near their mates if they can).</summary>
         private void ServerCompleteServe(DrinkType wanted, float fill, StaffWorker staff, ulong servedBy = ulong.MaxValue)
         {
+            DayClock.Instance?.ServerReach(Milestone.FirstServe);
             var ledger = PubLedger.Instance;
             var traits = Traits;
             int price = ledger != null ? ledger.PricePence(wanted) : Drinks.PricePence(wanted);

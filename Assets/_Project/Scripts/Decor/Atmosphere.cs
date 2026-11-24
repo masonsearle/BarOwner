@@ -89,7 +89,7 @@ namespace BarOwner.Decor
             // The building itself: nicer rooms add a bit; no toilets is a big minus.
             foreach (var id in Expansions.All)
                 if (ExpansionManager.IsUnlocked(id)) score += Expansions.Ambience(id);
-            if (!Building.ToiletCubicle.AnyUsable) score -= 3f;
+            if (!Building.ToiletCubicle.AnyUsable && Day.Progression.Has(Day.Feature.Toilets)) score -= 3f;
 
             // Someone kicking off ruins the mood for everyone.
             foreach (var c in Customers.Customer.All)

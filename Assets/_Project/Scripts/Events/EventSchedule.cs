@@ -57,7 +57,7 @@ namespace BarOwner.Events
         [Rpc(SendTo.Server)]
         public void RequestCycleRpc(int weekday)
         {
-            if (weekday < 0 || weekday > 6) return;
+            if (weekday < 0 || weekday > 6 || !Progression.Has(Feature.ThemeNights)) return;
             var next = (ThemeNight)(((int)ThemeFor(weekday) + 1) % ThemeNights.Count);
             int mask = ~(0b111 << (weekday * 3));
             _schedule.Value = (_schedule.Value & mask) | ((int)next << (weekday * 3));
@@ -74,7 +74,7 @@ namespace BarOwner.Events
         {
             if (!IsServer) return;
             ThemeNight planned = ThemeFor(StaffNames.WeekdayOf(day));
-            if (planned == ThemeNight.None) { _tonight.Value = ThemeNight.None; return; }
+            if (planned == ThemeNight.None || !Progression.Has(Feature.ThemeNights)) { _tonight.Value = ThemeNight.None; return; }
 
             DecorType? needs = ThemeNights.Requires(planned);
             if (needs.HasValue && !HasInBarRoom(needs.Value))

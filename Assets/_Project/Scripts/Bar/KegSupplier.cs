@@ -48,6 +48,11 @@ namespace BarOwner.Bar
         {
             int price = KegPricePence(drink);
             if (price <= 0 || BarTill.Instance == null) return;
+            if (!Day.Progression.Has(drink))
+            {
+                DayClock.Instance?.ServerAnnounce($"{Drinks.Name(drink)}: {Day.Progression.LockedText(Day.Progression.For(drink)).ToLowerInvariant()}", 2.5f);
+                return;
+            }
 
             if (!BarTill.Instance.ServerTrySpend(price, deliveryPoint != null ? deliveryPoint.position : transform.position, allowOverdraft: true))
             {

@@ -196,12 +196,9 @@ namespace BarOwner.UI
             int barNeeded = PubCapacity.BarStaffFor(Mathf.Max(inside, open ? 0 : capacity));
             _sb.Append($"\n<b>FOR {capacity} PEOPLE</b>\n");
             _sb.Append($"  Seats: {C(seats >= seatsWanted ? Good : Warn, $"{seats} / {seatsWanted}")}  {C(Dim, "the rest stand")}\n");
-            _sb.Append($"  Toilets: {C(toilets >= toiletsNeeded ? Good : Bad, $"{toilets} / {toiletsNeeded}")}\n");
-            _sb.Append($"  Bar staff: {C(bartenders + 1 >= barNeeded ? Good : Warn, $"{bartenders} + you / {barNeeded}")}\n");
+            if (Progression.Has(Feature.Toilets)) _sb.Append($"  Toilets: {C(toilets >= toiletsNeeded ? Good : Bad, $"{toilets} / {toiletsNeeded}")}\n");
+            if (Progression.Has(Feature.Staff)) _sb.Append($"  Bar staff: {C(bartenders + 1 >= barNeeded ? Good : Warn, $"{bartenders} + you / {barNeeded}")}\n");
 
-            var missing = BuildManager.MissingBoards();
-            if (missing.Count > 0)
-                _sb.Append('\n').Append(C(Bad, $"Put up {missing.Count} noticeboard{(missing.Count == 1 ? "" : "s")} before opening ([B] → Fit-out, first one free)")).Append('\n');
 
             _sb.Append(C(Dim, "\n[I] hide"));
             return _sb.ToString();

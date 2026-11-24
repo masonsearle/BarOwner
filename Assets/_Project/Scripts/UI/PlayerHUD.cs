@@ -215,6 +215,8 @@ namespace BarOwner.UI
                 s.effectDistance = new Vector2(0f, -1f);
             }
             FpsCounter.Create(transform, body != null ? body : moneyText != null ? moneyText.font : null);
+            var canvas = GetComponentInParent<Canvas>();
+            TutorialGuide.Create(canvas != null ? canvas.transform : transform, body != null ? body : moneyText != null ? moneyText.font : null, display);
 
             if (reportPanel != null && reportPanel.TryGetComponent(out Image card))
             {
@@ -352,6 +354,9 @@ namespace BarOwner.UI
             _announceAt = Time.unscaledTime;
             if (_announceGroup != null) { var c = announcementText.color; announcementText.color = new Color(c.r, c.g, c.b, 1f); }
         }
+
+        /// <summary>Is the end-of-day report up (the guide waits for it before showing what's new)?</summary>
+        public static bool ReportShowing => _instance != null && _instance.reportPanel != null && _instance.reportPanel.activeSelf;
 
         /// <summary>A centre-screen message just for this player.</summary>
         public static void ShowLocalMessage(string text, float seconds)

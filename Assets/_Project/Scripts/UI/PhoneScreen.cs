@@ -173,6 +173,11 @@ namespace BarOwner.UI
 
         private void Show(App app)
         {
+            if ((app == App.Hire || app == App.Messages) && !Day.Progression.Has(Day.Feature.Staff))
+            {
+                PlayerHUD.ShowLocalMessage($"{(app == App.Hire ? "pintr" : "Staff texts")}: {Day.Progression.LockedText(Day.Feature.Staff).ToLowerInvariant()}", 2.5f);
+                app = App.Home;
+            }
             _app = app;
             _home.gameObject.SetActive(app == App.Home);
             _messages.gameObject.SetActive(app == App.Messages);

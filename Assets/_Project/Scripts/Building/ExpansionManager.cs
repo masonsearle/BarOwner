@@ -42,12 +42,14 @@ namespace BarOwner.Building
 
         /// <summary>True if this area is open. Works before the network starts too (everything locked).</summary>
         public static bool IsUnlocked(ExpansionId id) =>
-            Instance != null && (Instance._unlocked.Value & (1 << (int)id)) != 0;
+            id == ExpansionId.Laptop // the office laptop comes with the pub now (it runs everything)
+            || Instance != null && (Instance._unlocked.Value & (1 << (int)id)) != 0;
 
         /// <summary>Why you can't buy it yet, or null if you can.</summary>
         public string BlockReason(ExpansionId id)
         {
             if (IsUnlocked(id)) return "already done";
+            if (!Day.Progression.Has(Day.Feature.Upgrades)) return Day.Progression.LockedText(Day.Feature.Upgrades).ToLowerInvariant();
             var needs = Expansions.Requires(id);
             if (needs.HasValue && !IsUnlocked(needs.Value)) return $"needs the {Expansions.Name(needs.Value)} first";
             float rep = PubLedger.Instance != null ? PubLedger.Instance.Reputation : 0f;

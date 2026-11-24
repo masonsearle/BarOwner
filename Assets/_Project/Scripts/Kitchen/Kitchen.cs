@@ -155,7 +155,7 @@ namespace BarOwner.Kitchen
         public void RequestOrderRpc(DishType d)
         {
             int price = Dishes.BoxPrice(d);
-            if (price <= 0 || BarTill.Instance == null) return;
+            if (price <= 0 || BarTill.Instance == null || !Progression.Has(Feature.Kitchen)) return;
             Vector3 at = deliveryPoint != null ? deliveryPoint.position : transform.position;
             if (!BarTill.Instance.ServerTrySpend(price, at))
             {

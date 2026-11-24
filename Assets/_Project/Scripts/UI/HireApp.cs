@@ -142,6 +142,13 @@ namespace BarOwner.UI
 
         private void Refresh(StaffManager m)
         {
+            // Jobs you can't hire for yet (the first week) don't get a chip.
+            for (int i = 0; i < _chips.Length; i++)
+            {
+                bool open = Filters[i].role < 0 || Day.Progression.Has((StaffRole)Filters[i].role);
+                if (_chips[i].gameObject.activeSelf != open) _chips[i].gameObject.SetActive(open);
+                if (!open && _filter == i) _filter = 0;
+            }
             for (int i = 0; i < _chips.Length; i++) _chips[i].color = i == _filter ? Brand : Color.white;
             for (int i = 0; i < _chips.Length; i++) _chips[i].GetComponentInChildren<Text>().color = i == _filter ? Color.white : Ink;
 

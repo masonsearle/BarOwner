@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using BarOwner.Bar;
 using BarOwner.Building;
+using BarOwner.Day;
 using BarOwner.Decor;
 using BarOwner.Player;
 using UnityEngine;
@@ -58,6 +59,39 @@ namespace BarOwner.UI
         [SerializeField] private Vector2 siteMax = new(17f, 15f);
 
         public static bool IsActive => _instance != null && _instance._active;
+
+        /// <summary>The tutorial's pointers: catalogue items to point out (gold) and the tab they're on (pulses).</summary>
+        public static Func<FurnitureType, bool> Recommend { get; private set; }
+        public static string RecommendTab { get; private set; } // "Bar", "Furniture", "FitOut", "Decor", "Kitchen", "Walls"
+        private static int _recommendVersion;
+
+        /// <summary>Point the catalogue at something (null, null to stop). Pass the same delegate each time.</summary>
+        public static void SetRecommendation(string tab, Func<FurnitureType, bool> items)
+        {
+            if (tab == RecommendTab && items == Recommend) return;
+            RecommendTab = tab;
+            Recommend = items;
+            _recommendVersion++;
+        }
+
+        /// <summary>What a tab needs unlocked first (the first week), or null.</summary>
+        private static Feature? TabNeeds(Tab t) => t switch
+        {
+            Tab.Decor or Tab.Floors => Feature.Decor,
+            Tab.Kitchen => Feature.Kitchen,
+            Tab.Walls or Tab.Rooms => Feature.Building,
+            _ => null,
+        };
+
+        private Button TabButton(Tab t) => t switch
+        {
+            Tab.Furniture => furnitureTab, Tab.Walls => wallsTab, Tab.Bar => barTab, Tab.FitOut => fitOutTab,
+            Tab.Decor => decorTab, Tab.Rooms => roomsTab, Tab.Floors => floorsTab, _ => kitchenTab,
+        };
+
+        private static readonly Color Locked = new(0.3f, 0.28f, 0.26f);
+        private static readonly Color Suggested = new(1f, 0.82f, 0.38f);
+        private string _recommendSeen;
 
         private static readonly Color TabOn = new(0.95f, 0.78f, 0.45f);
         private static readonly Color TabOff = new(0.45f, 0.4f, 0.35f);
@@ -168,6 +202,7 @@ namespace BarOwner.UI
             MoveCamera(kb, mouse, overUi);
             RefreshOverlay();
 
+            PulseTabs();
             if (_tab == Tab.Rooms || _tab == Tab.Floors) UpdatePainting(mouse, overUi);
             else if (_ghost != null) UpdateGhost(kb, mouse, overUi);
             else
@@ -268,8 +303,31 @@ namespace BarOwner.UI
 
         // ---------------------------------------------------------------- catalogue
 
+        /// <summary>Locked tabs greyed; the tutorial's tab pulses gold; the list redraws when its pointers change.</summary>
+        private void PulseTabs()
+        {
+            string key = _recommendVersion + "|" + Progression.Day + "|" + Progression.EverythingUnlocked;
+            if (key != _recommendSeen && _ghost == null) { _recommendSeen = key; SetTab(_tab); return; }
+            float wave = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 5f);
+            foreach (Tab t in Enum.GetValues(typeof(Tab)))
+            {
+                var b = TabButton(t);
+                if (b == null) continue;
+                var img = b.GetComponent<Image>();
+                bool locked = TabNeeds(t) is { } f && !Progression.Has(f);
+                Color c = t == _tab ? TabOn : locked ? Locked : TabOff;
+                if (t != _tab && !locked && RecommendTab == t.ToString()) c = Color.Lerp(TabOff, Suggested, wave);
+                img.color = c;
+            }
+        }
+
         private void SetTab(Tab tab)
         {
+            if (TabNeeds(tab) is { } needs && !Progression.Has(needs))
+            {
+                PlayerHUD.ShowLocalMessage($"{Progression.Name(needs)}: {Progression.LockedText(needs).ToLowerInvariant()}", 2.5f);
+                if (_tab == tab) tab = Tab.Furniture; else return;
+            }
             _tab = tab;
             CancelGhost();
             CancelPaint();
@@ -307,25 +365,25 @@ namespace BarOwner.UI
                             : tab == Tab.FitOut ? kind == PlacementKind.Facility || (kind == PlacementKind.WallMount && type != FurnitureType.Dartboard)
                             : kind == PlacementKind.Furniture || type == FurnitureType.Dartboard;
                         if (!listed) continue;
-                        var t = type;
-                        int price = BuildManager.CurrentPrice(t);
-                        string cost = price == 0 ? "<color=#1d6b3a><b>FREE</b> (your first)</color>" : Money.Format(price);
-                        AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{cost}</size>", () => StartBuying(t, null));
+                        AddFurniture(type);
                     }
                     break;
                 case Tab.Decor:
                     foreach (var type in DecorCatalog.All)
                     {
                         var t = type;
+                        if (!Progression.Has(t))
+                        {
+                            var f = Progression.For(t);
+                            AddItem($"{DecorCatalog.Name(t)}\n<size=17>{Progression.LockedText(f)}</size>",
+                                () => PlayerHUD.ShowLocalMessage($"{DecorCatalog.Name(t)}: {Progression.LockedText(f).ToLowerInvariant()}", 2f), Locked);
+                            continue;
+                        }
                         AddItem($"{DecorCatalog.Name(t)}\n<size=17>{Money.Format(DecorCatalog.PricePence(t))}</size>", () => StartBuying(null, t));
                     }
                     // Wall decor (fireplace, frames, mirror, brasses, hooks, hops, radiator).
                     foreach (var type in FurnitureCatalog.All)
-                    {
-                        if (!FurnitureCatalog.IsWallDecor(type)) continue;
-                        var t = type;
-                        AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Money.Format(BuildManager.CurrentPrice(t))}</size>", () => StartBuying(t, null));
-                    }
+                        if (FurnitureCatalog.IsWallDecor(type)) AddFurniture(type);
                     break;
                 case Tab.Rooms:
                     AddItem("<color=#1d6b3a><b>Customer area</b></color>\n<size=17>seats, decor, glasses</size>", () => _paintType = RoomType.Customer);
@@ -337,6 +395,12 @@ namespace BarOwner.UI
                     foreach (var f in FloorFinishes.All)
                     {
                         var finish = f;
+                        if (FloorFinishes.IsOutdoor(finish) && !Progression.Has(Feature.Building))
+                        {
+                            AddItem($"<b>{FloorFinishes.Name(finish)}</b>\n<size=17>outdoors · {Progression.LockedText(Feature.Building)}</size>",
+                                () => PlayerHUD.ShowLocalMessage($"Building on your land: {Progression.LockedText(Feature.Building).ToLowerInvariant()}", 2f), Locked);
+                            continue;
+                        }
                         string where = FloorFinishes.IsOutdoor(finish) ? "outdoors: makes a customer area" : "inside";
                         AddItem($"<b>{FloorFinishes.Name(finish)}</b>\n<size=17>{Money.Format(FloorFinishes.PricePerCell(finish) * 4)}/m² · {where}</size>", () => { _floorFinish = finish; _wallFinish = null; });
                     }
@@ -346,18 +410,37 @@ namespace BarOwner.UI
                         var wallFinish = w;
                         AddItem($"<b>{WallFinishes.Name(wallFinish)}</b>\n<size=17>walls · {Money.Format(WallFinishes.PricePerPiece)}/m</size>", () => _wallFinish = wallFinish);
                     }
-                    _floorFinish = FloorFinish.Patio;
+                    _floorFinish = Progression.Has(Feature.Building) ? FloorFinish.Patio : FloorFinishes.All[0];
                     _wallFinish = null;
                     break;
             }
         }
 
-        private void AddItem(string label, Action onClick)
+        /// <summary>A catalogue item: price (or "free"), greyed with its unlock day if not open yet, gold if the guide's pointing at it.</summary>
+        private void AddFurniture(FurnitureType type)
+        {
+            var t = type;
+            if (!Progression.Has(t))
+            {
+                var f = Progression.For(t);
+                AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Progression.LockedText(f)}</size>",
+                    () => PlayerHUD.ShowLocalMessage($"{FurnitureCatalog.Name(t)}: {Progression.LockedText(f).ToLowerInvariant()}", 2f), Locked);
+                return;
+            }
+            int price = BuildManager.CurrentPrice(t);
+            string cost = price == 0 ? "<color=#1d6b3a><b>FREE</b> (your first)</color>" : Money.Format(price);
+            bool suggested = Recommend != null && Recommend(t);
+            AddItem($"{(suggested ? "<b>> </b>" : "")}{FurnitureCatalog.Name(t)}\n<size=17>{cost}</size>", () => StartBuying(t, null), suggested ? Suggested : null);
+        }
+
+        private void AddItem(string label, Action onClick, Color? tint = null)
         {
             var b = Instantiate(buttonTemplate, catalogueContent);
             b.gameObject.SetActive(true);
             b.GetComponentInChildren<Text>().text = label;
             b.onClick.AddListener(() => onClick());
+            if (tint.HasValue && b.TryGetComponent(out Image img)) img.color = tint.Value;
+            if (tint == Locked) b.GetComponentInChildren<Text>().color = new Color(0.75f, 0.72f, 0.68f);
             FitItems();
         }
 

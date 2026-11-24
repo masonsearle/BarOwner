@@ -71,6 +71,7 @@ namespace BarOwner.UI
         private bool _settingsFromPause;
         private bool _leaving;
         private Button _characterButton, _saveButton;
+        private Toggle _skipTutorial, _tipsToggle;
         private CharacterCreator _creator;
         private Text _pauseNote;
         private float[] _deleteArmedUntil;
@@ -186,6 +187,28 @@ namespace BarOwner.UI
                 if (_pauseNote != null && said.Length > 0) _pauseNote.text = said;
             });
             leaveButton.GetComponentInChildren<Text>(true).text = "Save & leave";
+
+            // New pubs: skip the first-week tutorial (everything open from day 1) for people who know the ropes.
+            _skipTutorial = Instantiate(lanToggle, slotsPanel.transform.Find("Card") ?? slotsPanel.transform);
+            _skipTutorial.name = "SkipTutorialToggle";
+            _skipTutorial.onValueChanged.RemoveAllListeners();
+            _skipTutorial.SetIsOnWithoutNotify(false);
+            var srt = (RectTransform)_skipTutorial.transform;
+            srt.anchoredPosition = new Vector2(-300f, -265f);
+            srt.sizeDelta = new Vector2(330f, 30f);
+            var skipLabel = _skipTutorial.GetComponentInChildren<Text>(true);
+            skipLabel.text = "New pub: skip the tutorial";
+            skipLabel.fontSize = 19;
+
+            // Settings: turn the guide (objectives, unlock cards, tips) off and on.
+            _tipsToggle = Instantiate(fullscreenToggle, fullscreenToggle.transform.parent);
+            _tipsToggle.name = "TipsToggle";
+            _tipsToggle.onValueChanged.RemoveAllListeners();
+            _tipsToggle.GetComponentInChildren<Text>(true).text = "Tutorial and tips";
+            ((RectTransform)_tipsToggle.transform).anchoredPosition += new Vector2(0f, -42f);
+            ((RectTransform)settingsBackButton.transform).anchoredPosition += new Vector2(0f, -30f);
+            _tipsToggle.SetIsOnWithoutNotify(GameSettings.Tips);
+            _tipsToggle.onValueChanged.AddListener(GameSettings.SetTips);
             foreach (var t in pausePanel.GetComponentsInChildren<Text>(true))
                 if (t.text.StartsWith("The pub saves itself"))
                 {
@@ -283,7 +306,7 @@ namespace BarOwner.UI
         private async Task PlaySlot(int slot)
         {
             SaveSystem.CurrentSlot = slot;
-            if (!SaveSystem.SlotExists(slot)) SaveSystem.CreateSlot(slot, slotNames[slot].text);
+            if (!SaveSystem.SlotExists(slot)) SaveSystem.CreateSlot(slot, slotNames[slot].text, _skipTutorial != null && _skipTutorial.isOn);
             RefreshSlots();
             await StartGame();
         }

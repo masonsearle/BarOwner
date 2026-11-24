@@ -1,0 +1,147 @@
+using System.Collections.Generic;
+using BarOwner.Bar;
+using BarOwner.Building;
+using BarOwner.Decor;
+using BarOwner.Staff;
+
+namespace BarOwner.Day
+{
+    /// <summary>Things the pub grows into over the first week (see <see cref="Progression"/>).</summary>
+    public enum Feature : byte
+    {
+        Basics,        // day 1: the bar, lager, somewhere to sit
+        MoreDrinks,    // bitter and cider taps and kegs
+        Toilets,       // cubicles, hand basins; customers start needing the loo
+        Decor,         // decor, wall decor, comfier seating, floor and wall finishes, display boards
+        Staff,         // pintr, staff texts, the rota (bar staff and porters)
+        Trouble,       // rowdy drunks who kick off
+        Games,         // darts, pool, the fruit machine
+        IdChecks,      // under-18s with fake IDs turn up
+        ThemeNights,   // the theme nights app, the telly, mic stand and amp
+        MoreStaff,     // bouncers, cleaners, waiters
+        Upgrades,      // night cleaner, glass trays, the glasswasher
+        Kitchen,       // the kitchen, food, chefs
+        Building,      // walls and rooms on your land, beer gardens
+    }
+
+    /// <summary>
+    /// The first week: a new pub starts small (day 1 is the bar, lager and a few seats) and opens up a bit more each
+    /// morning, so nobody's buried under every system at once. Everything follows from the day on the synced clock
+    /// (the same on every machine, saved with the pub); a pub started with "skip the tutorial" (and every pub saved
+    /// before this existed) has everything from the start.
+    /// </summary>
+    public static class Progression
+    {
+        public const int LastUnlockDay = 7;
+
+        public static int UnlockDay(Feature f) => f switch
+        {
+            Feature.Basics => 1,
+            Feature.MoreDrinks or Feature.Toilets or Feature.Decor => 2,
+            Feature.Staff or Feature.Trouble => 3,
+            Feature.Games or Feature.IdChecks => 4,
+            Feature.ThemeNights or Feature.MoreStaff or Feature.Upgrades => 5,
+            Feature.Kitchen => 6,
+            _ => 7,
+        };
+
+        public static int Day => DayClock.Instance != null ? DayClock.Instance.Day : 1;
+        public static bool EverythingUnlocked => DayClock.Instance == null || DayClock.Instance.EverythingUnlocked;
+
+        /// <summary>Is this part of the game open yet?</summary>
+        public static bool Has(Feature f) => EverythingUnlocked || Day >= UnlockDay(f);
+
+        /// <summary>Still learning the ropes (day-by-day unlocks in play): the guide and day goals show.</summary>
+        public static bool InFirstWeek => !EverythingUnlocked && Day <= LastUnlockDay;
+
+        // ---------------------------------------------------------------- what needs what
+
+        public static Feature For(FurnitureType t) => t switch
+        {
+            FurnitureType.BarCounter or FurnitureType.BackBar or FurnitureType.TapLager or FurnitureType.Till
+                or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Table or FurnitureType.Chair
+                or FurnitureType.Stool or FurnitureType.HighTable or FurnitureType.OfficeDesk => Feature.Basics,
+            FurnitureType.TapBitter or FurnitureType.TapCider => Feature.MoreDrinks,
+            FurnitureType.ToiletCubicle or FurnitureType.HandBasin => Feature.Toilets,
+            FurnitureType.Sofa or FurnitureType.Bench or FurnitureType.CoffeeTable => Feature.Decor,
+            FurnitureType.StaffBoard or FurnitureType.OrderBoard or FurnitureType.EventsBoard or FurnitureType.PriceBoard
+                or FurnitureType.CatalogueBoard or FurnitureType.UpgradesBoard => Feature.Decor,
+            FurnitureType.Dartboard or FurnitureType.PoolTable => Feature.Games,
+            FurnitureType.Glasswasher => Feature.Upgrades,
+            _ when FurnitureCatalog.IsKitchen(t) => Feature.Kitchen,
+            FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.Window or FurnitureType.HalfWall
+                or FurnitureType.WindowSaloon or FurnitureType.WindowLounge or FurnitureType.PicnicTable => Feature.Building,
+            _ when FurnitureCatalog.IsWallDecor(t) => Feature.Decor,
+            _ => Feature.Basics,
+        };
+
+        public static Feature For(DecorType t) => t switch
+        {
+            DecorType.FruitMachine => Feature.Games,
+            DecorType.Television or DecorType.MicStand or DecorType.Amplifier => Feature.ThemeNights,
+            _ => Feature.Decor,
+        };
+
+        public static Feature For(DrinkType d) => d == DrinkType.Lager ? Feature.Basics : Feature.MoreDrinks;
+
+        public static Feature For(StaffRole r) => r switch
+        {
+            StaffRole.Bartender or StaffRole.Porter => Feature.Staff,
+            StaffRole.Chef => Feature.Kitchen,
+            _ => Feature.MoreStaff,
+        };
+
+        public static bool Has(FurnitureType t) => Has(For(t));
+        public static bool Has(DecorType t) => Has(For(t));
+        public static bool Has(DrinkType d) => Has(For(d));
+        public static bool Has(StaffRole r) => Has(For(r)) && Has(Feature.Staff);
+
+        /// <summary>"Unlocks on day 3" for a locked thing.</summary>
+        public static string LockedText(Feature f) => $"Unlocks on day {UnlockDay(f)}";
+
+        /// <summary>A short name for the feature (the unlock card, locked pages).</summary>
+        public static string Name(Feature f) => f switch
+        {
+            Feature.Basics => "The bar",
+            Feature.MoreDrinks => "Bitter and cider",
+            Feature.Toilets => "Toilets",
+            Feature.Decor => "Decor and comfy seats",
+            Feature.Staff => "Staff",
+            Feature.Trouble => "Trouble",
+            Feature.Games => "Pub games",
+            Feature.IdChecks => "ID checks",
+            Feature.ThemeNights => "Theme nights",
+            Feature.MoreStaff => "More staff roles",
+            Feature.Upgrades => "Upgrades",
+            Feature.Kitchen => "The kitchen",
+            _ => "Building on your land",
+        };
+
+        /// <summary>What it means for you (the morning's unlock card).</summary>
+        public static string Blurb(Feature f) => f switch
+        {
+            Feature.MoreDrinks => "Bitter and cider taps in build mode (Bar tab), and their kegs on the laptop's Orders. Customers only order what you've got on tap.",
+            Feature.Toilets => "From today your punters need the loo. Build a toilet cubicle and a hand basin (Fit-out tab) or they'll moan and leave early.",
+            Feature.Decor => "Decor, wall decor, sofas and benches, floor and wall finishes, and display boards: a nicer room keeps people longer.",
+            Feature.Staff => "Hire bar staff and porters on pintr (laptop, or your phone [P]). Set their days on Staff & rota; they text the pub phone.",
+            Feature.Trouble => "Some drinkers kick off when they've had a few. Look at them and press [E] to chuck them out before the room turns.",
+            Feature.Games => "Dartboard and pool table (Furniture tab) and a fruit machine (Decor). Customers play, bet and watch; so can you.",
+            Feature.IdChecks => "Under-18s start trying it on with fake IDs. Look at someone and press [F] to check their licence. Serving kids costs fines.",
+            Feature.ThemeNights => "Book quiz, karaoke, live music or sports nights on the laptop. They need kit: mic stand, amp or telly (Decor tab).",
+            Feature.MoreStaff => "Bouncers (keep the peace, check IDs), cleaners (spills, loos) and waiters (table service).",
+            Feature.Upgrades => "The laptop's Upgrades app: a night cleaner and glass trays. The glasswasher is in the Bar tab.",
+            Feature.Kitchen => "Build a kitchen: fridge, fryer / grill / oven and a pass (Kitchen tab). Order food on the laptop, then hire a chef.",
+            Feature.Building => "Build walls on your land to make new rooms, cut doorways and windows, and lay a beer garden. The whole site's yours.",
+            _ => "",
+        };
+
+        /// <summary>The features that open on a given morning, in the order the card lists them.</summary>
+        public static List<Feature> NewOn(int day)
+        {
+            var list = new List<Feature>();
+            for (var f = Feature.MoreDrinks; f <= Feature.Building; f++)
+                if (UnlockDay(f) == day) list.Add(f);
+            return list;
+        }
+    }
+}

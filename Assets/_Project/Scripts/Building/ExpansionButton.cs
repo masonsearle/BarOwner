@@ -24,10 +24,11 @@ namespace BarOwner.Building
             string reason = m.BlockReason(id);
             return reason != null
                 ? $"~{Expansions.Name(id)}: {reason}"
-                : $"Hire the builders: {Expansions.Name(id)} ({Money.Format(Expansions.PricePence(id))})";
+                : $"~{Expansions.Name(id)} ({Money.Format(Expansions.PricePence(id))}): buy it on the office laptop (Upgrades)";
         }
 
-        public void Interact(PlayerInteractor interactor) => ExpansionManager.Instance?.RequestBuyRpc(id);
+        // (Display only: the laptop runs the pub now.)
+        public void Interact(PlayerInteractor interactor) { }
 
         private void Update()
         {

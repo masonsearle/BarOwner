@@ -15,10 +15,10 @@ namespace BarOwner.Economy
         {
             var ledger = PubLedger.Instance;
             if (ledger == null || !ledger.IsSpawned) return null;
-            string change = deltaPence > 0 ? $"Raise {Drinks.Name(drink)} by {deltaPence}p" : $"Lower {Drinks.Name(drink)} by {-deltaPence}p";
-            return $"{change}  (now {Money.Format(ledger.PricePence(drink))}, standard {Money.Format(Drinks.PricePence(drink))})";
+            return $"~{Drinks.Name(drink)} {Money.Format(ledger.PricePence(drink))} (going rate {Money.Format(Drinks.PricePence(drink))}): change prices on the office laptop";
         }
 
-        public void Interact(PlayerInteractor interactor) => PubLedger.Instance?.RequestPriceChangeRpc(drink, deltaPence);
+        // (Display only: the price list shows what you charge; the laptop sets it.)
+        public void Interact(PlayerInteractor interactor) { }
     }
 }

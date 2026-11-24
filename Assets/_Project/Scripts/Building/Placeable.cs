@@ -110,8 +110,8 @@ namespace BarOwner.Building
             FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
             FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink, FurnitureType.Glasswasher,
             FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk,
+            // (Display boards: the laptop runs the pub. The old catalogue and upgrades boards aren't sold any more.)
             FurnitureType.StaffBoard, FurnitureType.OrderBoard, FurnitureType.EventsBoard, FurnitureType.PriceBoard,
-            FurnitureType.CatalogueBoard, FurnitureType.UpgradesBoard,
             FurnitureType.KitchenFridge, FurnitureType.Fryer, FurnitureType.Grill, FurnitureType.Oven, FurnitureType.KitchenPass, FurnitureType.MenuBoard,
             FurnitureType.FoodHatch,
             FurnitureType.WindowSaloon, FurnitureType.WindowLounge,
@@ -211,12 +211,12 @@ namespace BarOwner.Building
             FurnitureType.Dartboard => "Dartboard",
             FurnitureType.Window => "Window",
             FurnitureType.Glasswasher => "Glasswasher",
-            FurnitureType.StaffBoard => "Staff noticeboard",
-            FurnitureType.OrderBoard => "Brewery order board",
-            FurnitureType.EventsBoard => "Theme nights board",
+            FurnitureType.StaffBoard => "Rota board",
+            FurnitureType.OrderBoard => "Deliveries board",
+            FurnitureType.EventsBoard => "What's On board",
             FurnitureType.CatalogueBoard => "Furniture catalogue",
             FurnitureType.UpgradesBoard => "Upgrades board",
-            FurnitureType.PriceBoard => "Price board",
+            FurnitureType.PriceBoard => "Price list",
             FurnitureType.KitchenFridge => "Kitchen fridge",
             FurnitureType.Fryer => "Deep fryer",
             FurnitureType.Grill => "Grill",
@@ -310,8 +310,11 @@ namespace BarOwner.Building
             FurnitureType.PicnicTable => "4 seats: made for a beer garden",
             FurnitureType.Glasswasher => "washes whatever's in the sink, 4 glasses every 12 s, straight onto the rack",
             FurnitureType.Dartboard => "hangs on a wall; keep 2.4 m clear in front for the oche (one per pub)",
-            FurnitureType.StaffBoard or FurnitureType.OrderBoard or FurnitureType.EventsBoard or FurnitureType.CatalogueBoard
-                or FurnitureType.UpgradesBoard or FurnitureType.PriceBoard => "hangs on any wall inside; move it with the rest (you always keep one)",
+            FurnitureType.StaffBoard => "hangs on a wall: the week's rota at a glance (run it on the laptop)",
+            FurnitureType.OrderBoard => "hangs on a wall: kegs and glasses at a glance (order on the laptop)",
+            FurnitureType.EventsBoard => "hangs on a wall: this week's theme nights for your punters",
+            FurnitureType.PriceBoard => "hangs on a wall: your prices up for everyone to see",
+            FurnitureType.CatalogueBoard or FurnitureType.UpgradesBoard => "an old board: everything on it is on the laptop or in build mode now",
             FurnitureType.KitchenFridge => "holds the food stock: put delivery boxes in, take portions out for orders (E)",
             FurnitureType.Fryer => "cooks chips and fish & chips",
             FurnitureType.Grill => "cooks burgers",
@@ -402,6 +405,26 @@ namespace BarOwner.Building
                 if (p != null && p.IsSpawned && !p.isDecor && p.furnitureType == type) return true;
             return false;
         }
+
+        /// <summary>How many of these are placed.</summary>
+        public static int Count(FurnitureType type)
+        {
+            int n = 0;
+            foreach (var p in All)
+                if (p != null && p.IsSpawned && !p.isDecor && p.furnitureType == type) n++;
+            return n;
+        }
+
+        /// <summary>Any decor of this kind out (decor shop items).</summary>
+        public static bool AnyDecor()
+        {
+            foreach (var p in All)
+                if (p != null && p.IsSpawned && p.isDecor) return true;
+            return false;
+        }
+
+        /// <summary>Any beer tap at all (placed, or an old save's built-in bar).</summary>
+        public static bool AnyTap() => Bar.BeerTap.All.Count > 0;
 
         public static IEnumerable<Transform> AllSeats()
         {

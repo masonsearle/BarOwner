@@ -20,6 +20,9 @@ namespace BarOwner.UI
         public static float Volume { get; private set; } = 0.8f;
         public static bool Fullscreen { get; private set; } = true;
         public static string PlayerName { get; private set; } = "Landlord";
+        /// <summary>The guide: the first-week objectives, unlock cards and tips (off = none of it).</summary>
+        public static bool Tips { get; private set; } = true;
+        private const string TipsKey = "bo.tips";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Load()
@@ -29,6 +32,7 @@ namespace BarOwner.UI
             Volume = PlayerPrefs.GetFloat(VolumeKey, 0.8f);
             Fullscreen = PlayerPrefs.GetInt(FullscreenKey, 1) == 1;
             PlayerName = PlayerPrefs.GetString(NameKey, "Landlord");
+            Tips = PlayerPrefs.GetInt(TipsKey, 1) == 1;
             Apply();
         }
 
@@ -36,6 +40,7 @@ namespace BarOwner.UI
         public static void SetFieldOfView(float v) { FieldOfView = Mathf.Clamp(v, 55f, 100f); Save(); }
         public static void SetVolume(float v) { Volume = Mathf.Clamp01(v); Save(); }
         public static void SetFullscreen(bool v) { Fullscreen = v; Save(); }
+        public static void SetTips(bool v) { Tips = v; Save(); }
 
         /// <summary>The name other players see on your badge (set in the character screen).</summary>
         public static void SetPlayerName(string v)
@@ -53,6 +58,7 @@ namespace BarOwner.UI
             PlayerPrefs.SetFloat(VolumeKey, Volume);
             PlayerPrefs.SetInt(FullscreenKey, Fullscreen ? 1 : 0);
             PlayerPrefs.SetString(NameKey, PlayerName);
+            PlayerPrefs.SetInt(TipsKey, Tips ? 1 : 0);
             PlayerPrefs.Save();
             Apply();
             Changed?.Invoke();

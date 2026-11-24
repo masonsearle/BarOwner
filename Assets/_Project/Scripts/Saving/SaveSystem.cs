@@ -27,7 +27,7 @@ namespace BarOwner.Saving
         public static SaveSystem Instance { get; private set; }
 
         public const int SlotCount = 3;
-        private const int Version = 2;
+        private const int Version = 3; // 3: the first-week unlocks and tutorial (older pubs have everything)
 
         /// <summary>The slot the host is playing (0-based). Set by the main menu before hosting.</summary>
         public static int CurrentSlot { get; set; }
@@ -99,11 +99,11 @@ namespace BarOwner.Saving
         }
 
         /// <summary>Start a brand-new pub in this slot (overwrites anything there).</summary>
-        public static void CreateSlot(int slot, string name)
+        public static void CreateSlot(int slot, string name, bool skipTutorial = false)
         {
             var data = new SaveData
             {
-                version = Version, fresh = true, day = 1, name = CleanName(name, slot),
+                version = Version, fresh = true, day = 1, name = CleanName(name, slot), unlockAll = skipTutorial,
                 created = DateTime.Now.ToString("o"), lastPlayed = DateTime.Now.ToString("o"),
             };
             File.WriteAllText(SlotPath(slot), JsonUtility.ToJson(data, true));
@@ -213,6 +213,8 @@ namespace BarOwner.Saving
             {
                 version = Version,
                 name = _name,
+                unlockAll = DayClock.Instance != null && DayClock.Instance.EverythingUnlocked,
+                milestones = DayClock.Instance != null ? DayClock.Instance.MilestoneMask : 0,
                 created = _created ?? DateTime.Now.ToString("o"),
                 lastPlayed = DateTime.Now.ToString("o"),
                 playSeconds = PlaySecondsNow,
@@ -281,10 +283,13 @@ namespace BarOwner.Saving
             _created = data.created;
             _playSecondsBefore = data.playSeconds;
             _sessionStart = Time.unscaledTime;
+            // Pubs from before the first-week unlocks keep everything they had; the rest pick up where they were.
+            DayClock.Instance?.ServerSetProgress(data.unlockAll || (!data.fresh && data.version < 3), data.milestones);
             if (data.fresh)
             {
                 // A brand-new pub: nothing to load yet (the first save happens at the end of day 1).
-                DayClock.Instance?.ServerAnnounce($"Welcome to {_name}! Day 1", 4f);
+                // (A tutorial pub gets the guide's welcome instead.)
+                if (data.unlockAll) DayClock.Instance?.ServerAnnounce($"Welcome to {_name}! Day 1", 4f);
                 yield break;
             }
 
@@ -361,6 +366,8 @@ namespace BarOwner.Saving
         private class SaveData
         {
             public int version;
+            public bool unlockAll;      // tutorial skipped (or an older pub): everything open from day 1
+            public int milestones;      // tutorial milestones reached (DayClock.Milestone bits)
             public string name;
             public bool fresh;          // just created: no pub state saved yet
             public string created;      // ISO 8601

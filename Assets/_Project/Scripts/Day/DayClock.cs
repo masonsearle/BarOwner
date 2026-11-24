@@ -21,7 +21,7 @@ namespace BarOwner.Day
     /// The pub's day: opening hours run on a compressed clock (11 hours ≈ 12 real minutes by default).
     /// Server-authoritative; tracks the day's stats and announces last orders and the end-of-day summary.
     /// </summary>
-    public class DayClock : NetworkBehaviour
+    public partial class DayClock : NetworkBehaviour
     {
         public static DayClock Instance { get; private set; }
 
@@ -100,16 +100,17 @@ namespace BarOwner.Day
         public void RequestOpenRpc()
         {
             if (_phase.Value != PubPhase.Closed) return;
-            // You can't run a pub without your noticeboards: hire, order and price from them.
-            var missing = Building.BuildManager.MissingBoards();
-            if (missing.Count > 0)
+            // Nothing to serve from? Then there's no point opening the doors.
+            string missing = !Building.Placeable.AnyTap() ? "a tap on a bar counter"
+                : FindAnyObjectByType<GlassRack>() == null ? "a glass rack"
+                : null;
+            if (missing != null)
             {
-                var names = new System.Collections.Generic.List<string>();
-                foreach (var t in missing) names.Add(Building.FurnitureCatalog.Name(t).ToLowerInvariant());
-                AnnounceRpc($"Put up your {string.Join(", ", names)} first (build mode [B], Fit-out tab: the first of each is free)", 5f);
+                AnnounceRpc($"You can't open yet: you need {missing} to serve from. Press [B] to build.", 5f);
                 return;
             }
             Saving.SaveSystem.Instance?.ServerSnapshotOpening(); // (a mid-shift save goes back to this)
+            ServerReach(Milestone.Opened);
             _minutes.Value = openHour * 60f;
             PubLedger.Instance?.ServerBeginDay();
             EventSchedule.Instance?.ServerOnDayStarted(_day.Value);

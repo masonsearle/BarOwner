@@ -17,11 +17,11 @@ namespace BarOwner.Events
             var schedule = EventSchedule.Instance;
             if (schedule == null || !schedule.IsSpawned) return null;
             var current = schedule.ThemeFor(weekday);
-            var next = (ThemeNight)(((int)current + 1) % ThemeNights.Count);
-            return $"{StaffNames.Weekdays[weekday]}: change {ThemeNights.Name(current)} to {ThemeNights.Name(next)}";
+            return $"~{StaffNames.Weekdays[weekday]}: {(current == ThemeNight.None ? "nothing on" : ThemeNights.Name(current))}. Book theme nights on the office laptop";
         }
 
-        public void Interact(PlayerInteractor interactor) => EventSchedule.Instance?.RequestCycleRpc(weekday);
+        // (Display only: the What's On board.)
+        public void Interact(PlayerInteractor interactor) { }
 
         private void Update()
         {

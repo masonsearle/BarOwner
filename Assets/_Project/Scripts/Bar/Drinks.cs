@@ -17,6 +17,14 @@ namespace BarOwner.Bar
     {
         public static readonly DrinkType[] OnTap = { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider };
 
+        /// <summary>Does the pub have a tap for this drink (so customers will ask for it)?</summary>
+        public static bool Pours(DrinkType drink)
+        {
+            foreach (var tap in BeerTap.All)
+                if (tap != null && tap.Drink == drink) return true;
+            return false;
+        }
+
         public static string Name(DrinkType type) => type switch
         {
             DrinkType.Lager => "Lager",

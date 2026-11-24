@@ -82,6 +82,11 @@ namespace BarOwner.Building
         public void RequestBuyFurnitureRpc(FurnitureType type, Vector3 position, float yaw)
         {
             if (!BuildingAllowed || (int)type >= furniturePrefabs.Length || furniturePrefabs[(int)type] == null) return;
+            if (!Progression.Has(type))
+            {
+                DayClock.Instance?.ServerAnnounce($"{FurnitureCatalog.Name(type)}: {Progression.LockedText(Progression.For(type)).ToLowerInvariant()}", 2.5f);
+                return;
+            }
             if (FurnitureCatalog.CutsIntoWall(type)) { ServerCutInto(position, type); return; }
             if (type == FurnitureType.Dartboard && Placeable.Any(FurnitureType.Dartboard))
             {
@@ -126,6 +131,11 @@ namespace BarOwner.Building
             var prefab = shop.PrefabFor(type);
             var rotation = Quaternion.Euler(0f, yaw, 0f);
             if (prefab == null) return;
+            if (!Progression.Has(type))
+            {
+                DayClock.Instance?.ServerAnnounce($"{DecorCatalog.Name(type)}: {Progression.LockedText(Progression.For(type)).ToLowerInvariant()}", 2.5f);
+                return;
+            }
             if (!BuildRules.CanPlace(prefab.GetComponent<BoxCollider>(), position, rotation, null, out string reason))
             {
                 DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
@@ -184,11 +194,6 @@ namespace BarOwner.Building
             if (placeable == null) return;
             var grab = obj.GetComponent<Interaction.Grabbable>();
             if (grab != null && grab.IsHeld) return;
-            if (!placeable.IsDecor && FurnitureCatalog.IsBoard(placeable.Furniture) && CountOf(placeable.Furniture) <= 1)
-            {
-                DayClock.Instance?.ServerAnnounce($"You need the {placeable.DisplayName.ToLowerInvariant()} to run the pub: move it instead", 2.5f);
-                return;
-            }
             int refund = Mathf.RoundToInt(placeable.PricePence * sellBack / 10f) * 10;
             // Selling a bit of bar sells whatever's on it too.
             var piece = obj.GetComponent<Bar.BarPiece>();
@@ -224,6 +229,7 @@ namespace BarOwner.Building
         public void RequestFloorRpc(Vector3 cornerA, Vector3 cornerB, FloorFinish finish)
         {
             if (!BuildingAllowed || RoomPainter.Instance == null) return;
+            if (!Progression.Has(Feature.Decor) || (FloorFinishes.IsOutdoor(finish) && !Progression.Has(Feature.Building))) return;
             int cost = RoomPainter.Instance.ServerSurfaceCost(cornerA, cornerB, finish, out int cells);
             if (cells == 0)
             {
@@ -249,7 +255,7 @@ namespace BarOwner.Building
         [Rpc(SendTo.Server)]
         public void RequestPaintRpc(Vector3 cornerA, Vector3 cornerB, RoomType type)
         {
-            if (!BuildingAllowed || RoomPainter.Instance == null) return;
+            if (!BuildingAllowed || RoomPainter.Instance == null || !Progression.Has(Feature.Building)) return;
             RoomPainter.Instance.ServerPaint(cornerA, cornerB, type);
             Placeable.RaiseSeatsChanged();
         }
@@ -293,7 +299,7 @@ namespace BarOwner.Building
         [Rpc(SendTo.Server)]
         public void RequestWallFinishRpc(NetworkObjectReference target, WallFinish finish)
         {
-            if (!BuildingAllowed || !target.TryGet(out NetworkObject obj)) return;
+            if (!BuildingAllowed || !Progression.Has(Feature.Decor) || !target.TryGet(out NetworkObject obj)) return;
             var placeable = obj.GetComponent<Placeable>();
             if (placeable == null || placeable.IsDecor || !placeable.TakesFinish || placeable.Finish == finish) return;
             if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(WallFinishes.PricePerPiece, obj.transform.position + Vector3.up * 1.5f))
@@ -320,25 +326,6 @@ namespace BarOwner.Building
         /// <summary>What it costs right now: your first of each noticeboard is free.</summary>
         public static int CurrentPrice(FurnitureType type) =>
             FurnitureCatalog.IsBoard(type) && !Placeable.Any(type) ? 0 : FurnitureCatalog.PricePence(type);
-
-        /// <summary>The boards you can't run the pub without: put these up before the first night.</summary>
-        public static readonly FurnitureType[] EssentialBoards = { FurnitureType.StaffBoard, FurnitureType.OrderBoard, FurnitureType.PriceBoard };
-
-        /// <summary>Which essential boards are still missing (empty = good to open).</summary>
-        public static List<FurnitureType> MissingBoards()
-        {
-            var missing = new List<FurnitureType>();
-            foreach (var t in EssentialBoards) if (!Placeable.Any(t)) missing.Add(t);
-            return missing;
-        }
-
-        private static int CountOf(FurnitureType type)
-        {
-            int n = 0;
-            foreach (var p in Placeable.All)
-                if (p != null && p.IsSpawned && !p.IsDecor && p.Furniture == type) n++;
-            return n;
-        }
 
         /// <summary>The starting bar room (older saves keep only what's in here: see ServerImport).</summary>
         private static bool InBarRoom(Vector3 p) => p.x > -9.05f && p.x < -0.9f && p.z > -6.05f && p.z < 3.05f;

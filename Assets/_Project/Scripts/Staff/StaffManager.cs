@@ -133,6 +133,7 @@ namespace BarOwner.Staff
         [Rpc(SendTo.Server)]
         public void RequestHireRpc(int applicantId)
         {
+            if (!Progression.Has(Feature.Staff)) return;
             if (_hired.Count >= MaxStaff)
             {
                 DayClock.Instance?.ServerAnnounce($"You've got as many staff as you can manage ({MaxStaff}).", 3.5f);
@@ -142,6 +143,11 @@ namespace BarOwner.Staff
             if (index < 0) return;
 
             StaffData data = _applicants[index];
+            if (!Progression.Has(data.JobRole))
+            {
+                DayClock.Instance?.ServerAnnounce($"{StaffNames.RoleName(data.JobRole)}s: {Progression.LockedText(Progression.For(data.JobRole)).ToLowerInvariant()}", 3f);
+                return;
+            }
             _applicants.RemoveAt(index);
             data.Rota = DefaultRota(data);
             _hired.Add(data);
@@ -415,6 +421,7 @@ namespace BarOwner.Staff
         {
             var till = BarTill.Instance;
             if (till == null || role > (byte)StaffRole.Chef) return;
+            if (!Progression.Has((StaffRole)role)) return;
             if (till.Pence - JobAdPence < -till.OverdraftLimitPence) { DayClock.Instance?.ServerAnnounce("Can't afford a job ad right now.", 3f); return; }
             till.ServerSpend(JobAdPence, transform.position);
             var rng = new System.Random(Random.Range(int.MinValue, int.MaxValue));
@@ -597,7 +604,13 @@ namespace BarOwner.Staff
             _applicants.Clear();
             var rng = new System.Random(day * 7919 + 17);
             for (int i = 0; i < ApplicantsPerDay; i++)
-                _applicants.Add(StaffNames.RandomApplicant(rng, _nextId++));
+            {
+                var a = StaffNames.RandomApplicant(rng, _nextId++);
+                // Only jobs you can hire for yet (the first week opens them up a few at a time).
+                if (!Progression.Has(a.JobRole))
+                    a = StaffNames.RandomApplicant(rng, a.Id, (byte)(rng.Next(3) == 0 ? StaffRole.Porter : StaffRole.Bartender));
+                _applicants.Add(a);
+            }
         }
 
         // ---------------------------------------------------------------- saving

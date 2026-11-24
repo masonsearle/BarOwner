@@ -19,7 +19,8 @@ namespace BarOwner.Building
     /// <summary>Price, reputation needed and prerequisites for each upgrade.</summary>
     public static class Expansions
     {
-        public static readonly ExpansionId[] All = { ExpansionId.NightCleaner, ExpansionId.Trays, ExpansionId.Laptop };
+        /// <summary>What's for sale (the laptop's Upgrades app). The office laptop itself now comes with the pub.</summary>
+        public static readonly ExpansionId[] All = { ExpansionId.NightCleaner, ExpansionId.Trays };
 
         /// <summary>What the night cleaner charges each night (once you've taken them on).</summary>
         public const int NightCleanerFeePence = 1200;

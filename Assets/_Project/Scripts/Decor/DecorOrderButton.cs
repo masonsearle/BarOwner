@@ -13,11 +13,10 @@ namespace BarOwner.Decor
         public string GetPrompt(PlayerInteractor interactor)
         {
             if (DecorShop.Instance == null || !DecorShop.Instance.IsSpawned) return null;
-            string unlocks = DecorCatalog.Unlocks(type);
-            return $"Buy {DecorCatalog.Name(type)} ({Money.Format(DecorCatalog.PricePence(type))}, +{DecorCatalog.Ambience(type):0} ambience" +
-                   (unlocks != null ? $", {unlocks})" : ")");
+            return $"~{DecorCatalog.Name(type)} ({Money.Format(DecorCatalog.PricePence(type))}): buy and place it in build mode [B]";
         }
 
-        public void Interact(PlayerInteractor interactor) => DecorShop.Instance?.RequestBuyRpc(type);
+        // (Display only: decor is bought in build mode.)
+        public void Interact(PlayerInteractor interactor) { }
     }
 }

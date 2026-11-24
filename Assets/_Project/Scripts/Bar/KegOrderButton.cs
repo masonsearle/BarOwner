@@ -15,9 +15,10 @@ namespace BarOwner.Bar
             var supplier = KegSupplier.Instance;
             if (supplier == null || !supplier.IsSpawned) return null;
             string pending = supplier.PendingDeliveries > 0 ? $"   ({supplier.PendingDeliveries} on the way)" : "";
-            return $"Order a {Drinks.Name(drink)} keg ({Money.Format(KegSupplier.KegPricePence(drink))}){pending}";
+            return $"~{Drinks.Name(drink)} keg {Money.Format(KegSupplier.KegPricePence(drink))}: order on the office laptop (Orders){pending}";
         }
 
-        public void Interact(PlayerInteractor interactor) => KegSupplier.Instance?.RequestOrderRpc(drink);
+        // (Display only: deliveries are ordered on the laptop.)
+        public void Interact(PlayerInteractor interactor) { }
     }
 }

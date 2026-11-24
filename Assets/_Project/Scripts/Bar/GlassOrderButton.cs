@@ -12,9 +12,10 @@ namespace BarOwner.Bar
         {
             var sink = GlassSink.Instance;
             if (sink == null || !sink.IsSpawned) return null;
-            return $"Buy {sink.GlassBoxSize} pint glasses ({Money.Format(sink.GlassBoxPricePence)})   (you own {sink.Owned})";
+            return $"~You own {sink.Owned} pint glasses: buy more on the office laptop (Orders)";
         }
 
-        public void Interact(PlayerInteractor interactor) => GlassSink.Instance?.RequestBuyGlassesRpc();
+        // (Display only.)
+        public void Interact(PlayerInteractor interactor) { }
     }
 }

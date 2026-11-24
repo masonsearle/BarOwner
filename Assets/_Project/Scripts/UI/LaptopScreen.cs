@@ -23,10 +23,21 @@ namespace BarOwner.UI
     /// </summary>
     public class LaptopScreen : MonoBehaviour
     {
-        private enum Tab { Staff, Prices, Orders, Events, Accounts, Reviews, Hire, Messages }
+        private enum Tab { Staff, Prices, Orders, Events, Accounts, Reviews, Hire, Messages, Upgrades }
 
         /// <summary>Dock order (top to bottom).</summary>
-        private static readonly Tab[] DockOrder = { Tab.Staff, Tab.Hire, Tab.Messages, Tab.Prices, Tab.Orders, Tab.Events, Tab.Accounts, Tab.Reviews };
+        private static readonly Tab[] DockOrder = { Tab.Staff, Tab.Hire, Tab.Messages, Tab.Prices, Tab.Orders, Tab.Events, Tab.Upgrades, Tab.Accounts, Tab.Reviews };
+
+        /// <summary>What an app needs unlocked first (the first week), or null if it's always there.</summary>
+        private static Feature? Needs(Tab t) => t switch
+        {
+            Tab.Staff or Tab.Hire or Tab.Messages => Feature.Staff,
+            Tab.Events => Feature.ThemeNights,
+            Tab.Upgrades => Feature.Upgrades,
+            _ => null,
+        };
+
+        private static bool Locked(Tab t) => Needs(t) is { } f && !Progression.Has(f);
 
         private static LaptopScreen _instance;
 
@@ -65,6 +76,7 @@ namespace BarOwner.UI
             _tabs.AddRange(tabButtons);
             _tabs.Add(CloneTab("pintr (hiring)"));
             _tabs.Add(CloneTab("Messages"));
+            _tabs.Add(CloneTab("Upgrades"));
             for (int i = 0; i < _tabs.Count; i++)
             {
                 var tab = (Tab)i;
@@ -209,7 +221,7 @@ namespace BarOwner.UI
         {
             Tab.Staff => PubUi.Hex("#5e60ce"), Tab.Hire => PubUi.Hex("#ff5a5f"), Tab.Messages => PubUi.Hex("#34c759"),
             Tab.Prices => PubUi.Hex("#f4a259"), Tab.Orders => PubUi.Hex("#8d6cab"), Tab.Events => PubUi.Hex("#e76f51"),
-            Tab.Accounts => PubUi.Hex("#2a9d8f"), _ => PubUi.Hex("#ffd166"),
+            Tab.Accounts => PubUi.Hex("#2a9d8f"), Tab.Upgrades => PubUi.Hex("#3a86ff"), _ => PubUi.Hex("#ffd166"),
         };
 
         private Sprite DockIcon(Tab t)
@@ -218,14 +230,15 @@ namespace BarOwner.UI
             return t switch
             {
                 Tab.Staff => uiArt.iconStaff, Tab.Hire => uiArt.iconPintr, Tab.Messages => uiArt.iconMessages, Tab.Prices => uiArt.iconPrices,
-                Tab.Orders => uiArt.iconOrders, Tab.Events => uiArt.iconThemeNights, Tab.Accounts => uiArt.iconAccounts, _ => uiArt.iconReviews,
+                Tab.Orders => uiArt.iconOrders, Tab.Events => uiArt.iconThemeNights, Tab.Accounts => uiArt.iconAccounts,
+                Tab.Upgrades => null, _ => uiArt.iconReviews,
             };
         }
 
         private static string DockLetter(Tab t) => t switch
         {
             Tab.Staff => "S", Tab.Hire => "p", Tab.Messages => "M", Tab.Prices => "£", Tab.Orders => "O",
-            Tab.Events => "T", Tab.Accounts => "A", _ => "R",
+            Tab.Events => "T", Tab.Accounts => "A", Tab.Upgrades => "U", _ => "R",
         };
 
         private void OnDestroy()
@@ -239,6 +252,7 @@ namespace BarOwner.UI
             _instance.root.SetActive(true);
             Audio.Sfx.Ui(Audio.Sfx.Open, 0.7f);
             _instance._signature = null;
+            DayClock.Instance?.RequestReachRpc(Milestone.LaptopOpened);
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -274,7 +288,7 @@ namespace BarOwner.UI
         private string Signature()
         {
             var sb = new StringBuilder();
-            sb.Append((int)_tab).Append('|');
+            sb.Append((int)_tab).Append('|').Append(Progression.Day).Append(Progression.EverythingUnlocked).Append('|');
             // (The till's in the menu bar, updated on its own: a page doesn't rebuild every time someone pays.)
             switch (_tab)
             {
@@ -316,6 +330,10 @@ namespace BarOwner.UI
                     if (PubLedger.Instance != null) sb.Append(PubLedger.Instance.History.Count).Append('|');
                     if (DayClock.Instance != null) sb.Append(DayClock.Instance.Day);
                     break;
+                case Tab.Upgrades:
+                    if (Building.ExpansionManager.Instance != null) sb.Append(Building.ExpansionManager.Instance.UnlockedMask);
+                    if (PubLedger.Instance != null) sb.Append('|').Append(PubLedger.Instance.Reputation.ToString("0.0"));
+                    break;
             }
             return sb.ToString();
         }
@@ -328,11 +346,22 @@ namespace BarOwner.UI
             for (int i = 0; i < _tabs.Count; i++)
             {
                 bool on = i == (int)_tab;
+                bool locked = Locked((Tab)i);
                 _tabs[i].GetComponent<Image>().color = on ? new Color(1f, 1f, 1f, 0.16f) : new Color(1f, 1f, 1f, 0f);
-                _tabs[i].GetComponentInChildren<Text>().color = on ? Color.white : new Color(0.8f, 0.82f, 0.86f);
+                _tabs[i].GetComponentInChildren<Text>().color = on ? Color.white : locked ? new Color(0.55f, 0.57f, 0.6f) : new Color(0.8f, 0.82f, 0.86f);
+                var icon = _tabs[i].transform.Find("Icon");
+                if (icon != null && icon.TryGetComponent(out Image iconImage)) iconImage.color = new Color(1f, 1f, 1f, locked ? 0.35f : 1f) * (iconImage.sprite != null && iconImage.sprite != PubUi.RoundedSmall ? Color.white : DockColour((Tab)i));
             }
-            _hireHost.gameObject.SetActive(_tab == Tab.Hire);
-            _messagesHost.gameObject.SetActive(_tab == Tab.Messages);
+            bool tabLocked = Locked(_tab);
+            _hireHost.gameObject.SetActive(_tab == Tab.Hire && !tabLocked);
+            _messagesHost.gameObject.SetActive(_tab == Tab.Messages && !tabLocked);
+            if (tabLocked)
+            {
+                var f = Needs(_tab).Value;
+                title.text = Progression.Name(f);
+                BuildLocked(f);
+                return;
+            }
 
             switch (_tab)
             {
@@ -344,6 +373,35 @@ namespace BarOwner.UI
                 case Tab.Reviews: title.text = "Reviews      <size=20>what people are saying online</size>"; BuildReviews(); break;
                 case Tab.Hire: title.text = "pintr      <size=20>swipe right to hire</size>"; break;
                 case Tab.Messages: title.text = "Messages      <size=20>texts from your staff</size>"; break;
+                case Tab.Upgrades: title.text = "Upgrades      <size=20>get the builders and the help in</size>"; BuildUpgrades(); break;
+            }
+        }
+
+        /// <summary>An app you can't use yet: when it opens and what it's for.</summary>
+        private void BuildLocked(Feature f)
+        {
+            Row(60);
+            AddLabel(Row(60), $"<size=34><b>{Progression.LockedText(f)}</b></size>", 1200).alignment = TextAnchor.MiddleCenter;
+            AddLabel(Row(90), $"<color=#c8ccd4>{Progression.Blurb(f)}</color>", 1200).alignment = TextAnchor.MiddleCenter;
+            int left = Progression.UnlockDay(f) - Progression.Day;
+            AddLabel(Row(50), $"<size=19><color=#8a90a0>{(left == 1 ? "Tomorrow" : $"In {left} days")}. Your first week opens the pub up a bit at a time.</color></size>", 1200).alignment = TextAnchor.MiddleCenter;
+        }
+
+        private void BuildUpgrades()
+        {
+            var m = Building.ExpansionManager.Instance;
+            if (m == null) return;
+            AddLabel(Row(44), "One-off jobs that make the place run smoother. Paid from the till.", 1200);
+            foreach (var id in Building.Expansions.All)
+            {
+                var row = Row(64);
+                bool done = Building.ExpansionManager.IsUnlocked(id);
+                string reason = done ? null : m.BlockReason(id);
+                AddLabel(row, $"<b>{Building.Expansions.Name(id)}</b>   {Money.Format(Building.Expansions.PricePence(id))}\n<size=18>{Building.Expansions.Blurb(id)}</size>", 860);
+                var expansion = id;
+                if (done) AddLabel(row, "<color=#7fe07f><b>Done</b></color>", 200);
+                else if (reason != null) AddLabel(row, $"<color=#ffc15a>{reason}</color>", 300);
+                else AddButton(row, "Buy", 160, () => m.RequestBuyRpc(expansion), TabOn);
             }
         }
 
@@ -405,6 +463,7 @@ namespace BarOwner.UI
             AddLabel(Row(50), "Customers compare your prices to the going rate. Too dear and they walk; cheap pints bring tips and regulars.", 1200);
             foreach (var drink in new[] { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider })
             {
+                if (!Progression.Has(drink)) continue;
                 var row = Row(56);
                 int price = ledger.PricePence(drink), standard = Drinks.PricePence(drink);
                 int percent = Mathf.RoundToInt((price - standard) * 100f / standard);
@@ -418,7 +477,7 @@ namespace BarOwner.UI
             }
 
             var kitchen = Kitchen.Kitchen.Instance;
-            if (kitchen == null) return;
+            if (kitchen == null || !Progression.Has(Feature.Kitchen)) return;
             Row(10);
             AddLabel(Row(40), "<b>Food</b>   <size=18>needs a kitchen (fridge + fryer / grill / oven) to sell</size>", 1200);
             foreach (var dish in Kitchen.Dishes.All)
@@ -447,7 +506,8 @@ namespace BarOwner.UI
                     var row = Row(54);
                     AddLabel(row, $"{Drinks.Name(drink)} keg   {Money.Format(KegSupplier.KegPricePence(drink))}", 500);
                     var d = drink;
-                    AddButton(row, "Order", 140, () => supplier.RequestOrderRpc(d), TabOn);
+                    if (Progression.Has(drink)) AddButton(row, "Order", 140, () => supplier.RequestOrderRpc(d), TabOn);
+                    else AddLabel(row, $"<color=#8a90a0>{Progression.LockedText(Progression.For(drink))}</color>", 300);
                 }
             }
 
@@ -462,7 +522,7 @@ namespace BarOwner.UI
             }
 
             var kitchen = Kitchen.Kitchen.Instance;
-            if (kitchen != null)
+            if (kitchen != null && Progression.Has(Feature.Kitchen))
             {
                 Row(12);
                 AddLabel(Row(40), $"<b>Cash and carry</b>   <size=18>{kitchen.PendingDeliveries} box(es) on the way · left out front: carry them to the kitchen fridge</size>", 1200);

@@ -19,18 +19,13 @@ namespace BarOwner.Kitchen
             if (priceDelta == 0)
             {
                 string pending = kitchen.PendingDeliveries > 0 ? $"   ({kitchen.PendingDeliveries} on the way)" : "";
-                return $"Order a box of {Dishes.BoxSize(dish)} {name} ({Money.Format(Dishes.BoxPrice(dish))}){pending}";
+                return $"~{kitchen.Stock(dish)} {name} in the fridge: order food on the office laptop (Orders){pending}";
             }
             int now = kitchen.Price(dish), standard = Dishes.StandardPrice(dish);
-            return $"{(priceDelta > 0 ? "Raise" : "Lower")} {name} price {(priceDelta > 0 ? "+" : "-")}{Money.Format(Mathf.Abs(priceDelta))} (now {Money.Format(now)}, going rate {Money.Format(standard)})";
+            return $"~{Dishes.Name(dish)} {Money.Format(now)} (going rate {Money.Format(standard)}): change prices on the office laptop";
         }
 
-        public void Interact(PlayerInteractor interactor)
-        {
-            var kitchen = Kitchen.Instance;
-            if (kitchen == null) return;
-            if (priceDelta == 0) kitchen.RequestOrderRpc(dish);
-            else kitchen.RequestPriceChangeRpc(dish, priceDelta);
-        }
+        // (Display only: the menu board shows the menu; the laptop runs it.)
+        public void Interact(PlayerInteractor interactor) { }
     }
 }
