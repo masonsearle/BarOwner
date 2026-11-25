@@ -77,7 +77,7 @@ namespace BarOwner.UI
             int perColumn = Mathf.CeilToInt(actions.Length / 2f);
             const float colW = 440f, gap = 70f, rowStep = 48f, keyW = 150f;
             float inset = HudKit.FrameSprite != null ? HudKit.FrameInset : 36f;
-            float contentH = 70f + perColumn * rowStep + 20f + 54f + 16f + 52f;
+            float contentH = 70f + perColumn * rowStep + 20f + 88f + 16f + 52f;
             var size = new Vector2(colW * 2f + gap + inset * 2f, contentH + inset * 2f);
 
             var card = PubUi.Img(transform, "Card", Vector2.zero, size, new Color(0.12f, 0.085f, 0.06f, 0.97f), PubUi.Rounded, raycast: true);
@@ -118,12 +118,14 @@ namespace BarOwner.UI
 
             float yPad = y0 - perColumn * rowStep + rowStep / 2f - 20f;
             var pad = PubUi.Label(c, Loc.T("Gamepad: left stick walk · right stick look · A jump · X pick up · Y use · LT throw · LB/RB turn item · " +
-                                           "d-pad up talk, down phone, right status, left guide · View build mode · Start menu"),
-                new Vector2(0f, yPad - 27f), new Vector2(colW * 2f + gap, 54f), 15, Muted, TextAnchor.MiddleCenter);
+                                           "d-pad up talk, down phone, right status, left guide · View build mode · Start menu\n" +
+                                           "In menus, the laptop, the phone and build mode: right stick moves the pointer · A click · B back / cancel · triggers scroll · " +
+                                           "build mode: left stick moves the view, LB/RB rotate, Y sell"),
+                new Vector2(0f, yPad - 44f), new Vector2(colW * 2f + gap, 88f), 15, Muted, TextAnchor.MiddleCenter);
             pad.font = _body;
             pad.horizontalOverflow = HorizontalWrapMode.Wrap;
 
-            float yButtons = yPad - 54f - 16f - 26f;
+            float yButtons = yPad - 88f - 16f - 26f;
             MakeButton(c, Loc.T("Reset to defaults"), new Vector2(-140f, yButtons), new Vector2(260f, 50f), () =>
             {
                 CancelRebind();

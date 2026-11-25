@@ -60,7 +60,7 @@ namespace BarOwner.Player
                 Pub(GameAction.Phone, "<Keyboard>/p", "<Gamepad>/dpad/down");
                 Pub(GameAction.StatusPanel, "<Keyboard>/i", "<Gamepad>/dpad/right");
                 Pub(GameAction.Guide, "<Keyboard>/f1", "<Gamepad>/dpad/left");
-                Pub(GameAction.Sell, "<Keyboard>/x", "<Gamepad>/buttonEast", "<Keyboard>/delete");
+                Pub(GameAction.Sell, "<Keyboard>/x", "<Gamepad>/buttonNorth", "<Keyboard>/delete");
                 Pub(GameAction.TurnViewLeft, "<Keyboard>/z", null);
                 Pub(GameAction.TurnViewRight, "<Keyboard>/c", null);
                 if (PlayerPrefs.HasKey(PrefPub)) TryLoad(() => _pub.LoadBindingOverridesFromJson(PlayerPrefs.GetString(PrefPub)));

@@ -156,7 +156,10 @@ namespace BarOwner.UI
 
             // Esc: pause / back out of settings.
             var kb = Keyboard.current;
-            bool back = kb != null && kb.escapeKey.wasPressedThisFrame || Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame;
+            // Back: Esc, or Start / B on a pad (B is right-click in build mode, so not there).
+            var pad = Gamepad.current;
+            bool back = kb != null && kb.escapeKey.wasPressedThisFrame
+                        || pad != null && (pad.startButton.wasPressedThisFrame || pad.buttonEast.wasPressedThisFrame && !BuildMode.IsActive && AnyOpen);
             if (_controls != null && _controls.IsOpen) back = false; // (the Controls card handles its own Esc)
             if (!inGame && back && slotsPanel.activeSelf) ShowMain("");
             if (inGame && back)
@@ -704,6 +707,7 @@ namespace BarOwner.UI
             Font body = uiArt != null && uiArt.body != null ? uiArt.body : null;
             // The glove pointer (hotspot at the index fingertip).
             if (uiArt != null && uiArt.cursor != null) Cursor.SetCursor(uiArt.cursor, new Vector2(20f, 4f), CursorMode.Auto);
+            GamepadCursor.Create(uiArt != null ? uiArt.cursor : null);
 
             // Each screen fills the window exactly (the builder made them oversized squares centred on screen,
             // so anything anchored to their edges would end up off-screen).

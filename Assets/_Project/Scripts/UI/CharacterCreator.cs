@@ -76,8 +76,9 @@ namespace BarOwner.UI
 
         private void Update()
         {
-            if (UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame
-                && !_nameField.isFocused)
+            var pad = UnityEngine.InputSystem.Gamepad.current;
+            if ((UnityEngine.InputSystem.Keyboard.current != null && UnityEngine.InputSystem.Keyboard.current.escapeKey.wasPressedThisFrame
+                 || pad != null && pad.buttonEast.wasPressedThisFrame) && !_nameField.isFocused)
                 Close();
         }
 

@@ -59,10 +59,10 @@ namespace BarOwner.UI
         private void Update()
         {
             var kb = Keyboard.current;
-            if (Player.GameInput.Pressed(Player.GameAction.StatusPanel) && !Cursor.visible) _hidden = !_hidden;
+            if (Player.GameInput.Pressed(Player.GameAction.StatusPanel) && Cursor.lockState == CursorLockMode.Locked) _hidden = !_hidden;
 
             bool live = PubLedger.Instance != null && PubLedger.Instance.IsSpawned;
-            if (panel != null) panel.SetActive(live && !_hidden && !Cursor.visible && !Games.Minigame.Active);
+            if (panel != null) panel.SetActive(live && !_hidden && Cursor.lockState == CursorLockMode.Locked && !Games.Minigame.Active);
             if (!live || Time.unscaledTime < _nextRefresh) return;
             _nextRefresh = Time.unscaledTime + refreshSeconds;
 
