@@ -1,10 +1,12 @@
-# BarOwner — Game Design Document
+# Pint Pullers — Game Design Document
 
-> Working title. Living document: update it when a decision changes, not after.
+> Name settled Nov 2026: **Pint Pullers** (was the working title "BarOwner", which stays as the code namespace and repo
+> name only). Living document: update it when a decision changes, not after. The order we build and ship things in lives
+> in claude/Launch_Plan.md; this doc says what the game is.
 
 ## Pitch
-A first-person, physics-driven bar management game. You (solo or with up to 3 friends) own a run-down
-bar and turn it into the best spot in town. You do every job with your own hands: pour the pints,
+**Pint Pullers** is a first-person, physics-driven British pub management game. You (solo or with up to 3 friends)
+take on an empty corner pub and turn it into the best local in town. You do every job with your own hands: pour the pints,
 haul kegs up from the cellar, chuck out troublemakers, paint the walls, and write the rota. It plays
 like Schedule I's hands-on business loop with How to Fish's tactile physics and co-op chaos.
 
@@ -59,7 +61,8 @@ The office laptop comes with the pub and runs it: orders, prices, staff, theme n
 £40 + £12 a night, glass trays £80), accounts and reviews. Boards are optional display pieces (rota, deliveries,
 What's On, price list) that show the pub at a glance; you change things on the laptop.
 
-**The first week (tutorial).** A new pub opens up a bit more each morning, so nobody's buried at once:
+**The first week (tutorial).** (Being reshuffled so the demo's first three days show the pub's best moments: see
+*Launch alignment*, change L3.) A new pub opens up a bit more each morning, so nobody's buried at once:
 day 1 the bar, lager and basic seating (a guided opening night); day 2 bitter and cider, toilets (customers start
 needing the loo), decor and comfy seating; day 3 staff (bar staff, porters) and troublemakers; day 4 pub games and
 under-18s with fake IDs; day 5 theme nights, bouncers/cleaners/waiters and upgrades; day 6 the kitchen and chefs;
@@ -92,6 +95,25 @@ that scales with occupancy, and a jukebox you control.
 ## Tech
 - Unity 6.3 (6000.3.x), URP, Input System (project-wide actions), Netcode for GameObjects 2.x.
 - Code under `Assets/_Project/`. Greybox first, art pass later.
+
+## Launch alignment (Pint Pullers, Nov 2026)
+Checked against claude/Launch_Plan.md on 25 Nov 2026. These are the design changes that come out of it; status
+**Planned** until built, then ✔ and moved into the roadmap row it belongs to.
+
+| # | Change | Why (plan rule / phase) | Status |
+|---|---|---|---|
+| L1 | **The name everywhere players see it.** Product name, window title, main-menu logo, the default fascia and pub sign, the save screen and the A-board say *Pint Pullers*. A new logo comes from the art chat (enamel pub-sign style, gold on oxblood, reads at capsule size). Code, namespaces and the repo stay BarOwner. | Phase 0 name; Phase 2 logo | Planned |
+| L2 | **Demo build.** A build switch that ends after day 3: the morning of day 4 shows a "Thanks for running the Pint Pullers" card with a wishlist button (opens the Steam page), and the save is kept for the full game. Co-op works in the demo. | Phase 4 demo scope | Planned |
+| L3 | **First-week reshuffle for the demo.** Day 1 the bar, lager and seats (guided); **day 2** bitter and cider, toilets, decor, and **trouble** (chucking out); **day 3** staff, **quiz night** (needs only the mic stand) and **ID checks** (fake-ID busts); day 4 games; day 5 the other theme nights (karaoke, live music, sports), bouncers/cleaners/waiters, upgrades; day 6 kitchen; day 7 building on your land. Days 1–3 then carry every British-pub moment the store page sells. | Rule 2, rule 5; demo scope says quiz night and IDs | Planned |
+| L4 | **A keg change in the first two nights.** A new pub starts with the lager keg part-used (about 60 pints) so it runs dry during night 2; day 2's goals add *Change the lager keg* with the marker on the delivery and then the socket. Carrying a keg down the stairs is a signature physical moment and must be in the demo. | First hour; rule 5 (keg down the stairs) | Planned |
+| L5 | **The long game: Pub goals.** After the first week, the left-hand guide card becomes a standing list of pub goals in five tiers (Local → Regulars' favourite → Talk of the town → Destination pub → Pub of the Year), about 25 goals in all, using systems we already have (reputation, takings in a night, a full house, a quiz won, a 180, every room built, five staff, a clean week with no walk-outs, reviews…). Each tier gives a reward (cash, a unique decor piece, a fascia upgrade) and the tier shows on the save slot. Built on the tutorial's goal list, so it's mostly content. Target: 20+ hours before the list runs dry. | Phase 1 pacing retune; risk "not enough content" | Planned |
+| L6 | **No game over (decision proposed).** You can't go bust: the overdraft floor stays at -£500 with nightly interest; three mornings stuck at the floor and the brewery bails you out with a loan you repay from takings, plus a reputation knock. Failure is slower progress and an embarrassing loan, not a lost save. | Phase 0 open question (needed for pacing) | Proposed: needs the developer's yes |
+| L7 | **Steam co-op on top of Relay.** Keep Unity Relay sessions; a Steam lobby carries the join code, so *Invite friend* in the overlay and *Join game* on a friend's name join automatically. Rich presence shows "Running *pub name*, day N". Join codes stay as the backup. | Phase 1 Steam networking; rule 4 | Planned |
+| L8 | **Settings players expect.** Add key rebinding (Input System rebinding UI), volume per group (music, effects, voices, ambience) through a mixer, graphics presets, head-bob on/off, UI scale and a gamepad layout (needed for Steam Deck). Already there: sensitivity, FOV, master volume, fullscreen, name, tutorial and tips. | Phase 1 settings, performance (Deck) | Planned |
+| L9 | **Report a bug (F8).** Grabs a screenshot, Player.log, the save and the build number into a zip and sends it to a Discord webhook (or saves it to the desktop offline). Crashes write the same zip on the next launch. A build number shows on the main menu. | Phase 1 crash and bug reporting | Planned |
+| L10 | **English-only Early Access.** Text is hard-coded in hundreds of places, including generated conversation lines, so full localisation is a post-launch project. From now on, new menu and HUD text goes through a string table, so the retrofit only gets smaller. | Phase 1 localisation-ready (descoped honestly) | Decision: proposed |
+| L11 | **Clip moments pass.** Make the store-page beats big and readable: keg rolling down the cellar stairs (sound, camera nudge), chucking someone out (they stumble, the crowd cheers), fake-ID bust (stamp sound, the card flies up on screen), quiz winners, karaoke fail, a 180. Each gets a sound, a camera nudge and a crowd reaction. | Rule 5; Phase 2 moments | Planned |
+| L12 | **Provenance and licences file.** `docs/Licences.md` lists every third-party asset and how it was made (Kenney CC0 models and sounds, espeak-ng voices, fonts), and which art was made with AI help (the Blender art chat), so the Steam AI-content survey can be answered honestly. | Phase 3 AI disclosure; business (licence file) | Planned |
 
 ## Roadmap
 Each milestone ends in a playable build, tested in co-op.
@@ -144,6 +166,11 @@ The aim is total immersion: every feature a real pub has, so the pub feels alive
   you become (with upgrades that suit that type).
 
 ## Decisions
+- **Name: Pint Pullers** (Nov 2026). No game of that name turned up in a search; a craft beer called *Pint Puller*
+  exists, so check the UK trademark register (classes 9 and 41) and Steam before the page goes up.
+- **Release:** Steam Early Access around autumn 2027, £12.99–£16.99 band (claude/Launch_Plan.md).
+- **Feature freeze (soft) from Dec 2026:** new ideas go in the plan's post-launch backlog unless they fix the first
+  hour, co-op, pacing or the store page.
 - **Saves:** 3 named slots (time played, last played, day, money). Going back to the main menu reloads the
   scene so nothing leaks between pubs. The host's slot is the co-op save; clients don't save.
 - **Setting: a British pub.** Pints, £ (prices stored in pence), lager/bitter/cider on tap, quiz nights, "last orders".
@@ -154,5 +181,6 @@ The aim is total immersion: every feature a real pub has, so the pub feels alive
   longer campaign once the core loop is complete.
 
 ## Open questions
+- **Bankruptcy or slower progress?** Proposed: slower progress, with a brewery loan (L6). Waiting on the developer.
 - Do customers physically drink (glass returns as empties to collect)? Probably yes, since it creates a job.
 - Is there failure (bankruptcy) or only slower progress?
