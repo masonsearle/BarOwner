@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BarOwner.Interaction;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Kitchen
 {
@@ -71,7 +72,7 @@ namespace BarOwner.Kitchen
 
         public string Describe() => _kind.Value switch
         {
-            FoodKind.Box => $"Box of {_count.Value} {Dishes.Name(_dish.Value).ToLowerInvariant()} (frozen)",
+            FoodKind.Box => Loc.F("Box of {0} {1} (frozen)", _count.Value, Dishes.Name(_dish.Value).ToLowerInvariant()),
             FoodKind.Raw => $"Raw {Dishes.Name(_dish.Value).ToLowerInvariant()}",
             FoodKind.Burnt => $"Burnt {Dishes.Name(_dish.Value).ToLowerInvariant()}",
             _ => $"{Dishes.Name(_dish.Value)} (plated)",

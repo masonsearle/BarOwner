@@ -5,6 +5,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Player
 {
@@ -75,7 +76,7 @@ namespace BarOwner.Player
             if (!IsOwner || !IsSpawned) return;
             int cash = _cashInHand.Value;
             if (cash > _cashShown)
-                UI.PlayerHUD.ShowLocalMessage($"{Bar.Money.Format(cash)} in your hand: ring it up at the till (E)", 3f);
+                UI.PlayerHUD.ShowLocalMessage(Loc.F("{0} in your hand: ring it up at the till (E)", Bar.Money.Format(cash)), 3f);
             _cashShown = cash;
         }
 

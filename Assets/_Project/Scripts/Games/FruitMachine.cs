@@ -7,6 +7,7 @@ using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Games
 {
@@ -70,13 +71,13 @@ namespace BarOwner.Games
         {
             if (!IsSpawned) return null;
             if (interactor.Held != null) return null;
-            return $"Play the fruit machine ({Money.Format(stakePence)} from the till)";
+            return Loc.F("Play the fruit machine ({0} from the till)", Money.Format(stakePence));
         }
 
         public void Interact(PlayerInteractor interactor) => PlayRpc();
 
         public string GetTalkPrompt(PlayerInteractor interactor) =>
-            IsSpawned && _cashBox.Value > 0 ? $"Empty the cash box ({Money.Format(_cashBox.Value)})" : null;
+            IsSpawned && _cashBox.Value > 0 ? Loc.F("Empty the cash box ({0})", Money.Format(_cashBox.Value)) : null;
 
         public void Talk(PlayerInteractor interactor) => EmptyRpc();
 
@@ -163,7 +164,7 @@ namespace BarOwner.Games
                 foreach (int s in r) if (s == 0) cherries++;
                 if (cherries == 2) payout = 200;
             }
-            text = payout >= 5000 ? "JACKPOT!!!" : payout > 0 ? $"WIN {Money.Format(payout)}" : "No luck";
+            text = payout >= 5000 ? Loc.T("JACKPOT!!!") : payout > 0 ? Loc.F("WIN {0}", Money.Format(payout)) : Loc.T("No luck");
             SpinRpc(r[0], r[1], r[2], text);
             return payout;
         }
@@ -221,7 +222,7 @@ namespace BarOwner.Games
         private void RefreshDisplay()
         {
             if (display != null && _spinUntil <= 0f && string.IsNullOrEmpty(_resultText))
-                display.text = "£1 A GO";
+                display.text = Loc.T("£1 A GO");
         }
     }
 }

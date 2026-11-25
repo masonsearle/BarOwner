@@ -3,6 +3,7 @@ using BarOwner.Day;
 using BarOwner.Economy;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -56,13 +57,13 @@ namespace BarOwner.Bar
 
             if (!BarTill.Instance.ServerTrySpend(price, deliveryPoint != null ? deliveryPoint.position : transform.position, allowOverdraft: true))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford a {Drinks.Name(drink)} keg ({Money.Format(price)}): overdraft limit is {Money.Format(BarTill.Instance.OverdraftLimitPence)}", 3.5f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford a {0} keg ({1}): overdraft limit is {2}", Drinks.Name(drink), Money.Format(price), Money.Format(BarTill.Instance.OverdraftLimitPence)), 3.5f);
                 return;
             }
 
             PubLedger.Instance?.ServerRecordKegPurchase(price);
             ServerQueueDelivery(drink, deliverySeconds);
-            DayClock.Instance?.ServerAnnounce($"Ordered a {Drinks.Name(drink)} keg. Delivery in {deliverySeconds:0}s", 2.5f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Ordered a {0} keg. Delivery in {1:0}s", Drinks.Name(drink), deliverySeconds), 2.5f);
         }
 
         /// <summary>SERVER: a keg is on its way (already paid for).</summary>
@@ -114,7 +115,7 @@ namespace BarOwner.Bar
             _dropIndex++;
 
             ServerSpawnKeg(drink, Keg.Capacity, basePos + offset, Quaternion.identity);
-            DayClock.Instance?.ServerAnnounce($"Brewery delivery! A {Drinks.Name(drink)} keg is out front.", 3f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Brewery delivery! A {0} keg is out front.", Drinks.Name(drink)), 3f);
         }
     }
 }

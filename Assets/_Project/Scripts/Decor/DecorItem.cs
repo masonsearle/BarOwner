@@ -3,6 +3,7 @@ using BarOwner.Building;
 using BarOwner.Interaction;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Decor
 {
@@ -29,15 +30,15 @@ namespace BarOwner.Decor
 
         public static string Name(DecorType type) => type switch
         {
-            DecorType.Plant => "Potted plant",
-            DecorType.FloorLamp => "Floor lamp",
-            DecorType.Rug => "Rug",
-            DecorType.Jukebox => "Jukebox",
-            DecorType.Television => "Big telly",
-            DecorType.MicStand => "Karaoke mic",
-            DecorType.Amplifier => "Band amp",
-            DecorType.FruitMachine => "Fruit machine",
-            _ => "Thing",
+            DecorType.Plant => Loc.T("Potted plant"),
+            DecorType.FloorLamp => Loc.T("Floor lamp"),
+            DecorType.Rug => Loc.T("Rug"),
+            DecorType.Jukebox => Loc.T("Jukebox"),
+            DecorType.Television => Loc.T("Big telly"),
+            DecorType.MicStand => Loc.T("Karaoke mic"),
+            DecorType.Amplifier => Loc.T("Band amp"),
+            DecorType.FruitMachine => Loc.T("Fruit machine"),
+            _ => Loc.T("Thing"),
         };
 
         public static int PricePence(DecorType type) => type switch
@@ -69,10 +70,10 @@ namespace BarOwner.Decor
 
         public static string Unlocks(DecorType type) => type switch
         {
-            DecorType.Television => "needed for Sports Night",
-            DecorType.MicStand => "needed for Karaoke",
-            DecorType.Amplifier => "needed for Live Music",
-            DecorType.FruitMachine => "customers play it: the takings are yours",
+            DecorType.Television => Loc.T("needed for Sports Night"),
+            DecorType.MicStand => Loc.T("needed for Karaoke"),
+            DecorType.Amplifier => Loc.T("needed for Live Music"),
+            DecorType.FruitMachine => Loc.T("customers play it: the takings are yours"),
             _ => null,
         };
     }

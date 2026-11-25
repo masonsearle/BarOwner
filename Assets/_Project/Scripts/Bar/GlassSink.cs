@@ -2,6 +2,7 @@ using BarOwner.Day;
 using BarOwner.Economy;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -124,13 +125,13 @@ namespace BarOwner.Bar
             var till = BarTill.Instance;
             if (till == null || !till.ServerTrySpend(glassBoxPricePence, transform.position))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford a box of glasses ({Money.Format(glassBoxPricePence)})", 3f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford a box of glasses ({0})", Money.Format(glassBoxPricePence)), 3f);
                 return;
             }
             PubLedger.Instance?.ServerRecordDecorPurchase(glassBoxPricePence);
             _owned.Value += glassBoxSize;
             _clean.Value += glassBoxSize;
-            DayClock.Instance?.ServerAnnounce($"{glassBoxSize} new glasses on the rack ({_owned.Value} in total)", 2.5f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("{0} new glasses on the rack ({1} in total)", glassBoxSize, _owned.Value), 2.5f);
         }
     }
 }

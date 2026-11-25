@@ -1,6 +1,7 @@
 using System;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Characters
 {
@@ -36,10 +37,10 @@ namespace BarOwner.Characters
 
         public static string Label(string style) => style switch
         {
-            null => "None",
+            null => Loc.T("None"),
             "FlatCap" => "Flat cap",
-            "Tache" => "Moustache",
-            "Horseshoe" => "Balding",
+            "Tache" => Loc.T("Moustache"),
+            "Horseshoe" => Loc.T("Balding"),
             _ => style,
         };
 

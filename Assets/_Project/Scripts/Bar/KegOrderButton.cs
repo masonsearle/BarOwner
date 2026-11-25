@@ -2,6 +2,7 @@ using BarOwner.Economy;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -14,8 +15,8 @@ namespace BarOwner.Bar
         {
             var supplier = KegSupplier.Instance;
             if (supplier == null || !supplier.IsSpawned) return null;
-            string pending = supplier.PendingDeliveries > 0 ? $"   ({supplier.PendingDeliveries} on the way)" : "";
-            return $"~{Drinks.Name(drink)} keg {Money.Format(KegSupplier.KegPricePence(drink))}: order on the office laptop (Orders){pending}";
+            string pending = supplier.PendingDeliveries > 0 ? Loc.F("   ({0} on the way)", supplier.PendingDeliveries) : "";
+            return Loc.F("~{0} keg {1}: order on the office laptop (Orders){2}", Drinks.Name(drink), Money.Format(KegSupplier.KegPricePence(drink)), pending);
         }
 
         // (Display only: deliveries are ordered on the laptop.)

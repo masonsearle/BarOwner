@@ -3,6 +3,7 @@ using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -38,7 +39,7 @@ namespace BarOwner.Bar
         {
             var stock = GlassSink.Instance;
             if (!IsSpawned || stock == null) return null;
-            return stock.Dirty > 0 ? $"~Glasswasher: washing ({stock.Dirty} dirty in the sink)" : "~Glasswasher: nothing to wash";
+            return stock.Dirty > 0 ? Loc.F("~Glasswasher: washing ({0} dirty in the sink)", stock.Dirty) : Loc.T("~Glasswasher: nothing to wash");
         }
 
         public void Interact(PlayerInteractor interactor) { }
@@ -46,7 +47,7 @@ namespace BarOwner.Bar
         private void Update()
         {
             var stock = GlassSink.Instance;
-            if (label != null) label.text = _running.Value ? "WASHING" : "";
+            if (label != null) label.text = _running.Value ? Loc.T("WASHING") : "";
             if (!IsServer || !IsSpawned || stock == null) return;
 
             bool run = stock.Dirty > 0;

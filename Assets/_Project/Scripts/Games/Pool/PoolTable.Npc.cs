@@ -1,5 +1,6 @@
 using BarOwner.Customers;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Games.Pool
 {
@@ -50,7 +51,7 @@ namespace BarOwner.Games.Pool
                 _state.Value = PoolState.Waiting;
                 _waitingSince = Time.time;
                 _soughtChallenger = true; // only players get challengers sent over
-                ServerSay($"{_a.Value.Name} racks up. Anyone for a game?");
+                ServerSay(Loc.F("{0} racks up. Anyone for a game?", _a.Value.Name));
                 return true;
             }
             if (_state.Value == PoolState.Waiting && _b.Value.IsEmpty && _custA != c)
@@ -59,7 +60,7 @@ namespace BarOwner.Games.Pool
                 _b.Value = CustomerSeat(c);
                 bool vsPlayer = _a.Value.IsPlayer;
                 ServerStart(stake: vsPlayer && c.FanciesABet);
-                if (vsPlayer) c.ServerGameLine(_stake.Value > 0 ? "I'll take you on. Fiver says I win." : "Go on then, I'll give you a game.");
+                if (vsPlayer) c.ServerGameLine(_stake.Value > 0 ? Loc.T("I'll take you on. Fiver says I win.") : Loc.T("Go on then, I'll give you a game."));
                 return true;
             }
             return false;
@@ -75,7 +76,7 @@ namespace BarOwner.Games.Pool
             if (_state.Value == PoolState.Playing)
             {
                 if (SeatOf(1 - side).IsEmpty) ServerAbandon("");
-                else ServerFinish(1 - side, $"{SeatOf(side).Name} gives up. {SeatOf(1 - side).Name} wins.");
+                else ServerFinish(1 - side, Loc.F("{0} gives up. {1} wins.", SeatOf(side).Name, SeatOf(1 - side).Name));
             }
         }
 

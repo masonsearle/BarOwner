@@ -1,6 +1,7 @@
 using BarOwner.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using BarOwner.Localization;
 
 namespace BarOwner.Player
 {
@@ -84,7 +85,7 @@ namespace BarOwner.Player
             if (actions == null)
             {
                 Debug.LogError("[PlayerInputReader] No project-wide input actions assigned. " +
-                               "Set them in Edit > Project Settings > Input System Package.");
+                               Loc.T("Set them in Edit > Project Settings > Input System Package."));
                 return;
             }
 

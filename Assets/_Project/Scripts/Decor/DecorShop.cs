@@ -3,6 +3,7 @@ using BarOwner.Day;
 using BarOwner.Economy;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Decor
 {
@@ -33,13 +34,13 @@ namespace BarOwner.Decor
             Vector3 at = DropPosition();
             if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, at))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford the {DecorCatalog.Name(type)} ({Money.Format(price)})", 3f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford the {0} ({1})", DecorCatalog.Name(type), Money.Format(price)), 3f);
                 return;
             }
 
             PubLedger.Instance?.ServerRecordDecorPurchase(price);
             ServerSpawn(type, at, Quaternion.identity);
-            DayClock.Instance?.ServerAnnounce($"{DecorCatalog.Name(type)} delivered to the back door", 2.5f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("{0} delivered to the back door", DecorCatalog.Name(type)), 2.5f);
         }
 
         public NetworkObject PrefabFor(DecorType type) =>

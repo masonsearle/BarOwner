@@ -3,6 +3,7 @@ using BarOwner.Interaction;
 using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -88,11 +89,11 @@ namespace BarOwner.Bar
             var stock = GlassSink.Instance;
             if (!IsSpawned || stock == null) return null;
             var held = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
-            if (held != null) return held.IsEmpty ? "Put the glass in the sink" : "Tip it out and put it in the sink";
-            if (interactor.Held != null) return "~Sink (hands full)";
-            if (stock.Dirty <= 0) return "~Sink: nothing to wash";
-            if (!DrainerHasRoom()) return "~Drainer's full: put the clean glasses on the rack";
-            return $"Wash glasses ({stock.Dirty} dirty)";
+            if (held != null) return held.IsEmpty ? Loc.T("Put the glass in the sink") : Loc.T("Tip it out and put it in the sink");
+            if (interactor.Held != null) return Loc.T("~Sink (hands full)");
+            if (stock.Dirty <= 0) return Loc.T("~Sink: nothing to wash");
+            if (!DrainerHasRoom()) return Loc.T("~Drainer's full: put the clean glasses on the rack");
+            return Loc.F("Wash glasses ({0} dirty)", stock.Dirty);
         }
 
         public void Interact(PlayerInteractor interactor) { } // hold-to-use: see HoldStart

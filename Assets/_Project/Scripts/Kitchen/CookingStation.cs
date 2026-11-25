@@ -6,6 +6,7 @@ using BarOwner.UI;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Kitchen
 {
@@ -76,16 +77,16 @@ namespace BarOwner.Kitchen
             {
                 string dish = Dishes.Name(_dish.Value);
                 if (held != null || interactor.Held != null) return $"~{name}: {dish} {Status()}";
-                if (IsBurnt) return $"Take out the burnt {dish.ToLowerInvariant()}";
-                if (IsReady) return $"Take out the {dish.ToLowerInvariant()} (ready!)";
-                return $"~{name}: {dish} cooking ({Mathf.FloorToInt(Progress * 100f)}%)";
+                if (IsBurnt) return Loc.F("Take out the burnt {0}", dish.ToLowerInvariant());
+                if (IsReady) return Loc.F("Take out the {0} (ready!)", dish.ToLowerInvariant());
+                return Loc.F("~{0}: {1} cooking ({2}%)", name, dish, Mathf.FloorToInt(Progress * 100f));
             }
 
-            if (held == null) return interactor.Held == null ? $"~{name}: empty (cooks {DishesFor(kind)})" : null;
-            if (held.Kind != FoodKind.Raw) return $"~{name}: put raw food in here";
-            if (Dishes.Station(held.Dish) != kind) return $"~{Dishes.Name(held.Dish)} goes on the {Dishes.StationName(Dishes.Station(held.Dish)).ToLowerInvariant()}";
-            if (_reserved.Value != DishType.None) return $"~The chef's using the {name.ToLowerInvariant()}";
-            return $"Cook the {Dishes.Name(held.Dish).ToLowerInvariant()}";
+            if (held == null) return interactor.Held == null ? Loc.F("~{0}: empty (cooks {1})", name, DishesFor(kind)) : null;
+            if (held.Kind != FoodKind.Raw) return Loc.F("~{0}: put raw food in here", name);
+            if (Dishes.Station(held.Dish) != kind) return Loc.F("~{0} goes on the {1}", Dishes.Name(held.Dish), Dishes.StationName(Dishes.Station(held.Dish)).ToLowerInvariant());
+            if (_reserved.Value != DishType.None) return Loc.F("~The chef's using the {0}", name.ToLowerInvariant());
+            return Loc.F("Cook the {0}", Dishes.Name(held.Dish).ToLowerInvariant());
         }
 
         public void Interact(PlayerInteractor interactor)
@@ -95,7 +96,7 @@ namespace BarOwner.Kitchen
             else if (_dish.Value != DishType.None && interactor.Held == null && IsReady) TakeOutRpc();
         }
 
-        private string Status() => IsBurnt ? "BURNT" : IsReady ? "ready" : $"{Mathf.FloorToInt(Progress * 100f)}%";
+        private string Status() => IsBurnt ? Loc.T("BURNT") : IsReady ? Loc.T("ready") : $"{Mathf.FloorToInt(Progress * 100f)}%";
 
         private static string DishesFor(StationKind k)
         {
@@ -201,9 +202,9 @@ namespace BarOwner.Kitchen
                 if (_lastStage >= 1)
                 {
                     string dish = Dishes.Name(_dish.Value);
-                    if (stage == 2) PubAlerts.Raise($"{dish} ready on the {Dishes.StationName(kind).ToLowerInvariant()}!", AlertKind.Info);
-                    else if (stage == 3) PubAlerts.Raise($"{dish} about to burn on the {Dishes.StationName(kind).ToLowerInvariant()}!", AlertKind.Warning);
-                    else if (stage == 4) PubAlerts.Raise($"The {dish.ToLowerInvariant()} has burnt! Bin it at the pass", AlertKind.Danger);
+                    if (stage == 2) PubAlerts.Raise(Loc.F("{0} ready on the {1}!", dish, Dishes.StationName(kind).ToLowerInvariant()), AlertKind.Info);
+                    else if (stage == 3) PubAlerts.Raise(Loc.F("{0} about to burn on the {1}!", dish, Dishes.StationName(kind).ToLowerInvariant()), AlertKind.Warning);
+                    else if (stage == 4) PubAlerts.Raise(Loc.F("The {0} has burnt! Bin it at the pass", dish.ToLowerInvariant()), AlertKind.Danger);
                 }
                 _lastStage = stage;
                 Refresh();
@@ -211,8 +212,8 @@ namespace BarOwner.Kitchen
             if (label != null)
             {
                 string text = _dish.Value == DishType.None
-                    ? (_reserved.Value != DishType.None ? $"{Dishes.StationName(kind).ToUpperInvariant()}\n<size=24>waiting for {Dishes.Name(_reserved.Value).ToLowerInvariant()}</size>" : Dishes.StationName(kind).ToUpperInvariant())
-                    : $"{Dishes.Name(_dish.Value).ToUpperInvariant()}\n<size=26>{(IsBurnt ? "<color=#ff5a4a>BURNT!</color>" : IsReady ? (stage == 3 ? "<color=#ffb347>READY - TAKE IT OUT!</color>" : "<color=#7fe07f>READY</color>") : $"{Mathf.FloorToInt(Progress * 100f)}%")}</size>";
+                    ? (_reserved.Value != DishType.None ? Loc.F("{0}\n<size=24>waiting for {1}</size>", Dishes.StationName(kind).ToUpperInvariant(), Dishes.Name(_reserved.Value).ToLowerInvariant()) : Dishes.StationName(kind).ToUpperInvariant())
+                    : Loc.F("{0}\n<size=26>{1}</size>", Dishes.Name(_dish.Value).ToUpperInvariant(), (IsBurnt ? Loc.T("<color=#ff5a4a>BURNT!</color>") : IsReady ? (stage == 3 ? Loc.T("<color=#ffb347>READY - TAKE IT OUT!</color>") : Loc.T("<color=#7fe07f>READY</color>")) : $"{Mathf.FloorToInt(Progress * 100f)}%"));
                 if (label.text != text) label.text = text;
             }
         }

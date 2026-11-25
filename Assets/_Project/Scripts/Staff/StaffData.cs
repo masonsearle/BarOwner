@@ -1,6 +1,7 @@
 using System;
 using Unity.Collections;
 using Unity.Netcode;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -115,12 +116,12 @@ namespace BarOwner.Staff
     {
         private static readonly PersonalityTraits[] Table =
         {
-            new("Reliable", "Turns up, does the job.", 0.02f, 0.05f, 5, 0),
-            new("Student", "Cheap, but exams, hangovers and lectures...", 0.15f, 0.25f, 3, -300),
-            new("Grafter", "Will work every hour you give them.", 0.01f, 0.02f, 6, 200),
-            new("Party animal", "Great fun. Mondays are a gamble.", 0.10f, 0.30f, 4, 0),
-            new("Old hand", "Seen it all. Likes Sundays off.", 0.03f, 0.03f, 4, 100),
-            new("Moody", "Brilliant on a good day.", 0.08f, 0.10f, 4, 0),
+            new("Reliable", Loc.T("Turns up, does the job."), 0.02f, 0.05f, 5, 0),
+            new("Student", Loc.T("Cheap, but exams, hangovers and lectures..."), 0.15f, 0.25f, 3, -300),
+            new("Grafter", Loc.T("Will work every hour you give them."), 0.01f, 0.02f, 6, 200),
+            new(Loc.T("Party animal"), Loc.T("Great fun. Mondays are a gamble."), 0.10f, 0.30f, 4, 0),
+            new(Loc.T("Old hand"), Loc.T("Seen it all. Likes Sundays off."), 0.03f, 0.03f, 4, 100),
+            new("Moody", Loc.T("Brilliant on a good day."), 0.08f, 0.10f, 4, 0),
         };
 
         public static PersonalityTraits Of(StaffPersonality p) => Table[(int)p];
@@ -164,12 +165,12 @@ namespace BarOwner.Staff
     {
         public static string RoleName(StaffRole role) => role switch
         {
-            StaffRole.Bouncer => "Bouncer",
-            StaffRole.Porter => "Porter",
-            StaffRole.Cleaner => "Cleaner",
-            StaffRole.Waiter => "Waiter",
-            StaffRole.Chef => "Chef",
-            _ => "Bar staff",
+            StaffRole.Bouncer => Loc.T("Bouncer"),
+            StaffRole.Porter => Loc.T("Porter"),
+            StaffRole.Cleaner => Loc.T("Cleaner"),
+            StaffRole.Waiter => Loc.T("Waiter"),
+            StaffRole.Chef => Loc.T("Chef"),
+            _ => Loc.T("Bar staff"),
         };
 
         public static readonly string[] Weekdays = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };

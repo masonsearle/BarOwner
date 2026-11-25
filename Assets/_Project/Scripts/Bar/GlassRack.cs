@@ -3,6 +3,7 @@ using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -28,13 +29,13 @@ namespace BarOwner.Bar
             var held = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
             if (held != null)
             {
-                if (held.IsDirty) return "~That glass is dirty: wash it in the sink";
-                if (!held.IsEmpty) return "~Glass rack (it's got a drink in it)";
-                return "Put the glass back on the rack";
+                if (held.IsDirty) return Loc.T("~That glass is dirty: wash it in the sink");
+                if (!held.IsEmpty) return Loc.T("~Glass rack (it's got a drink in it)");
+                return Loc.T("Put the glass back on the rack");
             }
-            if (interactor.Held != null) return "~Glass rack (hands full)";
-            if (sink.Clean <= 0) return "~No clean glasses! Wash some at the sink";
-            return $"Take a pint glass ({sink.Clean} clean)";
+            if (interactor.Held != null) return Loc.T("~Glass rack (hands full)");
+            if (sink.Clean <= 0) return Loc.T("~No clean glasses! Wash some at the sink");
+            return Loc.F("Take a pint glass ({0} clean)", sink.Clean);
         }
 
         public void Interact(PlayerInteractor interactor)
@@ -76,7 +77,7 @@ namespace BarOwner.Bar
             int clean = sink != null && sink.IsSpawned ? sink.Clean : 0;
             if (clean == _shown) return;
             _shown = clean;
-            if (countLabel != null) countLabel.text = clean > 0 ? $"{clean} clean" : "NO GLASSES";
+            if (countLabel != null) countLabel.text = clean > 0 ? $"{clean} clean" : Loc.T("NO GLASSES");
             if (rackGlasses == null) return;
             for (int i = 0; i < rackGlasses.Length; i++)
                 if (rackGlasses[i] != null) rackGlasses[i].SetActive(i < clean);

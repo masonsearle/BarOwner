@@ -1,5 +1,6 @@
 using BarOwner.Games;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -44,7 +45,7 @@ namespace BarOwner.Customers
                 _board = board;
                 _watchUntil = Time.time + Random.Range(25f, 60f);
                 MoveTo(board.WatchSpot(_seed.Value + 71, out _poolFacing));
-                if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? "Darts! Let's have a look." : "Go on, treble twenty...");
+                if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? Loc.T("Darts! Let's have a look.") : Loc.T("Go on, treble twenty..."));
                 return true;
             }
             return false;

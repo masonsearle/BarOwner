@@ -4,6 +4,7 @@ using System.Linq;
 using BarOwner.Bar;
 using BarOwner.Day;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -106,7 +107,7 @@ namespace BarOwner.Customers
             {
                 _regulars.Remove(r);
                 Economy.PubLedger.Instance?.ServerRecordRegularLost();
-                DayClock.Instance?.ServerAnnounce($"{r.name} says they won't be coming back...", 3.5f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("{0} says they won't be coming back...", r.name), 3.5f);
             }
         }
 
@@ -120,7 +121,7 @@ namespace BarOwner.Customers
             _regulars.Add(regular);
             _inPub.Add(regular.id); // they're still here (on their way out)
             Economy.PubLedger.Instance?.ServerRecordNewRegular();
-            DayClock.Instance?.ServerAnnounce($"{fullName} has become a regular!", 3.5f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("{0} has become a regular!", fullName), 3.5f);
             return regular;
         }
 

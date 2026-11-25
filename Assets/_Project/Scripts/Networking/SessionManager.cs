@@ -6,6 +6,7 @@ using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Multiplayer;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Networking
 {
@@ -54,7 +55,7 @@ namespace BarOwner.Networking
         public async Task JoinOnlineAsync(string code)
         {
             code = (code ?? "").Trim().ToUpperInvariant();
-            if (code.Length == 0) throw new ArgumentException("Type the host's join code first.");
+            if (code.Length == 0) throw new ArgumentException(Loc.T("Type the host's join code first."));
             await Run(async () =>
             {
                 await EnsureServicesAsync();
@@ -69,14 +70,14 @@ namespace BarOwner.Networking
         {
             var nm = NetworkManager.Singleton;
             nm.GetComponent<UnityTransport>().SetConnectionData("127.0.0.1", lanPort, "0.0.0.0");
-            if (!nm.StartHost()) throw new Exception("Couldn't start hosting (is the port already in use?)");
+            if (!nm.StartHost()) throw new Exception(Loc.T("Couldn't start hosting (is the port already in use?)"));
         }
 
         public void JoinLan(string address)
         {
             var nm = NetworkManager.Singleton;
             nm.GetComponent<UnityTransport>().SetConnectionData(string.IsNullOrWhiteSpace(address) ? "127.0.0.1" : address.Trim(), lanPort);
-            if (!nm.StartClient()) throw new Exception("Couldn't start the client.");
+            if (!nm.StartClient()) throw new Exception(Loc.T("Couldn't start the client."));
         }
 
         // ---------------------------------------------------------------- leaving
@@ -117,7 +118,7 @@ namespace BarOwner.Networking
 
         private async Task Run(Func<Task> work)
         {
-            if (Busy) throw new InvalidOperationException("Already connecting...");
+            if (Busy) throw new InvalidOperationException(Loc.T("Already connecting..."));
             Busy = true;
             try { await work(); }
             finally { Busy = false; }

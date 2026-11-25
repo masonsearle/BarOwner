@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Building
 {
@@ -36,13 +37,13 @@ namespace BarOwner.Building
 
         public static string Name(FloorFinish f) => f switch
         {
-            FloorFinish.Carpet => "Pub carpet",
-            FloorFinish.Boards => "Floorboards",
-            FloorFinish.Tiles => "Tiles",
-            FloorFinish.Patio => "Patio slabs",
-            FloorFinish.Decking => "Decking",
-            FloorFinish.Gravel => "Gravel",
-            _ => "Bare",
+            FloorFinish.Carpet => Loc.T("Pub carpet"),
+            FloorFinish.Boards => Loc.T("Floorboards"),
+            FloorFinish.Tiles => Loc.T("Tiles"),
+            FloorFinish.Patio => Loc.T("Patio slabs"),
+            FloorFinish.Decking => Loc.T("Decking"),
+            FloorFinish.Gravel => Loc.T("Gravel"),
+            _ => Loc.T("Bare"),
         };
 
         /// <summary>Price per half-metre cell, in pence (4 cells to the square metre).</summary>

@@ -2,6 +2,7 @@ using System;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Games.Pool
 {
@@ -46,7 +47,7 @@ namespace BarOwner.Games.Pool
 
         public static BallGroup GroupOf(int ball) => ball >= 1 && ball <= 7 ? BallGroup.Reds : ball >= 8 && ball <= 14 ? BallGroup.Yellows : BallGroup.Open;
         public static BallGroup Other(BallGroup g) => g == BallGroup.Reds ? BallGroup.Yellows : g == BallGroup.Yellows ? BallGroup.Reds : BallGroup.Open;
-        public static string GroupName(BallGroup g) => g == BallGroup.Reds ? "reds" : g == BallGroup.Yellows ? "yellows" : "open table";
+        public static string GroupName(BallGroup g) => g == BallGroup.Reds ? "reds" : g == BallGroup.Yellows ? "yellows" : Loc.T("open table");
 
         public static Color BallColour(int ball) => ball == Cue ? new Color(0.96f, 0.95f, 0.9f)
             : ball == Black ? new Color(0.05f, 0.05f, 0.05f)

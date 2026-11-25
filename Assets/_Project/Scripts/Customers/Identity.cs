@@ -1,4 +1,5 @@
 using BarOwner.Bar;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -66,12 +67,12 @@ namespace BarOwner.Customers
 
         private static string[] JobsFor(CustomerType type) => type switch
         {
-            CustomerType.Student => new[] { "Student (History)", "Student (Engineering)", "Student (Nursing)", "Student (Art)", "Student (Law)", "Student (Sports Science)" },
-            CustomerType.OfficeWorker => new[] { "Accountant", "HR manager", "Estate agent", "Insurance broker", "Solicitor", "Marketing exec", "IT support", "Bank clerk" },
-            CustomerType.Pensioner => new[] { "Retired miner", "Retired teacher", "Retired nurse", "Retired postman", "Retired bus driver", "Retired" },
-            CustomerType.Lad => new[] { "Scaffolder", "Plasterer", "Warehouse", "Electrician", "Gym instructor", "Delivery driver", "Roofer" },
-            CustomerType.SportsFan => new[] { "Taxi driver", "Mechanic", "PE teacher", "Plumber", "Bookie", "Season ticket holder" },
-            _ => new[] { "Postie", "Nurse", "Hairdresser", "Shop manager", "Chef", "Builder", "Care worker", "Painter & decorator", "Butcher" },
+            CustomerType.Student => new[] { Loc.T("Student (History)"), Loc.T("Student (Engineering)"), Loc.T("Student (Nursing)"), Loc.T("Student (Art)"), Loc.T("Student (Law)"), Loc.T("Student (Sports Science)") },
+            CustomerType.OfficeWorker => new[] { "Accountant", Loc.T("HR manager"), Loc.T("Estate agent"), Loc.T("Insurance broker"), "Solicitor", Loc.T("Marketing exec"), Loc.T("IT support"), Loc.T("Bank clerk") },
+            CustomerType.Pensioner => new[] { Loc.T("Retired miner"), Loc.T("Retired teacher"), Loc.T("Retired nurse"), Loc.T("Retired postman"), Loc.T("Retired bus driver"), "Retired" },
+            CustomerType.Lad => new[] { "Scaffolder", "Plasterer", "Warehouse", "Electrician", Loc.T("Gym instructor"), Loc.T("Delivery driver"), "Roofer" },
+            CustomerType.SportsFan => new[] { Loc.T("Taxi driver"), "Mechanic", Loc.T("PE teacher"), "Plumber", "Bookie", Loc.T("Season ticket holder") },
+            _ => new[] { "Postie", "Nurse", "Hairdresser", Loc.T("Shop manager"), "Chef", "Builder", Loc.T("Care worker"), Loc.T("Painter & decorator"), "Butcher" },
         };
 
         public const int HairColours = 6;
@@ -140,8 +141,8 @@ namespace BarOwner.Customers
 
         public string LicenceTitle => Tell switch
         {
-            FakeTell.Misspelt => (BirthDay % 2 == 0) ? "DRIVING LICENSE" : "DRIVNG LICENCE",
-            _ => "DRIVING LICENCE",
+            FakeTell.Misspelt => (BirthDay % 2 == 0) ? Loc.T("DRIVING LICENSE") : Loc.T("DRIVNG LICENCE"),
+            _ => Loc.T("DRIVING LICENCE"),
         };
 
         public bool HasHologram => Tell != FakeTell.NoHologram;

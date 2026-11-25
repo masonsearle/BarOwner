@@ -6,6 +6,7 @@ using BarOwner.Economy;
 using BarOwner.Staff;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Kitchen
 {
@@ -102,7 +103,7 @@ namespace BarOwner.Kitchen
         {
             if (!IsServer || Stock(d) <= 0) return false;
             _stock[(int)d] = Stock(d) - 1;
-            if (Stock(d) == 0) DayClock.Instance?.ServerAnnounce($"That's the last {Dishes.Name(d).ToLowerInvariant()}: order more from the menu board", 3f);
+            if (Stock(d) == 0) DayClock.Instance?.ServerAnnounce(Loc.F("That's the last {0}: order more from the menu board", Dishes.Name(d).ToLowerInvariant()), 3f);
             return true;
         }
 
@@ -159,12 +160,12 @@ namespace BarOwner.Kitchen
             Vector3 at = deliveryPoint != null ? deliveryPoint.position : transform.position;
             if (!BarTill.Instance.ServerTrySpend(price, at))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford a box of {Dishes.Name(d).ToLowerInvariant()} ({Money.Format(price)})", 3f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford a box of {0} ({1})", Dishes.Name(d).ToLowerInvariant(), Money.Format(price)), 3f);
                 return;
             }
             PubLedger.Instance?.ServerRecordFoodPurchase(price);
             ServerQueueDelivery(d, deliverySeconds);
-            DayClock.Instance?.ServerAnnounce($"Ordered a box of {Dishes.Name(d).ToLowerInvariant()} ({Dishes.BoxSize(d)}). The van's {deliverySeconds:0}s away", 2.5f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Ordered a box of {0} ({1}). The van's {2:0}s away", Dishes.Name(d).ToLowerInvariant(), Dishes.BoxSize(d), deliverySeconds), 2.5f);
         }
 
         public void ServerQueueDelivery(DishType d, float inSeconds)
@@ -193,7 +194,7 @@ namespace BarOwner.Kitchen
                 Vector3 offset = new((_dropIndex % 3 - 1) * 0.5f, 0.1f * (_dropIndex / 3 % 3), 0.5f + (_dropIndex / 3 % 2) * 0.5f);
                 _dropIndex++;
                 ServerSpawnFood(FoodKind.Box, d, Dishes.BoxSize(d), basePos + offset, Quaternion.identity);
-                DayClock.Instance?.ServerAnnounce($"Cash and carry! A box of {Dishes.Name(d).ToLowerInvariant()} is out front: put it in the kitchen fridge", 3.5f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Cash and carry! A box of {0} is out front: put it in the kitchen fridge", Dishes.Name(d).ToLowerInvariant()), 3.5f);
             }
             _pendingCount.Value = _pending.Count;
         }

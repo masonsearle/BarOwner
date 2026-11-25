@@ -2,6 +2,7 @@ using BarOwner.Interaction;
 using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -80,13 +81,13 @@ namespace BarOwner.Bar
 
             if (_connected.Value)
             {
-                string status = HasBeer ? $"{Mathf.FloorToInt(_pints.Value)}/{Keg.Capacity:0} pints" : "EMPTY";
-                return interactor.Held == null ? $"Unplug {name} keg ({status})" : $"~{name} line: {status}";
+                string status = HasBeer ? Loc.F("{0}/{1:0} pints", Mathf.FloorToInt(_pints.Value), Keg.Capacity) : Loc.T("EMPTY");
+                return interactor.Held == null ? Loc.F("Unplug {0} keg ({1})", name, status) : Loc.F("~{0} line: {1}", name, status);
             }
 
-            if (heldKeg == null) return $"~{name} line: no keg plugged in";
-            if (heldKeg.Drink != line) return $"~This line is for {name}, not {Drinks.Name(heldKeg.Drink)}";
-            return $"Plug in {heldKeg.Describe()}";
+            if (heldKeg == null) return Loc.F("~{0} line: no keg plugged in", name);
+            if (heldKeg.Drink != line) return Loc.F("~This line is for {0}, not {1}", name, Drinks.Name(heldKeg.Drink));
+            return Loc.F("Plug in {0}", heldKeg.Describe());
         }
 
         public void Interact(PlayerInteractor interactor)

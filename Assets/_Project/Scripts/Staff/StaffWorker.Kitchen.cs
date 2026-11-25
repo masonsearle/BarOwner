@@ -3,6 +3,7 @@ using BarOwner.Customers;
 using BarOwner.Kitchen;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -44,7 +45,7 @@ namespace BarOwner.Staff
             var kitchen = Kitchen.Kitchen.Instance;
             if (kitchen == null || !Kitchen.Kitchen.HasKitchen)
             {
-                SetStatus("No kitchen to cook in! (fridge + a fryer/grill/oven)");
+                SetStatus(Loc.T("No kitchen to cook in! (fridge + a fryer/grill/oven)"));
                 GoIdle();
                 return;
             }
@@ -62,7 +63,7 @@ namespace BarOwner.Staff
             {
                 _station = ready;
                 _task = Task.ChefTakeOut;
-                SetStatus(ready.IsBurnt ? "Oh no. Oh no no no." : $"{Dishes.Name(ready.Dish)} up!");
+                SetStatus(ready.IsBurnt ? Loc.T("Oh no. Oh no no no.") : $"{Dishes.Name(ready.Dish)} up!");
                 MoveTo(ready.StandPosition);
                 return;
             }
@@ -71,7 +72,7 @@ namespace BarOwner.Staff
             var dish = Kitchen.Kitchen.NextDishToCook();
             if (dish != DishType.None)
             {
-                if (kitchen.Stock(dish) <= 0) SetStatus($"We're out of {Dishes.Name(dish).ToLowerInvariant()}! Order some in");
+                if (kitchen.Stock(dish) <= 0) SetStatus(Loc.F("We're out of {0}! Order some in", Dishes.Name(dish).ToLowerInvariant()));
                 else
                 {
                     var station = NearestFreeStation(Dishes.Station(dish));
@@ -82,7 +83,7 @@ namespace BarOwner.Staff
                         _fridge = fridge;
                         _foodDish = dish;
                         _task = Task.ChefFetch;
-                        SetStatus($"One {Dishes.Name(dish).ToLowerInvariant()} coming up");
+                        SetStatus(Loc.F("One {0} coming up", Dishes.Name(dish).ToLowerInvariant()));
                         MoveTo(fridge.StandPosition);
                         return;
                     }
@@ -228,7 +229,7 @@ namespace BarOwner.Staff
             _plateTarget = best;
             _foodDish = best.Dish;
             _task = Task.FetchPlate;
-            SetStatus("Running food");
+            SetStatus(Loc.T("Running food"));
             MoveTo(best.transform.position);
             return true;
         }
@@ -248,7 +249,7 @@ namespace BarOwner.Staff
                         FaceTowards(_fridge.transform.position - transform.position);
                         if (!kitchen.ServerTakeStock(_foodDish))
                         {
-                            SetStatus($"We're out of {Dishes.Name(_foodDish).ToLowerInvariant()}!");
+                            SetStatus(Loc.F("We're out of {0}!", Dishes.Name(_foodDish).ToLowerInvariant()));
                             DropTask();
                             return;
                         }
@@ -280,7 +281,7 @@ namespace BarOwner.Staff
                         bool burnt = _station.IsBurnt;
                         var dish = _station.ServerTakeOut();
                         _station = null;
-                        if (burnt) { SetStatus("Burnt it! In the bin, start again"); _task = Task.None; _nextThinkAt = Time.time + 1f; return; }
+                        if (burnt) { SetStatus(Loc.T("Burnt it! In the bin, start again")); _task = Task.None; _nextThinkAt = Time.time + 1f; return; }
                         _foodDish = dish;
                         CarryFood(dish, FoodKind.Plated);
                         HeadOffWithPlate();

@@ -4,6 +4,7 @@ using BarOwner.Player;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Events
 {
@@ -22,13 +23,13 @@ namespace BarOwner.Events
 
         private static readonly string[] BandNames =
         {
-            "The Flat Caps", "Damp Squib", "The Last Orders", "Pork Scratchings", "The Midlife Crisis",
-            "Brass Monkeys", "The Dregs", "Northern Soulless", "Ring Road Revival", "The Sticky Carpets",
+            Loc.T("The Flat Caps"), Loc.T("Damp Squib"), Loc.T("The Last Orders"), Loc.T("Pork Scratchings"), Loc.T("The Midlife Crisis"),
+            Loc.T("Brass Monkeys"), Loc.T("The Dregs"), Loc.T("Northern Soulless"), Loc.T("Ring Road Revival"), Loc.T("The Sticky Carpets"),
         };
         private static readonly string[] SongNames =
         {
-            "a cover of a song you half know", "their new single", "a slow one", "the one everyone sings along to",
-            "a ten-minute guitar solo", "a punk version of a pop song", "an old classic",
+            Loc.T("a cover of a song you half know"), Loc.T("their new single"), Loc.T("a slow one"), Loc.T("the one everyone sings along to"),
+            Loc.T("a ten-minute guitar solo"), Loc.T("a punk version of a pop song"), Loc.T("an old classic"),
         };
 
         private readonly NetworkVariable<Phase> _phase = new();
@@ -53,17 +54,17 @@ namespace BarOwner.Events
 
         public override string BoardText => !IsTonight ? null : _phase.Value switch
         {
-            Phase.Waiting => $"<b>LIVE TONIGHT</b>\n<size=26>{_band.Value}</size>\n<size=20>from {Clock(set1Hour)}</size>",
-            Phase.SettingUp => $"<b>LIVE: {_band.Value}</b>\n<size=22>Setting up... on at {Clock(set1Hour)}</size>",
-            Phase.Set1 or Phase.Set2 => $"<b>LIVE: {_band.Value}</b>\n<size=22>Now: {_nowPlaying.Value}</size>",
-            Phase.Break => $"<b>{_band.Value}</b>\n<size=22>Back on at {Clock(set2Hour)}</size>",
-            _ => $"<b>Thanks for coming!</b>\n<size=22>{_band.Value}</size>",
+            Phase.Waiting => Loc.F("<b>LIVE TONIGHT</b>\n<size=26>{0}</size>\n<size=20>from {1}</size>", _band.Value, Clock(set1Hour)),
+            Phase.SettingUp => Loc.F("<b>LIVE: {0}</b>\n<size=22>Setting up... on at {1}</size>", _band.Value, Clock(set1Hour)),
+            Phase.Set1 or Phase.Set2 => Loc.F("<b>LIVE: {0}</b>\n<size=22>Now: {1}</size>", _band.Value, _nowPlaying.Value),
+            Phase.Break => Loc.F("<b>{0}</b>\n<size=22>Back on at {1}</size>", _band.Value, Clock(set2Hour)),
+            _ => Loc.F("<b>Thanks for coming!</b>\n<size=22>{0}</size>", _band.Value),
         };
 
         private static string Clock(float hour)
         {
             int h = Mathf.FloorToInt(hour), m = Mathf.RoundToInt((hour - h) * 60f);
-            return $"{(h > 12 ? h - 12 : h)}{(m > 0 ? $".{m:00}" : "")}pm";
+            return Loc.F("{0}{1}pm", (h > 12 ? h - 12 : h), (m > 0 ? $".{m:00}" : ""));
         }
 
         // ---------------------------------------------------------------- the amp
@@ -73,9 +74,9 @@ namespace BarOwner.Events
             if (!IsTonight || !Serving) return null;
             return _phase.Value switch
             {
-                Phase.Set1 or Phase.Set2 when !_encoreAsked.Value => "Ask the band for one more song",
-                Phase.Set1 or Phase.Set2 => "~The band's playing",
-                Phase.Break => "~The band's on a break",
+                Phase.Set1 or Phase.Set2 when !_encoreAsked.Value => Loc.T("Ask the band for one more song"),
+                Phase.Set1 or Phase.Set2 => Loc.T("~The band's playing"),
+                Phase.Break => Loc.T("~The band's on a break"),
                 _ => null,
             };
         }
@@ -91,8 +92,8 @@ namespace BarOwner.Events
             if (_encoreAsked.Value || (_phase.Value != Phase.Set1 && _phase.Value != Phase.Set2)) return;
             _encoreAsked.Value = true;
             _encoreUntil = Time.time + 40f;
-            ServerCrowd(true, "One more song!");
-            Day.DayClock.Instance?.ServerAnnounce($"{_band.Value}: \"This one's for the landlord!\"", 3f);
+            ServerCrowd(true, Loc.T("One more song!"));
+            Day.DayClock.Instance?.ServerAnnounce(Loc.F("{0}: \"This one's for the landlord!\"", _band.Value), 3f);
         }
 
         // ---------------------------------------------------------------- running it (server)
@@ -131,8 +132,8 @@ namespace BarOwner.Events
                 _nextSongAt = Time.time + Random.Range(25f, 40f);
                 _nowPlaying.Value = new FixedString128Bytes(SongNames[Random.Range(0, SongNames.Length)]);
                 // How's it going down? Cheers between songs, more with a drink in them.
-                ServerCrowd(true, Random.value < 0.5f ? "Tune!" : "Yes! Love this one!", 8f);
-                ServerCrowdMood(0.025f, "the band", 9f);
+                ServerCrowd(true, Random.value < 0.5f ? Loc.T("Tune!") : Loc.T("Yes! Love this one!"), 8f);
+                ServerCrowdMood(0.025f, Loc.T("the band"), 9f);
             }
         }
 
@@ -151,14 +152,14 @@ namespace BarOwner.Events
                     foreach (var p in _members) if (p != null) p.ServerPlay(true);
                     _encoreAsked.Value = false;
                     _nextSongAt = Time.time + 2f;
-                    Day.DayClock.Instance?.ServerAnnounce(phase == Phase.Set1 ? $"{_band.Value} are on!" : $"{_band.Value}: second set!", 3f);
+                    Day.DayClock.Instance?.ServerAnnounce(phase == Phase.Set1 ? Loc.F("{0} are on!", _band.Value) : Loc.F("{0}: second set!", _band.Value), 3f);
                     break;
                 case Phase.Break:
                     foreach (var p in _members) if (p != null) p.ServerPlay(false);
                     ServerCrowd(true, "Wa-hey!", 8f);
                     break;
                 case Phase.Done:
-                    if (old == Phase.Set2) { ServerCrowd(true, "ENCORE!", 8f); ServerCrowdMood(0.05f, "a great gig", 10f); }
+                    if (old == Phase.Set2) { ServerCrowd(true, "ENCORE!", 8f); ServerCrowdMood(0.05f, Loc.T("a great gig"), 10f); }
                     ServerDespawnBand();
                     break;
             }

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BarOwner.Interaction;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Building
 {
@@ -62,8 +63,8 @@ namespace BarOwner.Building
         public bool IsDirty => _mess.Value >= DirtyAt;
 
         public override bool NeedsCleaning => _mess.Value >= 0.2f;
-        protected override string CleanPrompt => IsDirty ? "Clean the toilet (it's minging)" : "Give the toilet a clean";
-        protected override string CleanInfo => "~Toilet (clean)";
+        protected override string CleanPrompt => IsDirty ? Loc.T("Clean the toilet (it's minging)") : Loc.T("Give the toilet a clean");
+        protected override string CleanInfo => Loc.T("~Toilet (clean)");
         public override Vector3 CleanPosition => UseSpot.position;
 
         protected override void OnEnable()
@@ -106,7 +107,7 @@ namespace BarOwner.Building
         private void OnMessChanged(float previous, float current)
         {
             if (messVisual != null) messVisual.SetActive(current >= DirtyAt);
-            if (previous < DirtyAt && current >= DirtyAt) UI.PubAlerts.Raise("A toilet needs cleaning: customers are noticing", UI.AlertKind.Warning);
+            if (previous < DirtyAt && current >= DirtyAt) UI.PubAlerts.Raise(Loc.T("A toilet needs cleaning: customers are noticing"), UI.AlertKind.Warning);
         }
 
         /// <summary>SERVER: someone's used it.</summary>

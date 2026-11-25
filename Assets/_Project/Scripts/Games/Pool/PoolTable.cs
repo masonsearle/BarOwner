@@ -9,6 +9,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Games.Pool
 {
@@ -93,7 +94,7 @@ namespace BarOwner.Games.Pool
         {
             var seat = SeatOf(side);
             if (seat.IsEmpty) return "nobody";
-            if (forLocal && side == LocalSide) return "You";
+            if (forLocal && side == LocalSide) return Loc.T("You");
             return seat.Name.ToString();
         }
 
@@ -110,18 +111,18 @@ namespace BarOwner.Games.Pool
         public string GetPrompt(PlayerInteractor interactor)
         {
             if (!IsSpawned || Minigame.IsOwnedBy(this)) return null;
-            if (interactor.Held != null) return "~Put down what you're holding to play pool";
+            if (interactor.Held != null) return Loc.T("~Put down what you're holding to play pool");
             switch (_state.Value)
             {
                 case PoolState.Idle:
                 case PoolState.Over:
-                    return "Rack up a game of pool";
+                    return Loc.T("Rack up a game of pool");
                 case PoolState.Waiting:
-                    if (LocalSide == 0) return "Play on your own  (or wait: someone might take you on)";
-                    return $"Take on {SeatOf(0).Name}{(_a.Value.IsCustomer ? "" : " at pool")}";
+                    if (LocalSide == 0) return Loc.T("Play on your own  (or wait: someone might take you on)");
+                    return Loc.F("Take on {0}{1}", SeatOf(0).Name, (_a.Value.IsCustomer ? "" : Loc.T(" at pool")));
                 default:
-                    if (IsMyTurn) return "Take your shot";
-                    return LocalSide >= 0 ? $"Watch {SideName(_turn.Value)} shoot" : "Watch the game";
+                    if (IsMyTurn) return Loc.T("Take your shot");
+                    return LocalSide >= 0 ? Loc.F("Watch {0} shoot", SideName(_turn.Value)) : Loc.T("Watch the game");
             }
         }
 
@@ -152,7 +153,7 @@ namespace BarOwner.Games.Pool
         private static GameSeat PlayerSeat(ulong clientId) => new()
         {
             Kind = GameSeat.Player, Id = clientId,
-            Name = new FixedString32Bytes(clientId == NetworkManager.ServerClientId ? "The landlord" : $"Player {clientId + 1}"),
+            Name = new FixedString32Bytes(clientId == NetworkManager.ServerClientId ? Loc.T("The landlord") : Loc.F("Player {0}", clientId + 1)),
         };
 
         private static GameSeat CustomerSeat(Customer c) => new()
@@ -171,7 +172,7 @@ namespace BarOwner.Games.Pool
             _state.Value = PoolState.Waiting;
             _waitingSince = Time.time;
             _soughtChallenger = false;
-            ServerSay($"{_a.Value.Name} racks up. Anyone fancy a game?");
+            ServerSay(Loc.F("{0} racks up. Anyone fancy a game?", _a.Value.Name));
         }
 
         [Rpc(SendTo.Server)]
@@ -206,8 +207,8 @@ namespace BarOwner.Games.Pool
             if (_state.Value != PoolState.Playing) return;
             int side = _a.Value.IsPlayer && _a.Value.Id == sender ? 0 : _b.Value.IsPlayer && _b.Value.Id == sender ? 1 : -1;
             if (side < 0) return;
-            if (IsPractice) { ServerAbandon("Practice over."); return; }
-            ServerFinish(1 - side, $"{SeatOf(side).Name} concedes. {SeatOf(1 - side).Name} wins!");
+            if (IsPractice) { ServerAbandon(Loc.T("Practice over.")); return; }
+            ServerFinish(1 - side, Loc.F("{0} concedes. {1} wins!", SeatOf(side).Name, SeatOf(1 - side).Name));
         }
 
         // ---------------------------------------------------------------- game flow (server)
@@ -228,8 +229,8 @@ namespace BarOwner.Games.Pool
                 PubLedger.Instance?.ServerRecordGaming(gamePence);
             }
             string vs = IsPractice ? $"{_a.Value.Name} practises" : $"{_a.Value.Name} v {_b.Value.Name}";
-            ServerSay(_stake.Value > 0 ? $"{vs}, a fiver on it. {_a.Value.Name} to break." : $"{vs}. {_a.Value.Name} to break.");
-            _custA?.ServerGameLine(_stake.Value > 0 ? "Fiver says I beat you." : "Let's have it.");
+            ServerSay(_stake.Value > 0 ? Loc.F("{0}, a fiver on it. {1} to break.", vs, _a.Value.Name) : Loc.F("{0}. {1} to break.", vs, _a.Value.Name));
+            _custA?.ServerGameLine(_stake.Value > 0 ? Loc.T("Fiver says I beat you.") : Loc.T("Let's have it."));
         }
 
         private void ServerFinish(int winnerSide, string text)
@@ -289,9 +290,9 @@ namespace BarOwner.Games.Pool
             switch (_state.Value)
             {
                 case PoolState.Waiting:
-                    if (closing && !_a.Value.IsPlayer) { ServerAbandon("Time at the bar! No more games."); break; }
+                    if (closing && !_a.Value.IsPlayer) { ServerAbandon(Loc.T("Time at the bar! No more games.")); break; }
                     if (_a.Value.IsCustomer && (_custA == null || !_custA.IsSpawned)) { ServerAbandon(""); break; }
-                    if (_a.Value.IsCustomer && Time.time - _waitingSince > 40f) { _custA?.ServerGameLine("Nobody? Suit yourselves."); ServerAbandon(""); break; }
+                    if (_a.Value.IsCustomer && Time.time - _waitingSince > 40f) { _custA?.ServerGameLine(Loc.T("Nobody? Suit yourselves.")); ServerAbandon(""); break; }
                     if (_a.Value.IsPlayer && !_soughtChallenger && Time.time - _waitingSince > 5f)
                     {
                         _soughtChallenger = true;
@@ -300,7 +301,7 @@ namespace BarOwner.Games.Pool
                     break;
 
                 case PoolState.Playing:
-                    if (closing && (_custA != null || _custB != null)) { ServerAbandon("Time at the bar! Game abandoned."); break; }
+                    if (closing && (_custA != null || _custB != null)) { ServerAbandon(Loc.T("Time at the bar! Game abandoned.")); break; }
                     // Someone's walked off (gone home, been thrown out, disconnected): the other side wins.
                     for (int side = 0; side < 2; side++)
                     {
@@ -308,8 +309,8 @@ namespace BarOwner.Games.Pool
                         bool gone = seat.IsCustomer ? !CustomerStillHere(side == 0 ? _custA : _custB)
                                   : seat.IsPlayer && !NetworkManager.ConnectedClients.ContainsKey(seat.Id);
                         if (!gone) continue;
-                        if (IsPractice || SeatOf(1 - side).IsEmpty) ServerAbandon("Game abandoned.");
-                        else ServerFinish(1 - side, $"{seat.Name}'s walked off. {SeatOf(1 - side).Name} wins.");
+                        if (IsPractice || SeatOf(1 - side).IsEmpty) ServerAbandon(Loc.T("Game abandoned."));
+                        else ServerFinish(1 - side, Loc.F("{0}'s walked off. {1} wins.", seat.Name, SeatOf(1 - side).Name));
                         break;
                     }
                     break;
@@ -331,10 +332,10 @@ namespace BarOwner.Games.Pool
             if (label == null) return;
             string text = _state.Value switch
             {
-                PoolState.Idle => "<b>POOL</b>\n<size=22>£1 a game · E to rack up</size>",
-                PoolState.Waiting => $"<b>POOL</b>\n<size=22>{SideName(0)} wants a game</size>",
-                PoolState.Playing => IsPractice ? $"<b>POOL</b>\n<size=22>{SideName(0)} practising</size>"
-                    : $"<b>{SideName(0)}</b> <size=20>({PoolRules.GroupName(GroupOf(0))})</size>  v  <b>{SideName(1)}</b> <size=20>({PoolRules.GroupName(GroupOf(1))})</size>{(_stake.Value > 0 ? $"\n<size=20>{Money.Format(_stake.Value)} on it</size>" : "")}",
+                PoolState.Idle => Loc.T("<b>POOL</b>\n<size=22>£1 a game · E to rack up</size>"),
+                PoolState.Waiting => Loc.F("<b>POOL</b>\n<size=22>{0} wants a game</size>", SideName(0)),
+                PoolState.Playing => IsPractice ? Loc.F("<b>POOL</b>\n<size=22>{0} practising</size>", SideName(0))
+                    : Loc.F("<b>{0}</b> <size=20>({1})</size>  v  <b>{2}</b> <size=20>({3})</size>{4}", SideName(0), PoolRules.GroupName(GroupOf(0)), SideName(1), PoolRules.GroupName(GroupOf(1)), (_stake.Value > 0 ? Loc.F("\n<size=20>{0} on it</size>", Money.Format(_stake.Value)) : "")),
                 _ => $"<b>{(_winner.Value > 0 ? SideName(_winner.Value - 1) : "")}{(_winner.Value > 0 ? (_winner.Value - 1 == LocalSide ? " win!" : " wins!") : "")}</b>",
             };
             if (label.text != text) label.text = text;

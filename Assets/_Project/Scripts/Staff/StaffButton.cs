@@ -2,6 +2,7 @@ using BarOwner.Bar;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -24,19 +25,19 @@ namespace BarOwner.Staff
                 case Kind.Hire:
                     if (row >= m.Applicants.Count) return null;
                     var a = m.Applicants[row];
-                    return $"~{a.Name} wants work ({Money.Format(a.WagePence)} a shift): hire on pintr (laptop, or phone [P])";
+                    return Loc.F("~{0} wants work ({1} a shift): hire on pintr (laptop, or phone [P])", a.Name, Money.Format(a.WagePence));
                 case Kind.Fire:
                     if (row >= m.Hired.Count) return null;
-                    return $"~{m.Hired[row].Name}: manage your staff on the office laptop";
+                    return Loc.F("~{0}: manage your staff on the office laptop", m.Hired[row].Name);
                 case Kind.PayRise:
                     if (row >= m.Hired.Count) return null;
                     var p = m.Hired[row];
-                    return p.WantsRaise ? $"~{p.Name} wants {Money.Format(p.WantsPence)} a shift: pay it on the laptop or phone" : $"~{p.Name} is happy with {Money.Format(p.WagePence)}";
+                    return p.WantsRaise ? Loc.F("~{0} wants {1} a shift: pay it on the laptop or phone", p.Name, Money.Format(p.WantsPence)) : Loc.F("~{0} is happy with {1}", p.Name, Money.Format(p.WagePence));
                 default:
                     if (row >= m.Hired.Count) return null;
                     var s = m.Hired[row];
                     string day = StaffNames.Weekdays[weekday];
-                    return $"~{s.Name} is {(s.WorksOn(weekday) ? "on" : "off")} {day}: change the rota on the office laptop";
+                    return Loc.F("~{0} is {1} {2}: change the rota on the office laptop", s.Name, (s.WorksOn(weekday) ? Loc.T("on") : Loc.T("off")), day);
             }
         }
 

@@ -4,6 +4,7 @@ using BarOwner.Player;
 using BarOwner.Staff;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -123,13 +124,13 @@ namespace BarOwner.Bar
         {
             if (!IsSpawned) return null;
             string name = Drinks.Name(drink);
-            if (keg != null && !keg.IsConnected) return $"~{name}: no keg connected. Plug one in down in the cellar";
-            if (keg != null && !keg.HasBeer) return $"~{name}: *sputter* The keg's empty. Change it in the cellar";
-            if (_pourer.Value == StaffPourer) return $"~{name} (staff are pouring)";
-            if (IsPouring && _pourer.Value != NetworkManager.LocalClientId) return $"~{name} (someone's pouring)";
+            if (keg != null && !keg.IsConnected) return Loc.F("~{0}: no keg connected. Plug one in down in the cellar", name);
+            if (keg != null && !keg.HasBeer) return Loc.F("~{0}: *sputter* The keg's empty. Change it in the cellar", name);
+            if (_pourer.Value == StaffPourer) return Loc.F("~{0} (staff are pouring)", name);
+            if (IsPouring && _pourer.Value != NetworkManager.LocalClientId) return Loc.F("~{0} (someone's pouring)", name);
             string price = Economy.PubLedger.Instance != null ? Money.Format(Economy.PubLedger.Instance.PricePence(drink)) : "";
-            string left = keg != null ? $"   ({price} · {Mathf.FloorToInt(keg.Pints)} pints left)" : "";
-            return $"to pour {name}{left}";
+            string left = keg != null ? Loc.F("   ({0} · {1} pints left)", price, Mathf.FloorToInt(keg.Pints)) : "";
+            return Loc.F("to pour {0}{1}", name, left);
         }
 
         public void Interact(PlayerInteractor interactor) { } // pouring is hold-only

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BarOwner.Bar;
 using BarOwner.Events;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -114,49 +115,49 @@ namespace BarOwner.Customers
         /// <summary>What you say (the button).</summary>
         public static string Label(Ask a, in TalkContext c) => a switch
         {
-            Ask.HowsNight => "How's your night going?",
-            Ask.Opinion => "What do you make of the place?",
-            Ask.Job => c.Student ? "What are you studying?" : c.Retired ? "What did you do before you retired?" : "What do you do for a living?",
-            Ask.Town => "Where are you from?",
-            Ask.Drink => $"How's the {Drinks.Name(c.Drink).ToLowerInvariant()}?",
-            Ask.WithWho => c.Group == GroupKind.Couple ? "Is this your other half?" : "Who are you in with tonight?",
-            Ask.Weekend => "Got anything planned this weekend?",
-            Ask.Regular => c.Regular ? "Good to see you again! How've you been?" : "First time in here?",
-            Ask.Gossip => "Heard any good gossip?",
-            Ask.News => "Anything new with you?",
+            Ask.HowsNight => Loc.T("How's your night going?"),
+            Ask.Opinion => Loc.T("What do you make of the place?"),
+            Ask.Job => c.Student ? Loc.T("What are you studying?") : c.Retired ? Loc.T("What did you do before you retired?") : Loc.T("What do you do for a living?"),
+            Ask.Town => Loc.T("Where are you from?"),
+            Ask.Drink => Loc.F("How's the {0}?", Drinks.Name(c.Drink).ToLowerInvariant()),
+            Ask.WithWho => c.Group == GroupKind.Couple ? Loc.T("Is this your other half?") : Loc.T("Who are you in with tonight?"),
+            Ask.Weekend => Loc.T("Got anything planned this weekend?"),
+            Ask.Regular => c.Regular ? Loc.T("Good to see you again! How've you been?") : Loc.T("First time in here?"),
+            Ask.Gossip => Loc.T("Heard any good gossip?"),
+            Ask.News => Loc.T("Anything new with you?"),
             Ask.Theme => c.Tonight switch
             {
-                ThemeNight.Quiz => "Are you doing the quiz tonight?",
-                ThemeNight.Karaoke => "Going to give us a song tonight?",
-                ThemeNight.LiveMusic => "Here for the band?",
-                ThemeNight.Sports => "Here for the match?",
-                _ => $"Enjoying {ThemeNights.Name(c.Tonight).ToLowerInvariant()}?",
+                ThemeNight.Quiz => Loc.T("Are you doing the quiz tonight?"),
+                ThemeNight.Karaoke => Loc.T("Going to give us a song tonight?"),
+                ThemeNight.LiveMusic => Loc.T("Here for the band?"),
+                ThemeNight.Sports => Loc.T("Here for the match?"),
+                _ => Loc.F("Enjoying {0}?", ThemeNights.Name(c.Tonight).ToLowerInvariant()),
             },
-            Ask.Team => "Who do you support?",
-            Ask.Uni => "How's uni treating you?",
-            Ask.Work => "Good day at the office?",
-            Ask.OldDays => "Been drinking round here long?",
-            Ask.Gym => "Been to the gym today?",
-            Ask.Recommend => "What would make this place better?",
-            Ask.Joke => "Want to hear a joke?",
-            Ask.Dob => "Remind me, what's your date of birth?",
-            Ask.StarSign => "What star sign are you?",
+            Ask.Team => Loc.T("Who do you support?"),
+            Ask.Uni => Loc.T("How's uni treating you?"),
+            Ask.Work => Loc.T("Good day at the office?"),
+            Ask.OldDays => Loc.T("Been drinking round here long?"),
+            Ask.Gym => Loc.T("Been to the gym today?"),
+            Ask.Recommend => Loc.T("What would make this place better?"),
+            Ask.Joke => Loc.T("Want to hear a joke?"),
+            Ask.Dob => Loc.T("Remind me, what's your date of birth?"),
+            Ask.StarSign => Loc.T("What star sign are you?"),
             Ask.Congrats => c.Life switch
             {
-                LifeEvent.Birthday => "Happy birthday!",
-                LifeEvent.Engaged => "Congratulations! Who's the lucky one?",
-                LifeEvent.NewBaby => "Congratulations! Boy or girl?",
-                _ => "Well done you, that's brilliant!",
+                LifeEvent.Birthday => Loc.T("Happy birthday!"),
+                LifeEvent.Engaged => Loc.T("Congratulations! Who's the lucky one?"),
+                LifeEvent.NewBaby => Loc.T("Congratulations! Boy or girl?"),
+                _ => Loc.T("Well done you, that's brilliant!"),
             },
-            Ask.Commiserate => c.Life == LifeEvent.BrokeUp ? "Sorry to hear that. Their loss." : "That's rough. Something'll turn up.",
-            Ask.OnTheHouse => "This one's on the house.",
-            Ask.TeamBanter => $"{c.Team}? They're rubbish!",
+            Ask.Commiserate => c.Life == LifeEvent.BrokeUp ? Loc.T("Sorry to hear that. Their loss.") : Loc.T("That's rough. Something'll turn up."),
+            Ask.OnTheHouse => Loc.T("This one's on the house."),
+            Ask.TeamBanter => Loc.F("{0}? They're rubbish!", c.Team),
             Ask.TeamCheer => $"Up the {c.Team.Split(' ')[1]}!",
-            Ask.Holiday => "Been anywhere nice this year?",
-            Ask.Family => "Got any family round here?",
-            Ask.Telly => "Watching anything good on telly at the moment?",
-            Ask.Music => "What kind of music are you into?",
-            Ask.Kids => "How are the kids?",
+            Ask.Holiday => Loc.T("Been anywhere nice this year?"),
+            Ask.Family => Loc.T("Got any family round here?"),
+            Ask.Telly => Loc.T("Watching anything good on telly at the moment?"),
+            Ask.Music => Loc.T("What kind of music are you into?"),
+            Ask.Kids => Loc.T("How are the kids?"),
             _ => "...",
         };
 
@@ -198,7 +199,7 @@ namespace BarOwner.Customers
                 Ask.Telly => Pick(TellyLines(c)),
                 Ask.Music => Pick(MusicLines(c)),
                 Ask.Gossip => null, // the customer handles these (they need the pub's state)
-                _ => "Eh?",
+                _ => Loc.T("Eh?"),
             };
             return line == null ? null : Fill(line, c);
         }
@@ -211,7 +212,7 @@ namespace BarOwner.Customers
 
         private static readonly string[] Hostile =
         {
-            "What's it got to do with YOU?", "Leave it, landlord.", "Do I look like I want a chat?", "Go and pour something.",
+            Loc.T("What's it got to do with YOU?"), Loc.T("Leave it, landlord."), Loc.T("Do I look like I want a chat?"), Loc.T("Go and pour something."),
         };
 
         private static readonly Dictionary<string, string[]> JobLines = new()
@@ -262,8 +263,8 @@ namespace BarOwner.Customers
 
         private static readonly string[] StudentJobLines =
         {
-            "{subject}. Don't ask me what I'll do with it.", "I'm doing {subject}. Second year. Allegedly.",
-            "{subject} at the uni. My mum thinks I'm in the library right now.", "{subject}. I've got a deadline Friday and I've written the title.",
+            Loc.T("{subject}. Don't ask me what I'll do with it."), Loc.T("I'm doing {subject}. Second year. Allegedly."),
+            Loc.T("{subject} at the uni. My mum thinks I'm in the library right now."), Loc.T("{subject}. I've got a deadline Friday and I've written the title."),
         };
 
         private static readonly Dictionary<string, string> TownQuirks = new()
@@ -293,9 +294,9 @@ namespace BarOwner.Customers
             string quirk = TownQuirks.TryGetValue(c.Id.Town, out var q) ? q : "not a lot.";
             return Random.Range(0, 3) switch
             {
-                0 => $"{c.Id.Town}, born and bred. It's famous for {quirk}",
-                1 => $"{c.Id.Town}. You know what it's known for? {char.ToUpperInvariant(quirk[0])}{quirk.Substring(1)}",
-                _ => c.Type == CustomerType.Pensioner ? $"{c.Id.Town}. Lived there all my life, same street. It's known for {quirk}"
+                0 => Loc.F("{0}, born and bred. It's famous for {1}", c.Id.Town, quirk),
+                1 => Loc.F("{0}. You know what it's known for? {1}{2}", c.Id.Town, char.ToUpperInvariant(quirk[0]), quirk.Substring(1)),
+                _ => c.Type == CustomerType.Pensioner ? Loc.F("{0}. Lived there all my life, same street. It's known for {1}", c.Id.Town, quirk)
                     : $"I'm from {c.Id.Town}. Moved here for work, went back for the {(c.Id.Town == "Wigan" ? "pies" : "family")}.",
             };
         }
@@ -303,39 +304,39 @@ namespace BarOwner.Customers
         private static string DrinkLine(in TalkContext c)
         {
             bool favourite = c.Drink == c.Id.Favourite;
-            if (c.DrinksHad == 0) return "Haven't got one yet! That's sort of your department.";
-            if (c.PriceRatio > 1.3f) return Pick(new[] { "It's good. For what I paid, it should be liquid gold.", "Nice pint. Pricey, mind." });
-            if (c.Sloshed) return "Bes' {drink} I've ever had. Probably. I can't feel my face.";
+            if (c.DrinksHad == 0) return Loc.T("Haven't got one yet! That's sort of your department.");
+            if (c.PriceRatio > 1.3f) return Pick(new[] { Loc.T("It's good. For what I paid, it should be liquid gold."), Loc.T("Nice pint. Pricey, mind.") });
+            if (c.Sloshed) return Loc.T("Bes' {drink} I've ever had. Probably. I can't feel my face.");
             return favourite
-                ? Pick(new[] { "Lovely. {drink}'s my drink, always has been.", "Spot on. You keep a good cellar.", "Cracking. Could drink this all night. Might do." })
-                : Pick(new[] { "Not bad. I'm more of a {fav} person, really.", "It's alright. Wanted a {fav}, but this'll do.", "Good, yeah. Bit of a change for me." });
+                ? Pick(new[] { Loc.T("Lovely. {drink}'s my drink, always has been."), Loc.T("Spot on. You keep a good cellar."), Loc.T("Cracking. Could drink this all night. Might do.") })
+                : Pick(new[] { Loc.T("Not bad. I'm more of a {fav} person, really."), Loc.T("It's alright. Wanted a {fav}, but this'll do."), Loc.T("Good, yeah. Bit of a change for me.") });
         }
 
         private static string WithWhoLine(in TalkContext c)
         {
-            if (c.Mates == null || c.Mates.Length == 0) return "Just me tonight. Bit of peace.";
+            if (c.Mates == null || c.Mates.Length == 0) return Loc.T("Just me tonight. Bit of peace.");
             if (c.Group == GroupKind.Couple)
-                return Pick(new[] { "This is {partner}. We've been together eleven years. Feels like twenty.", "Yeah, that's {partner}. Date night. Very romantic, a pub on a weeknight.", "{partner}, yeah. They chose here, so if it's rubbish, blame them." });
+                return Pick(new[] { Loc.T("This is {partner}. We've been together eleven years. Feels like twenty."), Loc.T("Yeah, that's {partner}. Date night. Very romantic, a pub on a weeknight."), Loc.T("{partner}, yeah. They chose here, so if it's rubbish, blame them.") });
             string names = c.Mates.Length == 1 ? c.Mates[0] : string.Join(", ", c.Mates, 0, c.Mates.Length - 1) + " and " + c.Mates[c.Mates.Length - 1];
             return c.Type switch
             {
-                CustomerType.Lad => $"The lads! {names}. We've known each other since primary.",
-                CustomerType.Student => $"{names}. We live together. Send help.",
-                CustomerType.OfficeWorker => $"Work lot. {names}. Leaving do, sort of. Nobody's actually leaving.",
-                CustomerType.Pensioner => $"{names}. We've been coming in together forty years.",
-                CustomerType.SportsFan => $"{names}. Same seats at the match for fifteen years.",
-                _ => $"{names}. Usual crowd.",
+                CustomerType.Lad => Loc.F("The lads! {0}. We've known each other since primary.", names),
+                CustomerType.Student => Loc.F("{0}. We live together. Send help.", names),
+                CustomerType.OfficeWorker => Loc.F("Work lot. {0}. Leaving do, sort of. Nobody's actually leaving.", names),
+                CustomerType.Pensioner => Loc.F("{0}. We've been coming in together forty years.", names),
+                CustomerType.SportsFan => Loc.F("{0}. Same seats at the match for fifteen years.", names),
+                _ => Loc.F("{0}. Usual crowd.", names),
             };
         }
 
         private static string[] Weekend(in TalkContext c) => c.Type switch
         {
-            CustomerType.Student => new[] { "Weekend? It's always the weekend.", "House party Saturday. You should come. Actually, don't." },
-            CustomerType.Lad => new[] { "Five-a-side Sunday, then a roast, then sleep.", "Stag do in Newcastle. Pray for me." },
-            CustomerType.OfficeWorker => new[] { "Absolutely nothing. That's the plan. Nothing.", "Kids' birthday party. Thirty six-year-olds and a bouncy castle." },
-            CustomerType.Pensioner => new[] { "Grandkids are coming round. I'll need a lie down after.", "Car boot Sunday. I'll find something I don't need." },
-            CustomerType.SportsFan => new[] { "Away day. Coach leaves at seven. In the morning!", "Match, pub, match on telly, pub. Perfect." },
-            _ => new[] { "Garden centre. Living on the edge.", "Decorating the back bedroom. Third weekend in a row.", "Car boot Sunday morning. Then here." },
+            CustomerType.Student => new[] { Loc.T("Weekend? It's always the weekend."), Loc.T("House party Saturday. You should come. Actually, don't.") },
+            CustomerType.Lad => new[] { Loc.T("Five-a-side Sunday, then a roast, then sleep."), Loc.T("Stag do in Newcastle. Pray for me.") },
+            CustomerType.OfficeWorker => new[] { Loc.T("Absolutely nothing. That's the plan. Nothing."), Loc.T("Kids' birthday party. Thirty six-year-olds and a bouncy castle.") },
+            CustomerType.Pensioner => new[] { Loc.T("Grandkids are coming round. I'll need a lie down after."), Loc.T("Car boot Sunday. I'll find something I don't need.") },
+            CustomerType.SportsFan => new[] { Loc.T("Away day. Coach leaves at seven. In the morning!"), Loc.T("Match, pub, match on telly, pub. Perfect.") },
+            _ => new[] { Loc.T("Garden centre. Living on the edge."), Loc.T("Decorating the back bedroom. Third weekend in a row."), Loc.T("Car boot Sunday morning. Then here.") },
         };
 
         private static string RegularLine(in TalkContext c)
@@ -343,11 +344,11 @@ namespace BarOwner.Customers
             if (c.Regular)
                 return c.Visits switch
                 {
-                    > 15 => "Same as always! This is my second living room, this.",
-                    > 6 => "Not bad, ta. Can't keep away, can I?",
-                    _ => "Good, ta! Told a few people about this place, you know.",
+                    > 15 => Loc.T("Same as always! This is my second living room, this."),
+                    > 6 => Loc.T("Not bad, ta. Can't keep away, can I?"),
+                    _ => Loc.T("Good, ta! Told a few people about this place, you know."),
                 };
-            return c.Visits > 0 ? "Been in once or twice. It's grown on me." : Pick(new[] { "First time! Walked past loads, thought I'd try it.", "First time, yeah. A mate said it's alright.", "First time. Had to get out of the house." });
+            return c.Visits > 0 ? Loc.T("Been in once or twice. It's grown on me.") : Pick(new[] { Loc.T("First time! Walked past loads, thought I'd try it."), Loc.T("First time, yeah. A mate said it's alright."), Loc.T("First time. Had to get out of the house.") });
         }
 
         private static string NewsLine(in TalkContext c, List<Ask> followUps)
@@ -355,14 +356,14 @@ namespace BarOwner.Customers
             switch (c.Life)
             {
                 case LifeEvent.Birthday: followUps?.Add(Ask.Congrats); followUps?.Add(Ask.OnTheHouse); return "It's my birthday this week! {age} and still going.".Replace("{age}", c.Id.Age.ToString());
-                case LifeEvent.Engaged: followUps?.Add(Ask.Congrats); followUps?.Add(Ask.OnTheHouse); return "I've only gone and got engaged!";
-                case LifeEvent.NewBaby: followUps?.Add(Ask.Congrats); return "I'm a parent! Haven't slept in a week. This pint is medicinal.";
-                case LifeEvent.Promotion: followUps?.Add(Ask.Congrats); return "Got promoted! More money, more meetings.";
-                case LifeEvent.NewJob: followUps?.Add(Ask.Congrats); return "Started a new job Monday. So far so good.";
-                case LifeEvent.BrokeUp: followUps?.Add(Ask.Commiserate); followUps?.Add(Ask.OnTheHouse); return "Got dumped. Over text. Who does that?";
-                case LifeEvent.LostJob: followUps?.Add(Ask.Commiserate); followUps?.Add(Ask.OnTheHouse); return "Lost my job. They 'restructured'. That's what they call it.";
+                case LifeEvent.Engaged: followUps?.Add(Ask.Congrats); followUps?.Add(Ask.OnTheHouse); return Loc.T("I've only gone and got engaged!");
+                case LifeEvent.NewBaby: followUps?.Add(Ask.Congrats); return Loc.T("I'm a parent! Haven't slept in a week. This pint is medicinal.");
+                case LifeEvent.Promotion: followUps?.Add(Ask.Congrats); return Loc.T("Got promoted! More money, more meetings.");
+                case LifeEvent.NewJob: followUps?.Add(Ask.Congrats); return Loc.T("Started a new job Monday. So far so good.");
+                case LifeEvent.BrokeUp: followUps?.Add(Ask.Commiserate); followUps?.Add(Ask.OnTheHouse); return Loc.T("Got dumped. Over text. Who does that?");
+                case LifeEvent.LostJob: followUps?.Add(Ask.Commiserate); followUps?.Add(Ask.OnTheHouse); return Loc.T("Lost my job. They 'restructured'. That's what they call it.");
                 default:
-                    return Pick(new[] { "Not really. Same old, same old.", "Nothing much. Boiler packed in. That's my news.", "Not a lot. Got a new phone. Can't work it.", "Nah. Quiet life, me." });
+                    return Pick(new[] { Loc.T("Not really. Same old, same old."), Loc.T("Nothing much. Boiler packed in. That's my news."), Loc.T("Not a lot. Got a new phone. Can't work it."), Loc.T("Nah. Quiet life, me.") });
             }
         }
 
@@ -378,11 +379,11 @@ namespace BarOwner.Customers
             };
             return c.Tonight switch
             {
-                ThemeNight.Quiz => keen ? "Course! We're going to win. We always say that." : "Me? I don't know anything. I'm here for the beer.",
-                ThemeNight.Karaoke => keen ? (c.Drunk > 0.4f ? "Two more pints and I'm doing Bohemian Rhapsody. All of it." : "Maybe. Need some Dutch courage first.") : "Absolutely not. Nobody needs to hear that.",
-                ThemeNight.LiveMusic => keen ? "Yeah! Heard they're good. I'll be at the front." : "Bit loud for me, but go on, it's nice to have it.",
-                ThemeNight.Sports => keen ? "Wouldn't miss it. Big one tonight." : "Not really my thing. They've got the telly on loud, haven't they?",
-                _ => keen ? "Yeah, it's a laugh!" : "It's alright. Bit much for me.",
+                ThemeNight.Quiz => keen ? Loc.T("Course! We're going to win. We always say that.") : Loc.T("Me? I don't know anything. I'm here for the beer."),
+                ThemeNight.Karaoke => keen ? (c.Drunk > 0.4f ? Loc.T("Two more pints and I'm doing Bohemian Rhapsody. All of it.") : Loc.T("Maybe. Need some Dutch courage first.")) : Loc.T("Absolutely not. Nobody needs to hear that."),
+                ThemeNight.LiveMusic => keen ? Loc.T("Yeah! Heard they're good. I'll be at the front.") : Loc.T("Bit loud for me, but go on, it's nice to have it."),
+                ThemeNight.Sports => keen ? Loc.T("Wouldn't miss it. Big one tonight.") : Loc.T("Not really my thing. They've got the telly on loud, haven't they?"),
+                _ => keen ? Loc.T("Yeah, it's a laugh!") : Loc.T("It's alright. Bit much for me."),
             };
         }
 
@@ -393,76 +394,76 @@ namespace BarOwner.Customers
                 followUps?.Add(Ask.TeamBanter);
                 followUps?.Add(Ask.TeamCheer);
                 return c.Type == CustomerType.SportsFan
-                    ? Pick(new[] { "{team}. Through thick and thin. Mostly thin.", "{team}, till I die. Which might be soon, the way they're playing.", "{team}. Season ticket, same seat, twenty years." })
-                    : Pick(new[] { "{team}, obviously.", "{team}. Don't start.", "{team}. We're due a good season. We've been due one since I was born." });
+                    ? Pick(new[] { Loc.T("{team}. Through thick and thin. Mostly thin."), Loc.T("{team}, till I die. Which might be soon, the way they're playing."), Loc.T("{team}. Season ticket, same seat, twenty years.") })
+                    : Pick(new[] { Loc.T("{team}, obviously."), Loc.T("{team}. Don't start."), Loc.T("{team}. We're due a good season. We've been due one since I was born.") });
             }
-            return Pick(new[] { "I don't really follow football. Is that allowed in here?", "Nobody. I like the cricket, if that counts.", "My husband's {team}. I support whoever's beating them." });
+            return Pick(new[] { Loc.T("I don't really follow football. Is that allowed in here?"), Loc.T("Nobody. I like the cricket, if that counts."), Loc.T("My husband's {team}. I support whoever's beating them.") });
         }
 
         private static string BanterLine(in TalkContext c, ref float mood)
         {
             bool takesIt = c.Type == CustomerType.Lad || c.Drunk > 0.4f || Chance(0.4f);
             mood = takesIt ? 0.02f : -0.04f;
-            return takesIt ? Pick(new[] { "Ha! Says you. Who do YOU support? Thought so.", "Cheeky. You're barred from my Christmas card list.", "Oi! I'll remember that next time I'm buying." })
-                : Pick(new[] { "Steady on. That's personal, that.", "Wow. Some things you don't joke about.", "Right. I'm drinking up, then." });
+            return takesIt ? Pick(new[] { Loc.T("Ha! Says you. Who do YOU support? Thought so."), Loc.T("Cheeky. You're barred from my Christmas card list."), Loc.T("Oi! I'll remember that next time I'm buying.") })
+                : Pick(new[] { Loc.T("Steady on. That's personal, that."), Loc.T("Wow. Some things you don't joke about."), Loc.T("Right. I'm drinking up, then.") });
         }
 
         private static string CheerLine(in TalkContext c, ref float mood)
         {
             mood = 0.05f;
-            return Pick(new[] { "YES! Finally, a landlord with taste!", "Up the {team}! Get this man a pint! Oh wait.", "That's why I drink here. Proper pub, this." });
+            return Pick(new[] { Loc.T("YES! Finally, a landlord with taste!"), Loc.T("Up the {team}! Get this man a pint! Oh wait."), Loc.T("That's why I drink here. Proper pub, this.") });
         }
 
         private static readonly string[] UniLines =
         {
-            "{subject}'s fine. It's the 9ams that'll kill me.", "Loving it. Not the work, obviously. The rest of it.",
-            "Got my results back. Let's just say this pint's a commiseration.", "Skint. Absolutely skint. My loan's gone on rent and this.",
-            "Good! I've joined four societies and been to none of them.",
+            Loc.T("{subject}'s fine. It's the 9ams that'll kill me."), Loc.T("Loving it. Not the work, obviously. The rest of it."),
+            Loc.T("Got my results back. Let's just say this pint's a commiseration."), Loc.T("Skint. Absolutely skint. My loan's gone on rent and this."),
+            Loc.T("Good! I've joined four societies and been to none of them."),
         };
 
         private static readonly string[] WorkLines =
         {
-            "Seven meetings. Seven. Could've all been emails.", "My boss called me 'a team player'. I think that was an insult.",
-            "Spent the afternoon fixing the printer. I'm in finance.", "Good actually! Closed a big deal. These are on expenses. Kidding. Probably.",
-            "Someone microwaved fish in the office again. War has been declared.",
+            Loc.T("Seven meetings. Seven. Could've all been emails."), Loc.T("My boss called me 'a team player'. I think that was an insult."),
+            Loc.T("Spent the afternoon fixing the printer. I'm in finance."), Loc.T("Good actually! Closed a big deal. These are on expenses. Kidding. Probably."),
+            Loc.T("Someone microwaved fish in the office again. War has been declared."),
         };
 
         private static readonly string[] OldDaysLines =
         {
-            "Since before you were born, love. This was a Boddingtons pub back then.", "Forty years. I met my wife at that bar. Different carpet.",
-            "Used to be five pubs on this street. You're the last one. Don't you dare close.", "Long enough to remember when you could smoke in here. Horrible, really. Miss it.",
-            "My dad brought me in for my first pint. Sat right over there.",
+            Loc.T("Since before you were born, love. This was a Boddingtons pub back then."), Loc.T("Forty years. I met my wife at that bar. Different carpet."),
+            Loc.T("Used to be five pubs on this street. You're the last one. Don't you dare close."), Loc.T("Long enough to remember when you could smoke in here. Horrible, really. Miss it."),
+            Loc.T("My dad brought me in for my first pint. Sat right over there."),
         };
 
         private static readonly string[] GymLines =
         {
-            "Leg day. I can't feel anything below the waist. Pint's for recovery.", "Course. Pint's basically a protein shake, isn't it?",
-            "Was going to. Came here instead. Tomorrow. Definitely tomorrow.", "Every day, mate. Look at these. Go on, look.",
+            Loc.T("Leg day. I can't feel anything below the waist. Pint's for recovery."), Loc.T("Course. Pint's basically a protein shake, isn't it?"),
+            Loc.T("Was going to. Came here instead. Tomorrow. Definitely tomorrow."), Loc.T("Every day, mate. Look at these. Go on, look."),
         };
 
         private static string RecommendLine(in TalkContext c)
         {
             var ideas = new List<string>();
-            if (!c.HasKitchen) ideas.Add("Food. A bit of food. Chips, even. I'd stay longer.");
-            if (!c.HasPool && c.Type is CustomerType.Lad or CustomerType.Student) ideas.Add("Get a pool table in. Lads'd be in every night.");
-            if (!c.HasDarts && c.Type is CustomerType.Local or CustomerType.Pensioner or CustomerType.SportsFan) ideas.Add("A dartboard. Every proper pub has a dartboard.");
-            if (!c.HasTelly && c.Type == CustomerType.SportsFan) ideas.Add("A big telly for the football. That's all I ask.");
-            if (!c.HasJukebox && c.Type is CustomerType.Student or CustomerType.Local) ideas.Add("A jukebox! Let us pick the music.");
-            if (c.PriceRatio > 1.25f) ideas.Add("Knock a bit off the pints and you'd be packed out.");
-            if (c.Crowd >= c.Capacity - 1) ideas.Add("More room! You can't move in here.");
-            if (c.Tonight == ThemeNight.None && c.WhatsOn == null) ideas.Add("Put a quiz on. Everyone loves a quiz night.");
+            if (!c.HasKitchen) ideas.Add(Loc.T("Food. A bit of food. Chips, even. I'd stay longer."));
+            if (!c.HasPool && c.Type is CustomerType.Lad or CustomerType.Student) ideas.Add(Loc.T("Get a pool table in. Lads'd be in every night."));
+            if (!c.HasDarts && c.Type is CustomerType.Local or CustomerType.Pensioner or CustomerType.SportsFan) ideas.Add(Loc.T("A dartboard. Every proper pub has a dartboard."));
+            if (!c.HasTelly && c.Type == CustomerType.SportsFan) ideas.Add(Loc.T("A big telly for the football. That's all I ask."));
+            if (!c.HasJukebox && c.Type is CustomerType.Student or CustomerType.Local) ideas.Add(Loc.T("A jukebox! Let us pick the music."));
+            if (c.PriceRatio > 1.25f) ideas.Add(Loc.T("Knock a bit off the pints and you'd be packed out."));
+            if (c.Crowd >= c.Capacity - 1) ideas.Add(Loc.T("More room! You can't move in here."));
+            if (c.Tonight == ThemeNight.None && c.WhatsOn == null) ideas.Add(Loc.T("Put a quiz on. Everyone loves a quiz night."));
             if (c.Gripe != null) ideas.Add($"Honestly? Sort out the {c.Gripe.Replace("I ", "")} and you're golden.");
-            if (ideas.Count == 0) ideas.Add("Nothing! Don't change a thing. I mean it.");
+            if (ideas.Count == 0) ideas.Add(Loc.T("Nothing! Don't change a thing. I mean it."));
             return Pick(ideas);
         }
 
         private static readonly (string joke, string laugh, string groan)[] Jokes =
         {
-            ("A horse walks into a bar. I say, why the long face?", "HA! Never heard that one!", "...I've heard that one. Every pub, every landlord."),
-            ("I used to be addicted to the hokey cokey. But I turned myself around.", "Ha! That's terrible! Brilliant!", "Oh no. No, no, no."),
-            ("A skeleton walks into a pub. Orders a pint and a mop.", "Pfft! A MOP! Love it.", "Took me a minute. Still not funny."),
-            ("Two aerials got married. Ceremony was rubbish, but the reception was brilliant.", "Ha! Reception! I'm stealing that.", "Did you get that off a cracker?"),
-            ("What do you call a fish with no eyes? A fsh.", "A FSH! *wheezes*", "That's a children's joke."),
+            (Loc.T("A horse walks into a bar. I say, why the long face?"), Loc.T("HA! Never heard that one!"), Loc.T("...I've heard that one. Every pub, every landlord.")),
+            (Loc.T("I used to be addicted to the hokey cokey. But I turned myself around."), Loc.T("Ha! That's terrible! Brilliant!"), Loc.T("Oh no. No, no, no.")),
+            (Loc.T("A skeleton walks into a pub. Orders a pint and a mop."), Loc.T("Pfft! A MOP! Love it."), Loc.T("Took me a minute. Still not funny.")),
+            (Loc.T("Two aerials got married. Ceremony was rubbish, but the reception was brilliant."), Loc.T("Ha! Reception! I'm stealing that."), Loc.T("Did you get that off a cracker?")),
+            (Loc.T("What do you call a fish with no eyes? A fsh."), Loc.T("A FSH! *wheezes*"), Loc.T("That's a children's joke.")),
         };
 
         private static string JokeLine(in TalkContext c, ref float mood)
@@ -470,7 +471,7 @@ namespace BarOwner.Customers
             var j = Pick(Jokes);
             bool laughs = c.Drunk > 0.35f || c.Type is CustomerType.Lad or CustomerType.Pensioner || Chance(0.45f);
             mood = laughs ? 0.04f : -0.01f;
-            return laughs ? $"<i>You: \"{j.joke}\"</i>\n{j.laugh}" : $"<i>You: \"{j.joke}\"</i>\n{j.groan}";
+            return laughs ? Loc.F("<i>You: \"{0}\"</i>\n{1}", j.joke, j.laugh) : Loc.F("<i>You: \"{0}\"</i>\n{1}", j.joke, j.groan);
         }
 
         /// <summary>A fake licence holder might not know their own (card's) birthday.</summary>
@@ -478,21 +479,21 @@ namespace BarOwner.Customers
         {
             string real = $"{c.Id.BirthDay} {MonthNames[c.Id.BirthMonth - 1]} {c.Id.BirthYear}";
             if (!c.Id.IsFake)
-                return Pick(new[] { $"{real}. Why, are you getting me a card?", $"{real}. It's on the licence, look.", c.Id.CardAge > 40 ? $"{real}. Thanks for thinking I look young enough to ask!" : $"{real}." });
+                return Pick(new[] { Loc.F("{0}. Why, are you getting me a card?", real), Loc.F("{0}. It's on the licence, look.", real), c.Id.CardAge > 40 ? Loc.F("{0}. Thanks for thinking I look young enough to ask!", real) : $"{real}." });
             // They've learnt the card... or not.
             if (Chance(0.55f))
             {
                 int wrongYear = c.Id.BirthYear + (Chance(0.5f) ? 1 : 2);
-                return Pick(new[] { $"Er... {c.Id.BirthDay} {MonthNames[c.Id.BirthMonth - 1]}... {wrongYear}. No! {c.Id.BirthYear}. Sorry, long day.", $"It's, um... the {c.Id.BirthDay}th. Of... {MonthNames[(c.Id.BirthMonth + 2) % 12]}. Yeah.", "Why do you need to know that? It's on the card. Just read the card." });
+                return Pick(new[] { Loc.F("Er... {0} {1}... {2}. No! {3}. Sorry, long day.", c.Id.BirthDay, MonthNames[c.Id.BirthMonth - 1], wrongYear, c.Id.BirthYear), Loc.F("It's, um... the {0}th. Of... {1}. Yeah.", c.Id.BirthDay, MonthNames[(c.Id.BirthMonth + 2) % 12]), Loc.T("Why do you need to know that? It's on the card. Just read the card.") });
             }
-            return $"{real}. *too quickly*";
+            return Loc.F("{0}. *too quickly*", real);
         }
 
         private static string StarSignLine(in TalkContext c)
         {
             string sign = StarSign(c.Id.BirthDay, c.Id.BirthMonth);
-            if (c.Id.IsFake && Chance(0.6f)) return Pick(new[] { "Star sign? Er... Leo? Is that one?", "I don't really do star signs. Next question.", $"{StarSign(c.Id.BirthDay, (c.Id.BirthMonth % 12) + 1)}. I think." });
-            return c.Type == CustomerType.Student || Chance(0.4f) ? $"{sign}! Which explains a LOT about me." : $"{sign}, apparently. Don't believe in it, mind.";
+            if (c.Id.IsFake && Chance(0.6f)) return Pick(new[] { Loc.T("Star sign? Er... Leo? Is that one?"), Loc.T("I don't really do star signs. Next question."), Loc.F("{0}. I think.", StarSign(c.Id.BirthDay, (c.Id.BirthMonth % 12) + 1)) });
+            return c.Type == CustomerType.Student || Chance(0.4f) ? Loc.F("{0}! Which explains a LOT about me.", sign) : Loc.F("{0}, apparently. Don't believe in it, mind.", sign);
         }
 
         private static string CongratsLine(in TalkContext c, ref float mood, List<Ask> followUps)
@@ -501,11 +502,11 @@ namespace BarOwner.Customers
             if (c.Life == LifeEvent.Birthday) followUps?.Add(Ask.OnTheHouse);
             return c.Life switch
             {
-                LifeEvent.Birthday => "Thank you! Don't tell anyone, they'll make me do a shot.",
-                LifeEvent.Engaged => c.Partner != null ? "{partner}! Right there! Look at them pretending not to listen." : "Thank you! Wedding's next summer. You're invited. Maybe.",
-                LifeEvent.NewBaby => Pick(new[] { "A girl! Seven pounds two. Want to see four hundred photos?", "A little boy! Looks just like my dad. Bald and shouty." }),
-                LifeEvent.Promotion => "Ta! First thing I did was book a holiday.",
-                _ => "Thanks! Means a lot, that.",
+                LifeEvent.Birthday => Loc.T("Thank you! Don't tell anyone, they'll make me do a shot."),
+                LifeEvent.Engaged => c.Partner != null ? Loc.T("{partner}! Right there! Look at them pretending not to listen.") : Loc.T("Thank you! Wedding's next summer. You're invited. Maybe."),
+                LifeEvent.NewBaby => Pick(new[] { Loc.T("A girl! Seven pounds two. Want to see four hundred photos?"), Loc.T("A little boy! Looks just like my dad. Bald and shouty.") }),
+                LifeEvent.Promotion => Loc.T("Ta! First thing I did was book a holiday."),
+                _ => Loc.T("Thanks! Means a lot, that."),
             };
         }
 
@@ -514,8 +515,8 @@ namespace BarOwner.Customers
             mood = 0.07f;
             followUps?.Add(Ask.OnTheHouse);
             return c.Life == LifeEvent.BrokeUp
-                ? Pick(new[] { "Thanks. Yeah. Their loss. Their massive loss.", "Cheers. I'm fine. Totally fine. Can I have another?" })
-                : Pick(new[] { "Ta. Something'll come up. It always does round here.", "Thanks. Bit of a shock. Pint helps." });
+                ? Pick(new[] { Loc.T("Thanks. Yeah. Their loss. Their massive loss."), Loc.T("Cheers. I'm fine. Totally fine. Can I have another?") })
+                : Pick(new[] { Loc.T("Ta. Something'll come up. It always does round here."), Loc.T("Thanks. Bit of a shock. Pint helps.") });
         }
 
         private static string OnTheHouseLine(in TalkContext c, ref float mood)
@@ -523,47 +524,47 @@ namespace BarOwner.Customers
             mood = 0.14f;
             return c.Life switch
             {
-                LifeEvent.Birthday => "Aw, you're a star! Best landlord in {town}, that.",
-                LifeEvent.BrokeUp or LifeEvent.LostJob => "You didn't have to do that. Thank you. Really.",
-                _ => "Get in! Cheers, landlord!",
+                LifeEvent.Birthday => Loc.T("Aw, you're a star! Best landlord in {town}, that."),
+                LifeEvent.BrokeUp or LifeEvent.LostJob => Loc.T("You didn't have to do that. Thank you. Really."),
+                _ => Loc.T("Get in! Cheers, landlord!"),
             };
         }
 
         private static string[] HolidayLines(in TalkContext c) => c.Type switch
         {
-            CustomerType.Pensioner => new[] { "Llandudno. Same caravan every year since 1974.", "Cruise round the Med with the wife. Ate my body weight." },
-            CustomerType.Student => new[] { "Interrailing. Saw eleven countries. Remember three.", "Holiday? On my loan? Blackpool for a night." },
-            CustomerType.Lad => new[] { "Magaluf with the lads. What happens there stays there.", "Ibiza. Came back needing a holiday." },
-            CustomerType.OfficeWorker => new[] { "Two weeks in Portugal. Checked my emails every day. Hate myself.", "Lake District. It rained. It's always raining." },
-            _ => new[] { "Tenerife. Lovely. Burnt to a crisp on day one.", "Skegness. Don't knock it.", "Nowhere. Spent it painting the fence." },
+            CustomerType.Pensioner => new[] { Loc.T("Llandudno. Same caravan every year since 1974."), Loc.T("Cruise round the Med with the wife. Ate my body weight.") },
+            CustomerType.Student => new[] { Loc.T("Interrailing. Saw eleven countries. Remember three."), Loc.T("Holiday? On my loan? Blackpool for a night.") },
+            CustomerType.Lad => new[] { Loc.T("Magaluf with the lads. What happens there stays there."), Loc.T("Ibiza. Came back needing a holiday.") },
+            CustomerType.OfficeWorker => new[] { Loc.T("Two weeks in Portugal. Checked my emails every day. Hate myself."), Loc.T("Lake District. It rained. It's always raining.") },
+            _ => new[] { Loc.T("Tenerife. Lovely. Burnt to a crisp on day one."), Loc.T("Skegness. Don't knock it."), Loc.T("Nowhere. Spent it painting the fence.") },
         };
 
         private static string FamilyLine(in TalkContext c, List<Ask> followUps)
         {
             bool kids = c.Id.Age > 30 && c.Type != CustomerType.Lad && (c.Seed & 3) != 0;
             if (kids) followUps?.Add(Ask.Kids);
-            if (c.Type == CustomerType.Pensioner) return "Two kids, five grandkids, one great-grandkid on the way. Christmas is chaos.";
-            return kids ? Pick(new[] { "Two kids. Teenagers. That's why I'm in here.", "A little one at home. Grandma's babysitting. Freedom!" })
-                : Pick(new[] { "Mum and dad are in {town} still. I ring on a Sunday.", "Big family. Six of us. Our mam's a saint." });
+            if (c.Type == CustomerType.Pensioner) return Loc.T("Two kids, five grandkids, one great-grandkid on the way. Christmas is chaos.");
+            return kids ? Pick(new[] { Loc.T("Two kids. Teenagers. That's why I'm in here."), Loc.T("A little one at home. Grandma's babysitting. Freedom!") })
+                : Pick(new[] { Loc.T("Mum and dad are in {town} still. I ring on a Sunday."), Loc.T("Big family. Six of us. Our mam's a saint.") });
         }
 
         private static readonly string[] KidsLines =
         {
-            "Expensive. Loud. Brilliant. In that order.", "Eldest wants a phone. She's seven.", "Driving me round the bend. Love 'em, mind.",
+            Loc.T("Expensive. Loud. Brilliant. In that order."), Loc.T("Eldest wants a phone. She's seven."), Loc.T("Driving me round the bend. Love 'em, mind."),
         };
 
         private static string[] TellyLines(in TalkContext c) => c.Type switch
         {
-            CustomerType.Pensioner => new[] { "Countdown. Always Countdown.", "Those detective things on a Sunday night. I always guess it." },
-            CustomerType.Student => new[] { "Telly? I watch everything on my phone.", "Some dating show. It's awful. I've watched the whole series." },
-            _ => new[] { "Bake Off. Don't judge me.", "Nothing. There's never anything on. Two hundred channels.", "Whatever the missus puts on." },
+            CustomerType.Pensioner => new[] { Loc.T("Countdown. Always Countdown."), Loc.T("Those detective things on a Sunday night. I always guess it.") },
+            CustomerType.Student => new[] { Loc.T("Telly? I watch everything on my phone."), Loc.T("Some dating show. It's awful. I've watched the whole series.") },
+            _ => new[] { Loc.T("Bake Off. Don't judge me."), Loc.T("Nothing. There's never anything on. Two hundred channels."), Loc.T("Whatever the missus puts on.") },
         };
 
         private static string[] MusicLines(in TalkContext c) => c.Type switch
         {
-            CustomerType.Student => new[] { "Bit of everything. Except whatever you've got on.", "Indie. Manchester bands, obviously." },
-            CustomerType.Lad => new[] { "Proper anthems. Oasis, Stone Roses.", "Dance music. Gets you going." },
-            _ => new[] { "Northern Soul. Wigan Casino, all-nighters. Them were the days.", "Eighties. Nothing good since the eighties." },
+            CustomerType.Student => new[] { Loc.T("Bit of everything. Except whatever you've got on."), Loc.T("Indie. Manchester bands, obviously.") },
+            CustomerType.Lad => new[] { Loc.T("Proper anthems. Oasis, Stone Roses."), Loc.T("Dance music. Gets you going.") },
+            _ => new[] { Loc.T("Northern Soul. Wigan Casino, all-nighters. Them were the days."), Loc.T("Eighties. Nothing good since the eighties.") },
         };
 
         // ================================================================ what their mates chip in with
@@ -573,17 +574,17 @@ namespace BarOwner.Customers
             string them = main.First;
             string line = a switch
             {
-                Ask.Job => Pick(new[] { $"Don't let {them} fool you, they're rubbish at it.", $"Best {main.Id.Job.ToLowerInvariant()} in {main.Id.Town}, to be fair.", $"Ask {them} about the time they got locked in at work." }),
-                Ask.Town => Pick(new[] { $"Don't get {them} started on {main.Id.Town}.", $"{main.Id.Town}? Couldn't pay me to live there." }),
-                Ask.WithWho => partner ? Pick(new[] { "Eleven years! Feels like twenty for me too.", $"Hiya! Ignore {them}, they're in a mood." }) : Pick(new[] { $"Alright! Yeah, we're stuck with {them}.", "That's me! The good-looking one." }),
-                Ask.Team => Pick(new[] { $"Don't listen to {them}. Glory hunter.", "Here we go. Twenty minutes on football incoming." }),
-                Ask.Theme => Pick(new[] { $"{them}'s been talking about it all week.", "I'm only here for the beer, me." }),
-                Ask.News => main.Life != LifeEvent.None ? Pick(new[] { "Tell them! Tell them properly!", "We're celebrating. Well, commiserating. Both." }) : Pick(new[] { $"{them}'s never got any news.", "Boring, isn't it, our {them}?" }),
-                Ask.Joke => Pick(new[] { "Oh no. Not another one.", "That's actually quite good, that.", "I'm telling that to my nan." }),
-                Ask.Weekend => Pick(new[] { $"Liar. {them}'ll be in here.", "And I'm coming, apparently." }),
-                Ask.Opinion => Pick(new[] { "It's alright, this. Better than the one by the station.", "Toilets could be cleaner. Just saying." }),
-                Ask.OnTheHouse => Pick(new[] { "Hang on, where's mine?!", "Oi! I'm next, right?" }),
-                Ask.Dob => main.Id.IsFake ? Pick(new[] { $"*nudges {them}*", "Ha... yeah... what they said." }) : "Showing their age, that.",
+                Ask.Job => Pick(new[] { Loc.F("Don't let {0} fool you, they're rubbish at it.", them), Loc.F("Best {0} in {1}, to be fair.", main.Id.Job.ToLowerInvariant(), main.Id.Town), Loc.F("Ask {0} about the time they got locked in at work.", them) }),
+                Ask.Town => Pick(new[] { Loc.F("Don't get {0} started on {1}.", them, main.Id.Town), Loc.F("{0}? Couldn't pay me to live there.", main.Id.Town) }),
+                Ask.WithWho => partner ? Pick(new[] { Loc.T("Eleven years! Feels like twenty for me too."), Loc.F("Hiya! Ignore {0}, they're in a mood.", them) }) : Pick(new[] { Loc.F("Alright! Yeah, we're stuck with {0}.", them), Loc.T("That's me! The good-looking one.") }),
+                Ask.Team => Pick(new[] { Loc.F("Don't listen to {0}. Glory hunter.", them), Loc.T("Here we go. Twenty minutes on football incoming.") }),
+                Ask.Theme => Pick(new[] { Loc.F("{0}'s been talking about it all week.", them), Loc.T("I'm only here for the beer, me.") }),
+                Ask.News => main.Life != LifeEvent.None ? Pick(new[] { Loc.T("Tell them! Tell them properly!"), Loc.T("We're celebrating. Well, commiserating. Both.") }) : Pick(new[] { Loc.F("{0}'s never got any news.", them), Loc.T("Boring, isn't it, our {them}?") }),
+                Ask.Joke => Pick(new[] { Loc.T("Oh no. Not another one."), Loc.T("That's actually quite good, that."), Loc.T("I'm telling that to my nan.") }),
+                Ask.Weekend => Pick(new[] { Loc.F("Liar. {0}'ll be in here.", them), Loc.T("And I'm coming, apparently.") }),
+                Ask.Opinion => Pick(new[] { Loc.T("It's alright, this. Better than the one by the station."), Loc.T("Toilets could be cleaner. Just saying.") }),
+                Ask.OnTheHouse => Pick(new[] { Loc.T("Hang on, where's mine?!"), Loc.T("Oi! I'm next, right?") }),
+                Ask.Dob => main.Id.IsFake ? Pick(new[] { Loc.F("*nudges {0}*", them), Loc.T("Ha... yeah... what they said.") }) : Loc.T("Showing their age, that."),
                 _ => null,
             };
             if (line == null) return null;
@@ -624,56 +625,56 @@ namespace BarOwner.Customers
 
         public static string Question(TheirAsk q, in TalkContext c) => q switch
         {
-            TheirAsk.HowLong => "How long have you had this place, then?",
-            TheirAsk.Trouble => "Get much trouble in here?",
-            TheirAsk.BestPint => "What's the best thing you've got on?",
-            TheirAsk.Food => "Do you do food?",
-            TheirAsk.WhatsOn => "Got anything on this week?",
-            TheirAsk.Busy => c.Crowd >= c.Capacity * 0.7f ? "Is it always this rammed?" : "Is it always this quiet?",
-            TheirAsk.Hiring => "Are you hiring, by any chance?",
-            TheirAsk.BuyYouOne => "Can I get you one, landlord?",
-            TheirAsk.PricesSteep => $"Bit steep, isn't it, {Money.Format(c.PintPence)} a pint?",
-            TheirAsk.AreYouLandlord => "Are you the landlord?",
-            TheirAsk.SeeingAnyone => "So... are you seeing anyone?",
-            TheirAsk.TextEx => "Should I text them? My ex? Be honest.",
-            TheirAsk.Football => "Can you put the football on later?",
+            TheirAsk.HowLong => Loc.T("How long have you had this place, then?"),
+            TheirAsk.Trouble => Loc.T("Get much trouble in here?"),
+            TheirAsk.BestPint => Loc.T("What's the best thing you've got on?"),
+            TheirAsk.Food => Loc.T("Do you do food?"),
+            TheirAsk.WhatsOn => Loc.T("Got anything on this week?"),
+            TheirAsk.Busy => c.Crowd >= c.Capacity * 0.7f ? Loc.T("Is it always this rammed?") : Loc.T("Is it always this quiet?"),
+            TheirAsk.Hiring => Loc.T("Are you hiring, by any chance?"),
+            TheirAsk.BuyYouOne => Loc.T("Can I get you one, landlord?"),
+            TheirAsk.PricesSteep => Loc.F("Bit steep, isn't it, {0} a pint?", Money.Format(c.PintPence)),
+            TheirAsk.AreYouLandlord => Loc.T("Are you the landlord?"),
+            TheirAsk.SeeingAnyone => Loc.T("So... are you seeing anyone?"),
+            TheirAsk.TextEx => Loc.T("Should I text them? My ex? Be honest."),
+            TheirAsk.Football => Loc.T("Can you put the football on later?"),
             TheirAsk.Advice => c.Life switch
             {
-                LifeEvent.LostJob => "Know anyone who's hiring? I'll do anything.",
-                LifeEvent.Engaged => "Would you do the wedding do? Here, I mean?",
-                _ => "New job's got a works do Friday. Should I go?",
+                LifeEvent.LostJob => Loc.T("Know anyone who's hiring? I'll do anything."),
+                LifeEvent.Engaged => Loc.T("Would you do the wedding do? Here, I mean?"),
+                _ => Loc.T("New job's got a works do Friday. Should I go?"),
             },
-            TheirAsk.Wifi => "What's the wifi password?",
-            TheirAsk.Ghost => "Is it true this place is haunted?",
-            TheirAsk.Recommend => "What would you have, if you were me?",
+            TheirAsk.Wifi => Loc.T("What's the wifi password?"),
+            TheirAsk.Ghost => Loc.T("Is it true this place is haunted?"),
+            TheirAsk.Recommend => Loc.T("What would you have, if you were me?"),
             _ => "...",
         };
 
         /// <summary>Three replies: [0] warm, [1] joking, [2] blunt.</summary>
         public static string[] Replies(TheirAsk q, in TalkContext c) => q switch
         {
-            TheirAsk.HowLong => new[] { "Not long. Still finding my feet, honestly.", "Since the dinosaurs. I was the barman.", "Long enough." },
-            TheirAsk.Trouble => new[] { "Not really. It's a friendly crowd.", "Only on quiz night. People take it seriously.", "Not with me behind the bar." },
-            TheirAsk.BestPint => new[] { $"The {Drinks.Name(c.Id.Favourite).ToLowerInvariant()}'s lovely at the minute.", "Whatever's most expensive.", "It's all the same, mate. It's beer." },
-            TheirAsk.Food => c.HasKitchen ? new[] { "We do! Fish and chips is the one.", "Crisps count, right? ...And a proper menu.", "Menu's on the board." } : new[] { "Not yet, but it's coming. Promise.", "Pork scratchings. Five-star cuisine.", "No." },
-            TheirAsk.WhatsOn => new[] { $"We've got {c.WhatsOn}. You should come!", "Me, behind the bar, every night. Unmissable.", "It's on the board." },
-            TheirAsk.Busy => new[] { "Depends on the night. Fridays are mad.", "Only when you're in.", "Can't you tell?" },
-            TheirAsk.Hiring => new[] { "Might be! Leave your number behind the bar.", "Can you pull a pint and take abuse?", "No." },
-            TheirAsk.BuyYouOne => new[] { "Go on then, I'll have a half. Cheers!", "Make it a double!", "Not while I'm working, ta." },
-            TheirAsk.PricesSteep => new[] { "I know. Brewery keeps putting it up on me.", "That's the price of quality, my friend.", "Drink somewhere else, then." },
-            TheirAsk.AreYouLandlord => new[] { "That's me! Welcome in.", "Depends who's asking. Are you the taxman?", "Who's asking?" },
-            TheirAsk.SeeingAnyone => new[] { "I'm married to this pub, sadly.", "Why, are you offering?", "Drink your drink." },
-            TheirAsk.TextEx => new[] { "Sleep on it. Text them tomorrow if you still want to.", "Text them a picture of this pint. Show them what they're missing.", "Don't you dare." },
-            TheirAsk.Football => new[] { "If it's a big one, course.", "Only if your lot are losing.", "We'll see." },
+            TheirAsk.HowLong => new[] { Loc.T("Not long. Still finding my feet, honestly."), Loc.T("Since the dinosaurs. I was the barman."), Loc.T("Long enough.") },
+            TheirAsk.Trouble => new[] { Loc.T("Not really. It's a friendly crowd."), Loc.T("Only on quiz night. People take it seriously."), Loc.T("Not with me behind the bar.") },
+            TheirAsk.BestPint => new[] { Loc.F("The {0}'s lovely at the minute.", Drinks.Name(c.Id.Favourite).ToLowerInvariant()), Loc.T("Whatever's most expensive."), Loc.T("It's all the same, mate. It's beer.") },
+            TheirAsk.Food => c.HasKitchen ? new[] { Loc.T("We do! Fish and chips is the one."), Loc.T("Crisps count, right? ...And a proper menu."), Loc.T("Menu's on the board.") } : new[] { Loc.T("Not yet, but it's coming. Promise."), Loc.T("Pork scratchings. Five-star cuisine."), "No." },
+            TheirAsk.WhatsOn => new[] { Loc.F("We've got {0}. You should come!", c.WhatsOn), Loc.T("Me, behind the bar, every night. Unmissable."), Loc.T("It's on the board.") },
+            TheirAsk.Busy => new[] { Loc.T("Depends on the night. Fridays are mad."), Loc.T("Only when you're in."), Loc.T("Can't you tell?") },
+            TheirAsk.Hiring => new[] { Loc.T("Might be! Leave your number behind the bar."), Loc.T("Can you pull a pint and take abuse?"), "No." },
+            TheirAsk.BuyYouOne => new[] { Loc.T("Go on then, I'll have a half. Cheers!"), Loc.T("Make it a double!"), Loc.T("Not while I'm working, ta.") },
+            TheirAsk.PricesSteep => new[] { Loc.T("I know. Brewery keeps putting it up on me."), Loc.T("That's the price of quality, my friend."), Loc.T("Drink somewhere else, then.") },
+            TheirAsk.AreYouLandlord => new[] { Loc.T("That's me! Welcome in."), Loc.T("Depends who's asking. Are you the taxman?"), Loc.T("Who's asking?") },
+            TheirAsk.SeeingAnyone => new[] { Loc.T("I'm married to this pub, sadly."), Loc.T("Why, are you offering?"), Loc.T("Drink your drink.") },
+            TheirAsk.TextEx => new[] { Loc.T("Sleep on it. Text them tomorrow if you still want to."), Loc.T("Text them a picture of this pint. Show them what they're missing."), Loc.T("Don't you dare.") },
+            TheirAsk.Football => new[] { Loc.T("If it's a big one, course."), Loc.T("Only if your lot are losing."), Loc.T("We'll see.") },
             TheirAsk.Advice => c.Life switch
             {
-                LifeEvent.LostJob => new[] { "I'll keep an ear out for you. People talk in here.", "I'm hiring someone to drink all the beer. Interested?", "Try the job centre." },
-                LifeEvent.Engaged => new[] { "We'd love to! Let's talk numbers.", "Only if I get the first dance.", "Ask me when you've set a date." },
-                _ => new[] { "Go! Best way to get to know people.", "Go, drink the free bar dry, leave early.", "Up to you." },
+                LifeEvent.LostJob => new[] { Loc.T("I'll keep an ear out for you. People talk in here."), Loc.T("I'm hiring someone to drink all the beer. Interested?"), Loc.T("Try the job centre.") },
+                LifeEvent.Engaged => new[] { Loc.T("We'd love to! Let's talk numbers."), Loc.T("Only if I get the first dance."), Loc.T("Ask me when you've set a date.") },
+                _ => new[] { Loc.T("Go! Best way to get to know people."), Loc.T("Go, drink the free bar dry, leave early."), Loc.T("Up to you.") },
             },
-            TheirAsk.Wifi => new[] { "It's on the card by the till.", "TalkToEachOther. All one word.", "There isn't one." },
-            TheirAsk.Ghost => new[] { "So they say. An old landlord, apparently. Friendly.", "Only the barmaid on a Monday morning.", "No." },
-            TheirAsk.Recommend => new[] { $"A {Drinks.Name(c.Id.Favourite).ToLowerInvariant()}. You look like a {Drinks.Name(c.Id.Favourite).ToLowerInvariant()} person.", "A taxi, by the look of you.", "Whatever you're paying for." },
+            TheirAsk.Wifi => new[] { Loc.T("It's on the card by the till."), Loc.T("TalkToEachOther. All one word."), Loc.T("There isn't one.") },
+            TheirAsk.Ghost => new[] { Loc.T("So they say. An old landlord, apparently. Friendly."), Loc.T("Only the barmaid on a Monday morning."), "No." },
+            TheirAsk.Recommend => new[] { Loc.F("A {0}. You look like a {1} person.", Drinks.Name(c.Id.Favourite).ToLowerInvariant(), Drinks.Name(c.Id.Favourite).ToLowerInvariant()), Loc.T("A taxi, by the look of you."), Loc.T("Whatever you're paying for.") },
             _ => new[] { "Yeah.", "Ha!", "No." },
         };
 
@@ -692,37 +693,37 @@ namespace BarOwner.Customers
             switch (q)
             {
                 case TheirAsk.BuyYouOne:
-                    if (reply == 0) { tipPence = Mathf.Max(100, c.PintPence / 2); line = "Have it on me. Cheers, landlord!"; mood = 0.05f; }
-                    else if (reply == 1) { tipPence = jokeLands ? c.PintPence : 0; line = jokeLands ? "Ha! Go on then, a double! You've earned it." : "Er... I said one. Not a double."; }
-                    else { mood = 0f; line = "Fair enough. Very professional."; }
+                    if (reply == 0) { tipPence = Mathf.Max(100, c.PintPence / 2); line = Loc.T("Have it on me. Cheers, landlord!"); mood = 0.05f; }
+                    else if (reply == 1) { tipPence = jokeLands ? c.PintPence : 0; line = jokeLands ? Loc.T("Ha! Go on then, a double! You've earned it.") : Loc.T("Er... I said one. Not a double."); }
+                    else { mood = 0f; line = Loc.T("Fair enough. Very professional."); }
                     break;
                 case TheirAsk.PricesSteep:
-                    line = reply switch { 0 => "Yeah, it's the same everywhere now. Not your fault.", 1 => jokeLands ? "Ha! Quality. Fair play." : "Quality, he says.", _ => "Charming. Might just do that." };
+                    line = reply switch { 0 => Loc.T("Yeah, it's the same everywhere now. Not your fault."), 1 => jokeLands ? Loc.T("Ha! Quality. Fair play.") : Loc.T("Quality, he says."), _ => Loc.T("Charming. Might just do that.") };
                     if (reply == 2) mood = -0.1f;
                     break;
                 case TheirAsk.WhatsOn:
-                    line = reply == 0 ? "Ooh, might see you then!" : reply == 1 ? (jokeLands ? "Ha! Can't miss that." : "Right...") : "Right. I'll go and squint at the board.";
+                    line = reply == 0 ? Loc.T("Ooh, might see you then!") : reply == 1 ? (jokeLands ? Loc.T("Ha! Can't miss that.") : Loc.T("Right...")) : Loc.T("Right. I'll go and squint at the board.");
                     if (reply == 0) mood = 0.06f;
                     break;
                 case TheirAsk.TextEx:
-                    line = reply switch { 0 => "You're right. You're right. Tomorrow. Maybe.", 1 => jokeLands ? "HA! Doing it. Doing it right now." : "That's... actually evil. I like it.", _ => "Okay. OKAY. Phone's going in my pocket." };
+                    line = reply switch { 0 => Loc.T("You're right. You're right. Tomorrow. Maybe."), 1 => jokeLands ? Loc.T("HA! Doing it. Doing it right now.") : Loc.T("That's... actually evil. I like it."), _ => Loc.T("Okay. OKAY. Phone's going in my pocket.") };
                     mood = reply == 1 ? 0.03f : 0.05f;
                     break;
                 case TheirAsk.SeeingAnyone:
-                    line = reply switch { 0 => "Aww. The pub's a lucky lady.", 1 => jokeLands ? "Ha! Maybe I am!" : "...I'll get my coat.", _ => "Fair. Fair. I'll drink my drink." };
+                    line = reply switch { 0 => Loc.T("Aww. The pub's a lucky lady."), 1 => jokeLands ? Loc.T("Ha! Maybe I am!") : Loc.T("...I'll get my coat."), _ => Loc.T("Fair. Fair. I'll drink my drink.") };
                     break;
                 case TheirAsk.AreYouLandlord:
-                    line = reply switch { 0 => "Nice one! Lovely place you've got.", 1 => jokeLands ? "Ha! Not the taxman, promise." : "I'm... not the taxman.", _ => "Just asking. Blimey." };
+                    line = reply switch { 0 => Loc.T("Nice one! Lovely place you've got."), 1 => jokeLands ? Loc.T("Ha! Not the taxman, promise.") : Loc.T("I'm... not the taxman."), _ => Loc.T("Just asking. Blimey.") };
                     break;
                 case TheirAsk.Hiring:
-                    line = reply switch { 0 => "Brilliant! I'll write it on a beer mat.", 1 => jokeLands ? "Abuse? I'm a student, I live on it." : "Is that a no?", _ => "Okay. Worth asking." };
+                    line = reply switch { 0 => Loc.T("Brilliant! I'll write it on a beer mat."), 1 => jokeLands ? Loc.T("Abuse? I'm a student, I live on it.") : Loc.T("Is that a no?"), _ => Loc.T("Okay. Worth asking.") };
                     break;
                 default:
                     line = reply switch
                     {
-                        0 => Pick(new[] { "Nice one.", "Good to know!", "Fair enough. Cheers!", "Ah, lovely." }),
-                        1 => jokeLands ? Pick(new[] { "Ha! You're a laugh, you.", "HA! Love it.", "*snorts into pint*" }) : Pick(new[] { "...Right.", "Was that a joke?", "Okay then." }),
-                        _ => Pick(new[] { "Alright, alright. Only asking.", "Someone's grumpy.", "Blimey. Sorry I spoke." }),
+                        0 => Pick(new[] { Loc.T("Nice one."), Loc.T("Good to know!"), Loc.T("Fair enough. Cheers!"), Loc.T("Ah, lovely.") }),
+                        1 => jokeLands ? Pick(new[] { Loc.T("Ha! You're a laugh, you."), Loc.T("HA! Love it."), Loc.T("*snorts into pint*") }) : Pick(new[] { "...Right.", Loc.T("Was that a joke?"), Loc.T("Okay then.") }),
+                        _ => Pick(new[] { Loc.T("Alright, alright. Only asking."), Loc.T("Someone's grumpy."), Loc.T("Blimey. Sorry I spoke.") }),
                     };
                     break;
             }

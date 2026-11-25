@@ -15,6 +15,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -81,8 +82,8 @@ namespace BarOwner.Customers
 
         private static readonly string[] TroubleLines =
         {
-            "OI! What you looking at?!", "I'll take you outside, mate!", "This pub's a DUMP!", "*knocks a stool over*",
-            "WHO SPILT MY PINT?!", "*singing very loudly*", "I'm not drunk, YOU'RE drunk!",
+            Loc.T("OI! What you looking at?!"), Loc.T("I'll take you outside, mate!"), Loc.T("This pub's a DUMP!"), Loc.T("*knocks a stool over*"),
+            Loc.T("WHO SPILT MY PINT?!"), Loc.T("*singing very loudly*"), Loc.T("I'm not drunk, YOU'RE drunk!"),
         };
 
         private readonly NetworkVariable<CustomerState> _state = new(CustomerState.Arriving);
@@ -438,20 +439,20 @@ namespace BarOwner.Customers
                     break;
 
                 case CustomerState.Ordering:
-                    if (closing) { ReactRpc("Aw, closed already?"); Leave(RegularsBook.VisitOutcome.Meh); break; }
+                    if (closing) { ReactRpc(Loc.T("Aw, closed already?")); Leave(RegularsBook.VisitOutcome.Meh); break; }
                     FaceTowards(_faceDirection);
                     _patience.Value = Mathf.Max(0f, _patience.Value - _patienceRate * dt * TroubleStress() * talkingSlowdown);
                     if (_patience.Value <= 0f) StormOut();
                     break;
 
                 case CustomerState.WaitingAtTable:
-                    if (closing) { ReactRpc("Never came, did it. Night."); Leave(RegularsBook.VisitOutcome.Meh); break; }
+                    if (closing) { ReactRpc(Loc.T("Never came, did it. Night.")); Leave(RegularsBook.VisitOutcome.Meh); break; }
                     if (Arrived()) FaceTowards(_faceDirection);
                     // Sitting down is comfier than queueing: they're more patient, more so once someone's taken the order.
                     _patience.Value = Mathf.Max(0f, _patience.Value - _patienceRate * dt * (_orderTaken ? 0.35f : 0.6f) * TroubleStress());
                     if (_patience.Value <= 0f)
                     {
-                        ReactRpc("Sod it, I'll go to the bar myself.");
+                        ReactRpc(Loc.T("Sod it, I'll go to the bar myself."));
                         _orderTaken = false;
                         _wants.Value = DrinkType.None;
                         _director.ServerReleaseEverything(this);
@@ -484,7 +485,7 @@ namespace BarOwner.Customers
                         if (_bladder >= 1.3f && !_complainedNoLoo)
                         {
                             _complainedNoLoo = true;
-                            ServerAdjustMood(-0.15f, "no toilets", "You've got no TOILETS?! I'm going in the alley...");
+                            ServerAdjustMood(-0.15f, Loc.T("no toilets"), Loc.T("You've got no TOILETS?! I'm going in the alley..."));
                             _drinkUntil = Mathf.Min(_drinkUntil, Time.time + 4f); // and they won't stay long
                         }
                     }
@@ -515,7 +516,7 @@ namespace BarOwner.Customers
                     if (clock != null && clock.Phase == PubPhase.ClosingUp)
                     {
                         PubLedger.Instance?.ServerRecordUnresolvedTrouble();
-                        ReactRpc("Fine! I'm going! This place is RUBBISH!");
+                        ReactRpc(Loc.T("Fine! I'm going! This place is RUBBISH!"));
                         Leave(RegularsBook.VisitOutcome.Ejected);
                         break;
                     }
@@ -567,8 +568,8 @@ namespace BarOwner.Customers
             if (_idCheckDoneAt <= 0f)
             {
                 _idCheckDoneAt = Time.time + idCheckSeconds;
-                _doorman.ServerSay("ID please.");
-                ReactRpc(Identity.IsFake && Random.value < 0.5f ? "*hands over ID, not making eye contact*" : "*hands over ID*");
+                _doorman.ServerSay(Loc.T("ID please."));
+                ReactRpc(Identity.IsFake && Random.value < 0.5f ? Loc.T("*hands over ID, not making eye contact*") : Loc.T("*hands over ID*"));
                 return;
             }
             if (Time.time < _idCheckDoneAt) return;
@@ -576,13 +577,13 @@ namespace BarOwner.Customers
             bool admitted = _doorman.ServerJudgeId(Identity);
             if (admitted)
             {
-                _doorman.ServerSay(IsRegular ? $"Evening, {DisplayName}." : "In you go.");
+                _doorman.ServerSay(IsRegular ? Loc.F("Evening, {0}.", DisplayName) : Loc.T("In you go."));
                 _state.Value = CustomerState.Arriving; // carry on in to the bar
                 return;
             }
 
-            _doorman.ServerSay(Identity.IsFake ? "Nice try. This is fake. Off you go." : "Not tonight, pal.");
-            ReactRpc(Identity.IsFake ? "Aw, come ON! It's real!" : "Seriously?!");
+            _doorman.ServerSay(Identity.IsFake ? Loc.T("Nice try. This is fake. Off you go.") : Loc.T("Not tonight, pal."));
+            ReactRpc(Identity.IsFake ? Loc.T("Aw, come ON! It's real!") : Loc.T("Seriously?!"));
             PubLedger.Instance?.ServerRecordRefusedAtDoor(Identity.IsUnderage);
             Leave(RegularsBook.VisitOutcome.Refused);
         }
@@ -621,7 +622,7 @@ namespace BarOwner.Customers
             if (!IsServer || _state.Value != CustomerState.WaitingAtTable || _orderTaken) return;
             _orderTaken = true;
             _patience.Value = Mathf.Max(_patience.Value, 0.6f);
-            ReactRpc(IsRegular && _wants.Value == _usual.Value ? $"The usual, ta. ({Drinks.Name(_wants.Value)})" : $"Pint of {Drinks.Name(_wants.Value)}, please.");
+            ReactRpc(IsRegular && _wants.Value == _usual.Value ? Loc.F("The usual, ta. ({0})", Drinks.Name(_wants.Value)) : Loc.F("Pint of {0}, please.", Drinks.Name(_wants.Value)));
         }
 
         /// <summary>Another round, ordered from their seat (when there's a waiter on).</summary>
@@ -635,7 +636,7 @@ namespace BarOwner.Customers
             _wants.Value = wants;
             _state.Value = CustomerState.WaitingAtTable;
             MoveTo(_seatPosition); // back to their seat if they'd wandered off
-            if (Random.value < 0.35f) ReactRpc(Random.value < 0.5f ? "Can we get another over here?" : "Same again when you're ready!");
+            if (Random.value < 0.35f) ReactRpc(Random.value < 0.5f ? Loc.T("Can we get another over here?") : Loc.T("Same again when you're ready!"));
             return true;
         }
 
@@ -645,7 +646,7 @@ namespace BarOwner.Customers
             var ledger = PubLedger.Instance;
             if (ledger != null && ledger.PriceRatio(wants) > EffectiveTolerance())
             {
-                ReactRpc($"{Money.Format(ledger.PricePence(wants))} for a {Drinks.Name(wants)}?! No chance.");
+                ReactRpc(Loc.F("{0} for a {1}?! No chance.", Money.Format(ledger.PricePence(wants)), Drinks.Name(wants)));
                 ledger.ServerRecordPricedOut();
                 Leave(RegularsBook.VisitOutcome.PricedOut);
                 return;
@@ -667,7 +668,7 @@ namespace BarOwner.Customers
 
         private void StormOut()
         {
-            ReactRpc(Random.value < 0.5f ? "Forget it, I'm off!" : "Worst service in town!");
+            ReactRpc(Random.value < 0.5f ? Loc.T("Forget it, I'm off!") : Loc.T("Worst service in town!"));
             PubLedger.Instance?.ServerRecordWalkout();
             Leave(RegularsBook.VisitOutcome.WalkedOut);
         }
@@ -760,9 +761,9 @@ namespace BarOwner.Customers
                 _nextActivityAction = Time.time + Random.Range(2.4f, 3.2f);
                 int payout = _machine.ServerCustomerSpin();
                 _activityCount++;
-                if (payout >= 5000) { ReactRpc("JACKPOT!!! I'm RICH!"); EndActivity(goBackToSeat: true); return; }
-                if (payout > 0) ReactRpc($"Get in! {Money.Format(payout)}!");
-                else if (Random.value < 0.25f) ReactRpc(Random.value < 0.5f ? "Come ON..." : "One more go...");
+                if (payout >= 5000) { ReactRpc(Loc.T("JACKPOT!!! I'm RICH!")); EndActivity(goBackToSeat: true); return; }
+                if (payout > 0) ReactRpc(Loc.F("Get in! {0}!", Money.Format(payout)));
+                else if (Random.value < 0.25f) ReactRpc(Random.value < 0.5f ? Loc.T("Come ON...") : Loc.T("One more go..."));
                 if (_activityCount >= _activityLimit) EndActivity(goBackToSeat: true);
             }
         }
@@ -787,7 +788,7 @@ namespace BarOwner.Customers
             _tripStarted = Time.time;
             _toiletPhase = 0;
             _toilet = null;
-            if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? "Back in a sec, need the loo." : "Breaking the seal...");
+            if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? Loc.T("Back in a sec, need the loo.") : Loc.T("Breaking the seal..."));
             MoveTo(_director.ToiletQueuePosition(transform.position));
         }
 
@@ -814,7 +815,7 @@ namespace BarOwner.Customers
                     }
                     else if (Time.time - _tripStarted > 75f)
                     {
-                        ServerAdjustMood(-0.08f, "queued for the loo", Random.value < 0.5f ? "I've been waiting AGES for the loo!" : "You need more toilets in here.");
+                        ServerAdjustMood(-0.08f, Loc.T("queued for the loo"), Random.value < 0.5f ? Loc.T("I've been waiting AGES for the loo!") : Loc.T("You need more toilets in here."));
                         FinishToiletTrip(); // gave up
                     }
                     break;
@@ -885,18 +886,18 @@ namespace BarOwner.Customers
         public void ServerEject(bool byBouncer)
         {
             if (!IsServer || _state.Value == CustomerState.Leaving) return;
-            ReactRpc(byBouncer ? "Alright, alright, I'm going!" : "Get your hands off me! I'm going!");
+            ReactRpc(byBouncer ? Loc.T("Alright, alright, I'm going!") : Loc.T("Get your hands off me! I'm going!"));
             PubLedger.Instance?.ServerRecordEjected();
-            Gossip.Add($"{FirstName} got chucked out of here");
+            Gossip.Add(Loc.F("{0} got chucked out of here", FirstName));
             foreach (var c in All)
                 if (c != this && c.IsSpawned && c._state.Value == CustomerState.Drinking && (c.transform.position - transform.position).sqrMagnitude < 36f)
-                    c.ServerAdjustMood(0.04f, "they deal with troublemakers"); // the room relaxes
+                    c.ServerAdjustMood(0.04f, Loc.T("they deal with troublemakers")); // the room relaxes
             Leave(RegularsBook.VisitOutcome.Ejected);
         }
 
         private void CutOff()
         {
-            ReactRpc("Cut me off?! Fine. *hic*");
+            ReactRpc(Loc.T("Cut me off?! Fine. *hic*"));
             PubLedger.Instance?.ServerRecordCutOff();
             Leave(RegularsBook.VisitOutcome.CutOff);
         }
@@ -964,22 +965,22 @@ namespace BarOwner.Customers
             float ambience = Atmosphere.Instance != null ? Atmosphere.Instance.Normalised : 0.3f;
             float target = 0.3f + 0.55f * ambience;
             _mood.Value = Mathf.Clamp01(_mood.Value + (target - _mood.Value) * 0.12f);
-            if (ambience > 0.65f) ServerAdjustMood(0f, "lovely atmosphere");
-            else if (ambience < 0.2f) ServerAdjustMood(-0.02f, "a bit grim inside");
+            if (ambience > 0.65f) ServerAdjustMood(0f, Loc.T("lovely atmosphere"));
+            else if (ambience < 0.2f) ServerAdjustMood(-0.02f, Loc.T("a bit grim inside"));
 
             foreach (var spill in Bar.Spill.All)
                 if (spill != null && (spill.transform.position - transform.position).sqrMagnitude < 9f)
                 {
-                    ServerAdjustMood(-0.03f, "beer all over the floor");
+                    ServerAdjustMood(-0.03f, Loc.T("beer all over the floor"));
                     break;
                 }
             foreach (var c in All)
                 if (c != null && c != this && c.IsTroublemaker && (c.transform.position - transform.position).sqrMagnitude < 64f)
                 {
-                    ServerAdjustMood(-0.05f, "some idiot kicking off");
+                    ServerAdjustMood(-0.05f, Loc.T("some idiot kicking off"));
                     break;
                 }
-            if (Tonight != ThemeNight.None && _mood.Value > 0.6f) ServerAdjustMood(0f, $"great {ThemeNights.Name(Tonight).ToLowerInvariant()} night");
+            if (Tonight != ThemeNight.None && _mood.Value > 0.6f) ServerAdjustMood(0f, Loc.F("great {0} night", ThemeNights.Name(Tonight).ToLowerInvariant()));
         }
 
         /// <summary>On the way out: maybe tell the internet about it. Great and awful nights get written up most.</summary>
@@ -991,12 +992,12 @@ namespace BarOwner.Customers
             float chance = 0.22f + Mathf.Abs(mood - 0.5f) * 0.7f;
             switch (outcome)
             {
-                case RegularsBook.VisitOutcome.WalkedOut: _gripes.Insert(0, "waited forever and gave up"); mood -= 0.3f; chance += 0.2f; break;
-                case RegularsBook.VisitOutcome.PricedOut: _gripes.Insert(0, "daylight robbery prices"); mood -= 0.2f; chance += 0.15f; break;
-                case RegularsBook.VisitOutcome.CutOff: _gripes.Insert(0, "refused to serve me"); mood -= 0.3f; break;
-                case RegularsBook.VisitOutcome.Ejected: _gripes.Insert(0, "heavy-handed staff"); mood -= 0.4f; break;
+                case RegularsBook.VisitOutcome.WalkedOut: _gripes.Insert(0, Loc.T("waited forever and gave up")); mood -= 0.3f; chance += 0.2f; break;
+                case RegularsBook.VisitOutcome.PricedOut: _gripes.Insert(0, Loc.T("daylight robbery prices")); mood -= 0.2f; chance += 0.15f; break;
+                case RegularsBook.VisitOutcome.CutOff: _gripes.Insert(0, Loc.T("refused to serve me")); mood -= 0.3f; break;
+                case RegularsBook.VisitOutcome.Ejected: _gripes.Insert(0, Loc.T("heavy-handed staff")); mood -= 0.4f; break;
             }
-            if (LifeEvents.Celebrating(_lifeEvent) && mood > 0.5f) _liked.Add(_lifeEvent == LifeEvent.Birthday ? "had a great birthday here" : "perfect for a celebration");
+            if (LifeEvents.Celebrating(_lifeEvent) && mood > 0.5f) _liked.Add(_lifeEvent == LifeEvent.Birthday ? Loc.T("had a great birthday here") : Loc.T("perfect for a celebration"));
             if (Random.value > chance) return;
 
             int stars = Mathf.Clamp(Mathf.RoundToInt(0.6f + Mathf.Clamp01(mood) * 4.8f), 1, 5);
@@ -1005,8 +1006,8 @@ namespace BarOwner.Customers
             var parts = DisplayName.Split(' ');
             string reviewer = parts.Length > 1 && parts[parts.Length - 1].Length > 0 ? $"{parts[0]} {parts[parts.Length - 1][0]}." : parts[0];
             PubLedger.Instance?.ServerAddReview(reviewer, stars, text, clock != null ? clock.Day : 0);
-            if (stars <= 1) Gossip.Add("someone gave this place one star online");
-            else if (stars >= 5 && Random.value < 0.5f) Gossip.Add("this place got a five-star review");
+            if (stars <= 1) Gossip.Add(Loc.T("someone gave this place one star online"));
+            else if (stars >= 5 && Random.value < 0.5f) Gossip.Add(Loc.T("this place got a five-star review"));
         }
 
         private bool _reviewWritten;
@@ -1108,7 +1109,7 @@ namespace BarOwner.Customers
         public void ServerCalmedDown()
         {
             if (!IsServer) return;
-            string[] lines = { "Alright, alright...", "He started it!", "Fine. Sorry.", "We're just talking, mate!", "Yeah, OK." };
+            string[] lines = { Loc.T("Alright, alright..."), Loc.T("He started it!"), Loc.T("Fine. Sorry."), Loc.T("We're just talking, mate!"), Loc.T("Yeah, OK.") };
             _arguingUntil = 0f;
             _calmedUntil = Time.time + 150f;
             ReactRpc(lines[Random.Range(0, lines.Length)]);
@@ -1190,17 +1191,17 @@ namespace BarOwner.Customers
             var ledger = PubLedger.Instance;
             if (Identity.IsUnderage)
             {
-                ReactRpc("Aw man... how did you know?");
+                ReactRpc(Loc.T("Aw man... how did you know?"));
                 ledger?.ServerRecordRefusedUnderage();
             }
             else if (IsSloshed)
             {
-                ReactRpc("Fine. I know when I'm not wanted. *hic*");
+                ReactRpc(Loc.T("Fine. I know when I'm not wanted. *hic*"));
                 ledger?.ServerRecordCutOff();
             }
             else
             {
-                ReactRpc("What?! What've I done?! I'm never coming back here!");
+                ReactRpc(Loc.T("What?! What've I done?! I'm never coming back here!"));
                 ledger?.ServerRecordWronglyRefused();
             }
             Leave(RegularsBook.VisitOutcome.Refused);
@@ -1211,13 +1212,13 @@ namespace BarOwner.Customers
         public string GetPrompt(PlayerInteractor interactor)
         {
             if (!IsSpawned) return null;
-            if (_state.Value == CustomerState.CausingTrouble) return "Chuck them out";
+            if (_state.Value == CustomerState.CausingTrouble) return Loc.T("Chuck them out");
             if (PromptFood(interactor, out string foodPrompt)) return foodPrompt;
             if (!WantsServing) return null;
 
             var glass = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
             if (glass != null) return $"Serve {glass.Describe()}";
-            if (IsSloshed) return "Cut them off (they've had enough)";
+            if (IsSloshed) return Loc.T("Cut them off (they've had enough)");
             return null;
         }
 
@@ -1231,7 +1232,7 @@ namespace BarOwner.Customers
         }
 
         public string GetTalkPrompt(PlayerInteractor interactor) =>
-            IsSpawned && _state.Value != CustomerState.Leaving ? $"Talk to {DisplayName}" : null;
+            IsSpawned && _state.Value != CustomerState.Leaving ? Loc.F("Talk to {0}", DisplayName) : null;
 
         public void Talk(PlayerInteractor interactor) => CustomerPanel.Open(this);
 
@@ -1261,16 +1262,16 @@ namespace BarOwner.Customers
 
             DrinkType wanted = _wants.Value;
             string refusal = null;
-            if (glass.IsEmpty) refusal = "It's empty, mate.";
-            else if (glass.IsDirty) refusal = "This glass is FILTHY! Someone's drunk out of it!";
-            else if (glass.Drink == DrinkType.Slops) refusal = "What on earth is THAT?";
-            else if (glass.Drink != wanted) refusal = $"I asked for {Drinks.Name(wanted)}!";
-            else if (glass.Fill < 0.6f) refusal = "Half a pint? Top it up!";
+            if (glass.IsEmpty) refusal = Loc.T("It's empty, mate.");
+            else if (glass.IsDirty) refusal = Loc.T("This glass is FILTHY! Someone's drunk out of it!");
+            else if (glass.Drink == DrinkType.Slops) refusal = Loc.T("What on earth is THAT?");
+            else if (glass.Drink != wanted) refusal = Loc.F("I asked for {0}!", Drinks.Name(wanted));
+            else if (glass.Fill < 0.6f) refusal = Loc.T("Half a pint? Top it up!");
 
             if (refusal != null)
             {
                 _patience.Value = Mathf.Max(0.05f, _patience.Value - refusePenalty);
-                ServerAdjustMood(-0.05f, glass.IsDirty ? "tried to give me a dirty glass" : null);
+                ServerAdjustMood(-0.05f, glass.IsDirty ? Loc.T("tried to give me a dirty glass") : null);
                 ReactRpc(refusal);
                 return;
             }
@@ -1284,7 +1285,7 @@ namespace BarOwner.Customers
         public bool ServerServeByStaff(DrinkType drink, float fill, StaffWorker staff)
         {
             if (!IsServer || !WantsServing || drink != _wants.Value) return false;
-            if (fill < 0.6f) { ReactRpc("That's barely half a pint!"); return false; }
+            if (fill < 0.6f) { ReactRpc(Loc.T("That's barely half a pint!")); return false; }
             ServerCompleteServe(drink, fill, staff);
             return true;
         }
@@ -1311,14 +1312,14 @@ namespace BarOwner.Customers
                 if (feelsCheap && Random.value < chance)
                 {
                     tip = Mathf.Max(10, Mathf.RoundToInt(price * 0.1f * traits.Tips / 10f) * 10);
-                    line = IsRegular ? "Lovely, cheers. Keep the change." : "Lovely pint! Keep the change.";
+                    line = IsRegular ? Loc.T("Lovely, cheers. Keep the change.") : Loc.T("Lovely pint! Keep the change.");
                 }
-                else line = feelsCheap ? (IsRegular && wanted == _usual.Value ? "The usual, perfect." : "Cheers!") : "Pricey, but cheers.";
+                else line = feelsCheap ? (IsRegular && wanted == _usual.Value ? Loc.T("The usual, perfect.") : Loc.T("Cheers!")) : Loc.T("Pricey, but cheers.");
             }
             else
             {
                 paid = Mathf.RoundToInt(price * fill / 10f) * 10;
-                line = "Bit short, that...";
+                line = Loc.T("Bit short, that...");
             }
 
             int skimmed = staff != null ? staff.ServerMaybeSkim(paid + tip) : 0;
@@ -1330,11 +1331,11 @@ namespace BarOwner.Customers
 
             _worstMoodAtServe = Mathf.Min(_worstMoodAtServe, shortPint ? _patience.Value * 0.6f : _patience.Value);
             // How the service felt.
-            if (_patience.Value > 0.65f) ServerAdjustMood(0.06f, staff == null ? "the landlord's quick at the bar" : "quick service");
-            else if (_patience.Value < 0.3f) ServerAdjustMood(-0.12f, "waited ages to get served");
-            if (shortPint) ServerAdjustMood(-0.08f, "short-changed on pints");
-            if (feelsCheap) ServerAdjustMood(0.02f, "fair prices");
-            else ServerAdjustMood(-0.05f, "pricey pints");
+            if (_patience.Value > 0.65f) ServerAdjustMood(0.06f, staff == null ? Loc.T("the landlord's quick at the bar") : Loc.T("quick service"));
+            else if (_patience.Value < 0.3f) ServerAdjustMood(-0.12f, Loc.T("waited ages to get served"));
+            if (shortPint) ServerAdjustMood(-0.08f, Loc.T("short-changed on pints"));
+            if (feelsCheap) ServerAdjustMood(0.02f, Loc.T("fair prices"));
+            else ServerAdjustMood(-0.05f, Loc.T("pricey pints"));
             _lastDrink = wanted;
             bool atTable = _state.Value == CustomerState.WaitingAtTable;
             _wants.Value = DrinkType.None;
@@ -1510,7 +1511,7 @@ namespace BarOwner.Customers
         {
             RefreshVisuals();
             if (current == CustomerState.CausingTrouble && previous != CustomerState.CausingTrouble)
-                PubAlerts.Raise($"Trouble! {DisplayName} is kicking off", AlertKind.Danger);
+                PubAlerts.Raise(Loc.F("Trouble! {0} is kicking off", DisplayName), AlertKind.Danger);
         }
 
         /// <summary>How much longer they'll wait (1 = just arrived, 0 = storming out).</summary>
@@ -1591,12 +1592,12 @@ namespace BarOwner.Customers
             if (!reacting && ordering && speech != null)
             {
                 string drink = Drinks.Name(_wants.Value);
-                speech.text = IsRegular && _wants.Value == _usual.Value ? $"The usual, please! ({drink})"
-                    : IsSloshed ? $"Pinta {drink}... *hic*"
-                    : $"Pint of {drink}, please!";
+                speech.text = IsRegular && _wants.Value == _usual.Value ? Loc.F("The usual, please! ({0})", drink)
+                    : IsSloshed ? Loc.F("Pinta {0}... *hic*", drink)
+                    : Loc.F("Pint of {0}, please!", drink);
             }
             else if (!reacting && waitingFood && speech != null)
-                speech.text = $"Waiting for: {Kitchen.Dishes.Name(_food.Value)}"; // so you know whose plate is whose
+                speech.text = Loc.F("Waiting for: {0}", Kitchen.Dishes.Name(_food.Value)); // so you know whose plate is whose
 
             if (patienceRoot != null)
                 patienceRoot.SetActive(_state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable);

@@ -1,3 +1,4 @@
+using BarOwner.Localization;
 namespace BarOwner.Building
 {
     /// <summary>
@@ -27,17 +28,17 @@ namespace BarOwner.Building
 
         public static string Name(ExpansionId id) => id switch
         {
-            ExpansionId.Laptop => "Office laptop",
-            ExpansionId.Trays => "Glass trays",
-            ExpansionId.NightCleaner => "Night cleaner",
+            ExpansionId.Laptop => Loc.T("Office laptop"),
+            ExpansionId.Trays => Loc.T("Glass trays"),
+            ExpansionId.NightCleaner => Loc.T("Night cleaner"),
             _ => id.ToString(),
         };
 
         public static string Blurb(ExpansionId id) => id switch
         {
-            ExpansionId.Trays => "Staff carry 3 more glasses at a time",
-            ExpansionId.NightCleaner => "After closing: washes up, racks every glass, mops spills, cleans the loos. £12 a night",
-            ExpansionId.Laptop => "Run the pub from the office: staff, rota, prices, orders, accounts. +2 staff slots",
+            ExpansionId.Trays => Loc.T("Staff carry 3 more glasses at a time"),
+            ExpansionId.NightCleaner => Loc.T("After closing: washes up, racks every glass, mops spills, cleans the loos. £12 a night"),
+            ExpansionId.Laptop => Loc.T("Run the pub from the office: staff, rota, prices, orders, accounts. +2 staff slots"),
             _ => "",
         };
 

@@ -3,6 +3,7 @@ using BarOwner.UI;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using BarOwner.Localization;
 
 namespace BarOwner.Games.Pool
 {
@@ -65,7 +66,7 @@ namespace BarOwner.Games.Pool
         {
             // A nudge when it's your shot and you're off wandering.
             bool myTurn = IsMyTurn;
-            if (myTurn && !_wasMyTurn && !Minigame.IsOwnedBy(this) && !IsPractice) PubAlerts.Raise("Your shot at the pool table!", AlertKind.Info);
+            if (myTurn && !_wasMyTurn && !Minigame.IsOwnedBy(this) && !IsPractice) PubAlerts.Raise(Loc.T("Your shot at the pool table!"), AlertKind.Info);
             _wasMyTurn = myTurn;
 
             UpdateStrikeVisual();
@@ -80,7 +81,7 @@ namespace BarOwner.Games.Pool
             if (input && kb.qKey.wasPressedThisFrame && LocalSide >= 0 && _state.Value == PoolState.Playing)
             {
                 if (Time.unscaledTime < _concedeArmedUntil) ConcedeRpc();
-                else { _concedeArmedUntil = Time.unscaledTime + 2f; PlayerHUD.ShowLocalMessage(IsPractice ? "Press Q again to stop practising" : "Press Q again to concede", 2f); }
+                else { _concedeArmedUntil = Time.unscaledTime + 2f; PlayerHUD.ShowLocalMessage(IsPractice ? Loc.T("Press Q again to stop practising") : Loc.T("Press Q again to concede"), 2f); }
             }
 
             // Which shot are we on?
@@ -209,7 +210,7 @@ namespace BarOwner.Games.Pool
         {
             if (ball < balls.Length && balls[ball] != null) Audio.Sfx.At(Audio.Sfx.PoolPocket, balls[ball].position, 0.85f, 0.05f, 20f);
             if (!Minigame.IsOwnedBy(this) || MinigameHud.Instance == null) return;
-            string what = ball == PoolRules.Cue ? "In-off! The white's gone down" : ball == PoolRules.Black ? "The black's down!" : PoolRules.GroupOf(ball) == BallGroup.Reds ? "Red down" : "Yellow down";
+            string what = ball == PoolRules.Cue ? Loc.T("In-off! The white's gone down") : ball == PoolRules.Black ? Loc.T("The black's down!") : PoolRules.GroupOf(ball) == BallGroup.Reds ? Loc.T("Red down") : Loc.T("Yellow down");
             MinigameHud.Instance.Toast(what);
         }
 
@@ -334,24 +335,24 @@ namespace BarOwner.Games.Pool
             string Side(int s)
             {
                 var g = GroupOf(s);
-                string colour = g == BallGroup.Reds ? "<color=#ff6655>REDS</color>" : g == BallGroup.Yellows ? "<color=#ffd84a>YELLOWS</color>" : "open";
-                string left = g == BallGroup.Open ? "" : Remaining(g) == 0 ? " · on the black" : $" · {Remaining(g)} left";
+                string colour = g == BallGroup.Reds ? Loc.T("<color=#ff6655>REDS</color>") : g == BallGroup.Yellows ? Loc.T("<color=#ffd84a>YELLOWS</color>") : Loc.T("open");
+                string left = g == BallGroup.Open ? "" : Remaining(g) == 0 ? Loc.T(" · on the black") : Loc.F(" · {0} left", Remaining(g));
                 return $"<b>{SideName(s)}</b> <size=22>({colour}{left})</size>";
             }
             string header = _state.Value == PoolState.Over
                 ? $"<size=46><b>{(_winner.Value > 0 ? SideName(_winner.Value - 1) + (_winner.Value - 1 == LocalSide ? " WIN!" : " WINS!") : "GAME OVER")}</b></size>"
                 : IsPractice ? $"{Side(0)}  <size=22>practice</size>"
-                : $"{Side(0)}   v   {Side(1)}{(_stake.Value > 0 ? $"   <size=22>({Bar.Money.Format(_stake.Value)} on it)</size>" : "")}";
+                : Loc.F("{0}   v   {1}{2}", Side(0), Side(1), (_stake.Value > 0 ? Loc.F("   <size=22>({0} on it)</size>", Bar.Money.Format(_stake.Value)) : ""));
             string turn = _state.Value != PoolState.Playing ? ""
                 : _moving.Value ? "..."
-                : IsMyTurn ? "<color=#8fe388><b>YOUR SHOT</b></color>"
-                : $"{SideName(_turn.Value)}'s shot";
+                : IsMyTurn ? Loc.T("<color=#8fe388><b>YOUR SHOT</b></color>")
+                : Loc.F("{0}'s shot", SideName(_turn.Value));
             string hint = _view switch
             {
-                View.Aim => _drawing ? "Pull back for power · release to strike · push forward to ease off"
-                    : "Mouse: aim (Shift: fine) · mouse up/down: camera · scroll: zoom · hold LMB + pull back: shoot · Tab: step away · Q Q: concede",
-                View.Over => "Tab: back to the pub",
-                _ => "Tab: step away" + (LocalSide >= 0 ? " · Q Q: concede" : ""),
+                View.Aim => _drawing ? Loc.T("Pull back for power · release to strike · push forward to ease off")
+                    : Loc.T("Mouse: aim (Shift: fine) · mouse up/down: camera · scroll: zoom · hold LMB + pull back: shoot · Tab: step away · Q Q: concede"),
+                View.Over => Loc.T("Tab: back to the pub"),
+                _ => Loc.T("Tab: step away") + (LocalSide >= 0 ? Loc.T(" · Q Q: concede") : ""),
             };
             hud.Set(header + (turn.Length > 0 ? $"\n<size=26>{turn}</size>" : ""), Message, hint, _view == View.Aim && _drawing ? _draw : -1f);
         }

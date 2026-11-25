@@ -3,6 +3,7 @@ using BarOwner.Interaction;
 using BarOwner.Player;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Building
 {
@@ -20,11 +21,11 @@ namespace BarOwner.Building
         {
             var m = ExpansionManager.Instance;
             if (m == null || !m.IsSpawned) return null;
-            if (ExpansionManager.IsUnlocked(id)) return $"~{Expansions.Name(id)}: done";
+            if (ExpansionManager.IsUnlocked(id)) return Loc.F("~{0}: done", Expansions.Name(id));
             string reason = m.BlockReason(id);
             return reason != null
                 ? $"~{Expansions.Name(id)}: {reason}"
-                : $"~{Expansions.Name(id)} ({Money.Format(Expansions.PricePence(id))}): buy it on the office laptop (Upgrades)";
+                : Loc.F("~{0} ({1}): buy it on the office laptop (Upgrades)", Expansions.Name(id), Money.Format(Expansions.PricePence(id)));
         }
 
         // (Display only: the laptop runs the pub now.)
@@ -42,7 +43,7 @@ namespace BarOwner.Building
 
             if (label != null)
             {
-                string status = done ? "DONE" : reason != null ? reason : "available";
+                string status = done ? Loc.T("DONE") : reason != null ? reason : Loc.T("available");
                 string text = $"<b>{Expansions.Name(id)}</b>  {Money.Format(Expansions.PricePence(id))}\n<size=20>{Expansions.Blurb(id)}  [{status}]</size>";
                 if (label.text != text) label.text = text;
             }

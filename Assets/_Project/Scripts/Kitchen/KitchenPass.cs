@@ -5,6 +5,7 @@ using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Kitchen
 {
@@ -64,12 +65,12 @@ namespace BarOwner.Kitchen
             if (!IsSpawned) return null;
             var held = interactor.Held != null ? interactor.Held.GetComponent<FoodItem>() : null;
             if (held == null) return null;
-            if (held.Kind == FoodKind.Burnt) return "Bin the burnt food";
+            if (held.Kind == FoodKind.Burnt) return Loc.T("Bin the burnt food");
             if (held.Kind == FoodKind.Plated)
             {
                 foreach (var c in Kitchen.WaitingOrders())
-                    if (c.WantsFood == held.Dish) return $"~Take it to {c.DisplayName} (look at them, E)";
-                return $"Bin the {Dishes.Name(held.Dish).ToLowerInvariant()} (nobody's waiting for it)";
+                    if (c.WantsFood == held.Dish) return Loc.F("~Take it to {0} (look at them, E)", c.DisplayName);
+                return Loc.F("Bin the {0} (nobody's waiting for it)", Dishes.Name(held.Dish).ToLowerInvariant());
             }
             return null;
         }
@@ -103,12 +104,12 @@ namespace BarOwner.Kitchen
             _nextRefresh = Time.unscaledTime + 0.5f;
             _sb.Clear().Append("<b>ORDERS</b>\n");
             var orders = Kitchen.WaitingOrders();
-            if (orders.Count == 0) _sb.Append("<size=24><color=#9a9a9a>no food orders</color></size>");
+            if (orders.Count == 0) _sb.Append(Loc.T("<size=24><color=#9a9a9a>no food orders</color></size>"));
             double now = Kitchen.Now;
             int shown = 0;
             foreach (var c in orders)
             {
-                if (++shown > 7) { _sb.Append($"<size=22>+{orders.Count - 7} more</size>"); break; }
+                if (++shown > 7) { _sb.Append(Loc.F("<size=22>+{0} more</size>", orders.Count - 7)); break; }
                 int waited = Mathf.Max(0, (int)(now - c.FoodOrderedAt));
                 string colour = waited > 120 ? "#ff6b5e" : waited > 70 ? "#ffcc55" : "#ffffff";
                 string first = c.DisplayName.Split(' ')[0];

@@ -8,6 +8,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -163,7 +164,7 @@ namespace BarOwner.Staff
             _name.Value = data.Name;
             _role.Value = data.JobRole;
             _agent.speed = (1.3f + 0.25f * data.Speed) * MoraleFactor;
-            SetStatus(data.JobRole == StaffRole.Bouncer ? "Bouncer on the door" : "Arriving for shift");
+            SetStatus(data.JobRole == StaffRole.Bouncer ? Loc.T("Bouncer on the door") : Loc.T("Arriving for shift"));
             if (data.JobRole == StaffRole.Bouncer) MoveTo(manager.SecurityPosition);
             else GoIdle();
         }
@@ -171,7 +172,7 @@ namespace BarOwner.Staff
         // ---------------------------------------------------------------- talking (F)
 
         public string GetTalkPrompt(BarOwner.Player.PlayerInteractor interactor) =>
-            IsSpawned ? $"Ask {_name.Value} how they're doing" : null;
+            IsSpawned ? Loc.F("Ask {0} how they're doing", _name.Value) : null;
 
         public void Talk(BarOwner.Player.PlayerInteractor interactor) => AskMoodRpc();
 
@@ -247,7 +248,7 @@ namespace BarOwner.Staff
                     {
                         if (GlassSink.Instance == null || !GlassSink.Instance.ServerTakeClean())
                         {
-                            SetStatus("We're out of clean glasses!");
+                            SetStatus(Loc.T("We're out of clean glasses!"));
                             DropTask();
                             _nextThinkAt = Time.time + 1.5f;
                             break;
@@ -257,9 +258,9 @@ namespace BarOwner.Staff
                         _glassFill.Value = 0f;
                         _glassDrink.Value = DrinkType.None;
                         _tap = TapFor(_order);
-                        if (_tap == null) { SetStatus("Where's the tap for that?!"); DropTask(); break; }
+                        if (_tap == null) { SetStatus(Loc.T("Where's the tap for that?!")); DropTask(); break; }
                         _task = Task.WalkToTap;
-                        SetStatus($"Pulling a pint of {Drinks.Name(_order)}");
+                        SetStatus(Loc.F("Pulling a pint of {0}", Drinks.Name(_order)));
                         MoveTo(_tap.StaffPoint);
                     }
                     break;
@@ -384,7 +385,7 @@ namespace BarOwner.Staff
                     {
                         ShoveRpc();
                         _customer.ServerEject(byBouncer: true);
-                        SetStatus("Out you go, sunshine.");
+                        SetStatus(Loc.T("Out you go, sunshine."));
                         DropTask();
                         break;
                     }
@@ -401,12 +402,12 @@ namespace BarOwner.Staff
 
                 case Task.CalmDown:
                     if (_customer == null || !_customer.IsSpawned) { SetStatus(""); DropTask(); break; }
-                    if (_customer.IsTroublemaker) { _task = Task.Escorting; SetStatus("Right, that's it. Out."); break; } // too late
+                    if (_customer.IsTroublemaker) { _task = Task.Escorting; SetStatus(Loc.T("Right, that's it. Out.")); break; } // too late
                     if (!_customer.IsArguing) { SetStatus(""); DropTask(); break; } // sorted itself out
                     if (HorizontalDistance(_customer.transform.position) < 1.7f)
                     {
                         FaceTowards(_customer.transform.position - transform.position);
-                        string[] lines = { "Calm it down, you two. Last warning.", "Pack it in or you're out.", "Not in here, lads. Sort it out.", "Oi. Behave." };
+                        string[] lines = { Loc.T("Calm it down, you two. Last warning."), Loc.T("Pack it in or you're out."), Loc.T("Not in here, lads. Sort it out."), Loc.T("Oi. Behave.") };
                         SetStatus(lines[Random.Range(0, lines.Length)]);
                         _customer.ServerCalmedDown();
                         DropTask();
@@ -427,7 +428,7 @@ namespace BarOwner.Staff
                         _customer.ServerOrderTaken();
                         _order = _customer.WantsDrink;
                         _task = Task.FetchGlass;
-                        SetStatus($"One {Drinks.Name(_order)} for table service");
+                        SetStatus(Loc.F("One {0} for table service", Drinks.Name(_order)));
                         MoveTo(_manager.GlassReturnPositionNear(transform.position));
                     }
                     break;
@@ -495,13 +496,13 @@ namespace BarOwner.Staff
                 _customer = best;
                 _order = best.WantsDrink;
                 _task = Task.FetchGlass;
-                SetStatus("Coming, love!");
+                SetStatus(Loc.T("Coming, love!"));
                 MoveTo(_manager.GlassReturnPositionNear(transform.position));
                 return;
             }
 
             if (dry != DrinkType.None) ShoutDryKeg(dry);
-            if (best != null && !haveGlasses) SetStatus("No clean glasses! Washing up...");
+            if (best != null && !haveGlasses) SetStatus(Loc.T("No clean glasses! Washing up..."));
 
             // 1b) A plate of food sat on the side (the pass, a table, the bar) and nobody to run it: take it over.
             if (!_manager.ServerHasWaiterOnShift() && TryRunFood()) return;
@@ -545,7 +546,7 @@ namespace BarOwner.Staff
                 _customer = best;
                 _order = best.WantsDrink;
                 _task = Task.TakeOrder;
-                SetStatus("Coming over to take an order");
+                SetStatus(Loc.T("Coming over to take an order"));
                 MoveTo(best.transform.position);
                 return;
             }
@@ -584,7 +585,7 @@ namespace BarOwner.Staff
             ClaimedMess.Add(best);
             _cleanTarget = best;
             _task = Task.Cleaning;
-            SetStatus(best is Spill ? "Mopping up a spill" : "Cleaning the toilets");
+            SetStatus(best is Spill ? Loc.T("Mopping up a spill") : Loc.T("Cleaning the toilets"));
             MoveTo(best.CleanPosition);
             return true;
         }
@@ -632,7 +633,7 @@ namespace BarOwner.Staff
             if (best == null || !_manager.TryClaimGlass(best)) return false;
             _empty = best;
             _task = Task.WalkToEmpty;
-            SetStatus(_dirtyCount > 0 ? $"Collecting glasses ({_dirtyCount}/{GlassCapacity})" : "Collecting glasses");
+            SetStatus(_dirtyCount > 0 ? Loc.F("Collecting glasses ({0}/{1})", _dirtyCount, GlassCapacity) : Loc.T("Collecting glasses"));
             MoveTo(best.transform.position);
             return true;
         }
@@ -655,14 +656,14 @@ namespace BarOwner.Staff
         private void HeadToSinkWithEmpties()
         {
             _task = Task.ReturnEmpty;
-            SetStatus(_dirtyCount > 1 ? $"Taking {_dirtyCount} glasses to be washed" : "Taking it to be washed");
+            SetStatus(_dirtyCount > 1 ? Loc.F("Taking {0} glasses to be washed", _dirtyCount) : Loc.T("Taking it to be washed"));
             MoveTo(_manager.GlassReturnPositionNear(transform.position));
         }
 
         private void HeadToRackWithClean()
         {
             _task = Task.CarryToRack;
-            SetStatus(_cleanCount > 1 ? $"Racking {_cleanCount} glasses" : "Racking glasses");
+            SetStatus(_cleanCount > 1 ? Loc.F("Racking {0} glasses", _cleanCount) : Loc.T("Racking glasses"));
             MoveTo(_manager.GlassReturnPositionNear(transform.position));
         }
 
@@ -681,12 +682,12 @@ namespace BarOwner.Staff
             _sinkFixture = SinkFixture.Nearest(transform.position);
             if (_sinkFixture == null)
             {
-                SetStatus("We need a sink behind the bar!");
+                SetStatus(Loc.T("We need a sink behind the bar!"));
                 return false;
             }
             _task = Task.Washing;
             _washDoneAt = 0f;
-            SetStatus("Washing up");
+            SetStatus(Loc.T("Washing up"));
             MoveTo(_sinkFixture.StaffPosition);
             return true;
         }
@@ -710,7 +711,7 @@ namespace BarOwner.Staff
                 if (_manager.IsGlassClaimed(g) || !_manager.TryClaimGlass(g)) continue;
                 _empty = g;
                 _task = Task.WalkToClean;
-                SetStatus(_cleanCount > 0 ? $"Racking glasses ({_cleanCount}/{GlassCapacity})" : "Racking glasses");
+                SetStatus(_cleanCount > 0 ? Loc.F("Racking glasses ({0}/{1})", _cleanCount, GlassCapacity) : Loc.T("Racking glasses"));
                 MoveTo(BarPiece.NearestStaffPoint(g.transform.position));
                 return true;
             }
@@ -740,7 +741,7 @@ namespace BarOwner.Staff
                 _customer = target;
                 _task = Task.Escorting;
                 _nextRepath = 0f;
-                SetStatus("Right, you. Out.");
+                SetStatus(Loc.T("Right, you. Out."));
                 return;
             }
 
@@ -758,7 +759,7 @@ namespace BarOwner.Staff
                 _customer = row;
                 _task = Task.CalmDown;
                 _nextRepath = 0f;
-                SetStatus("Oi! What's going on here?");
+                SetStatus(Loc.T("Oi! What's going on here?"));
                 return;
             }
 
@@ -800,7 +801,7 @@ namespace BarOwner.Staff
         private void HeadToCustomerWithPint()
         {
             _task = Task.CarryToCustomer;
-            SetStatus($"One {Drinks.Name(_order)}, coming up");
+            SetStatus(Loc.F("One {0}, coming up", Drinks.Name(_order)));
             // Table service: walk it over to them; at the bar: across the counter.
             MoveTo(_customer.IsWaitingAtTable ? _customer.transform.position : BarPiece.NearestStaffPoint(_customer.transform.position));
         }
@@ -822,11 +823,11 @@ namespace BarOwner.Staff
                     return;
                 }
                 _task = Task.CarryToCustomer; // hold on to it a moment longer
-                SetStatus($"Anyone for a {Drinks.Name(_order)}?");
+                SetStatus(Loc.F("Anyone for a {0}?", Drinks.Name(_order)));
                 return;
             }
 
-            SetStatus("Oh well, down the sink");
+            SetStatus(Loc.T("Oh well, down the sink"));
             EmptyHands();
             DropTask();
         }
@@ -851,7 +852,7 @@ namespace BarOwner.Staff
             HeadToSinkWithEmpties();
         }
 
-        private void ShoutDryKeg(DrinkType drink) => SetStatus($"{Drinks.Name(drink)}'s off! Change the keg!");
+        private void ShoutDryKeg(DrinkType drink) => SetStatus(Loc.F("{0}'s off! Change the keg!", Drinks.Name(drink)));
 
         /// <summary>Idle behind the bar: about 20 s of wiping, then 20 s of polishing, out of step with the others.</summary>
         private WorkAnim BarIdleAnim()

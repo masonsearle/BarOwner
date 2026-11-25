@@ -3,6 +3,7 @@ using BarOwner.Player;
 using BarOwner.Staff;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Events
 {
@@ -17,7 +18,7 @@ namespace BarOwner.Events
             var schedule = EventSchedule.Instance;
             if (schedule == null || !schedule.IsSpawned) return null;
             var current = schedule.ThemeFor(weekday);
-            return $"~{StaffNames.Weekdays[weekday]}: {(current == ThemeNight.None ? "nothing on" : ThemeNights.Name(current))}. Book theme nights on the office laptop";
+            return Loc.F("~{0}: {1}. Book theme nights on the office laptop", StaffNames.Weekdays[weekday], (current == ThemeNight.None ? Loc.T("nothing on") : ThemeNights.Name(current)));
         }
 
         // (Display only: the What's On board.)
@@ -32,7 +33,7 @@ namespace BarOwner.Events
             var needs = ThemeNights.Requires(night);
             int cost = ThemeNights.CostPence(night);
             if (needs.HasValue || cost > 0)
-                text += $"<size=20>   ({(needs.HasValue ? $"needs {Decor.DecorCatalog.Name(needs.Value)}" : "")}{(needs.HasValue && cost > 0 ? ", " : "")}{(cost > 0 ? Bar.Money.Format(cost) : "")})</size>";
+                text += Loc.F("<size=20>   ({0}{1}{2})</size>", (needs.HasValue ? Loc.F("needs {0}", Decor.DecorCatalog.Name(needs.Value)) : ""), (needs.HasValue && cost > 0 ? ", " : ""), (cost > 0 ? Bar.Money.Format(cost) : ""));
             if (label.text != text) label.text = text;
         }
     }

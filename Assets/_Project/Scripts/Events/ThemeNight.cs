@@ -1,4 +1,5 @@
 using BarOwner.Decor;
+using BarOwner.Localization;
 
 namespace BarOwner.Events
 {
@@ -18,11 +19,11 @@ namespace BarOwner.Events
 
         public static string Name(ThemeNight t) => t switch
         {
-            ThemeNight.Quiz => "Quiz Night",
-            ThemeNight.Karaoke => "Karaoke",
-            ThemeNight.LiveMusic => "Live Music",
-            ThemeNight.Sports => "Sports Night",
-            _ => "Normal night",
+            ThemeNight.Quiz => Loc.T("Quiz Night"),
+            ThemeNight.Karaoke => Loc.T("Karaoke"),
+            ThemeNight.LiveMusic => Loc.T("Live Music"),
+            ThemeNight.Sports => Loc.T("Sports Night"),
+            _ => Loc.T("Normal night"),
         };
 
         /// <summary>Decor that has to be in the bar room for the night to go ahead.</summary>

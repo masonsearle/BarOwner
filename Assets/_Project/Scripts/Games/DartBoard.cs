@@ -11,6 +11,7 @@ using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
 using Random = UnityEngine.Random;
+using BarOwner.Localization;
 
 namespace BarOwner.Games
 {
@@ -132,7 +133,7 @@ namespace BarOwner.Games
             float r = p.magnitude;
             if (r <= Bull) return (50, "BULL");
             if (r <= OuterBull) return (25, "25");
-            if (r > DoubleOut) return (0, r > BoardEdge ? "Miss" : "Out");
+            if (r > DoubleOut) return (0, r > BoardEdge ? Loc.T("Miss") : Loc.T("Out"));
 
             float angle = Mathf.Atan2(p.x, p.y) * Mathf.Rad2Deg; // 0 = straight up (the 20), clockwise positive
             if (angle < 0f) angle += 360f;
@@ -181,7 +182,7 @@ namespace BarOwner.Games
         {
             var seat = SeatOf(side);
             if (seat.IsEmpty) return "nobody";
-            if (forLocal && side == LocalSide) return "You";
+            if (forLocal && side == LocalSide) return Loc.T("You");
             return seat.Name.ToString();
         }
 
@@ -197,18 +198,18 @@ namespace BarOwner.Games
         public string GetPrompt(PlayerInteractor interactor)
         {
             if (!Available || Minigame.IsOwnedBy(this)) return null;
-            if (interactor.Held != null) return "~Dartboard (put down what you're holding)";
-            if (!InRange(interactor.transform.position)) return "~Dartboard: get closer to play";
+            if (interactor.Held != null) return Loc.T("~Dartboard (put down what you're holding)");
+            if (!InRange(interactor.transform.position)) return Loc.T("~Dartboard: get closer to play");
             switch (_state.Value)
             {
                 case DartsState.Idle:
                 case DartsState.Over:
-                    return "Start a game of darts (301, double out)";
+                    return Loc.T("Start a game of darts (301, double out)");
                 case DartsState.Waiting:
-                    return LocalSide == 0 ? "Throw on your own  (or wait: someone might take you on)" : $"Take on {SeatOf(0).Name} at darts";
+                    return LocalSide == 0 ? Loc.T("Throw on your own  (or wait: someone might take you on)") : Loc.F("Take on {0} at darts", SeatOf(0).Name);
                 default:
-                    if (IsMyTurn) return "Step up to the oche";
-                    return LocalSide >= 0 ? $"Watch {SideName(Turn)} throw" : "Watch the darts";
+                    if (IsMyTurn) return Loc.T("Step up to the oche");
+                    return LocalSide >= 0 ? Loc.F("Watch {0} throw", SideName(Turn)) : Loc.T("Watch the darts");
             }
         }
 
@@ -230,7 +231,7 @@ namespace BarOwner.Games
         private static GameSeat PlayerSeat(ulong clientId) => new()
         {
             Kind = GameSeat.Player, Id = clientId,
-            Name = new FixedString32Bytes(clientId == NetworkManager.ServerClientId ? "The landlord" : $"Player {clientId + 1}"),
+            Name = new FixedString32Bytes(clientId == NetworkManager.ServerClientId ? Loc.T("The landlord") : Loc.F("Player {0}", clientId + 1)),
         };
 
         private static GameSeat CustomerSeat(Customer c) => new()
@@ -248,7 +249,7 @@ namespace BarOwner.Games
             _state.Value = DartsState.Waiting;
             _waitingSince = Time.time;
             _soughtChallenger = false;
-            ServerSay($"{_a.Value.Name} fancies a game of darts.");
+            ServerSay(Loc.F("{0} fancies a game of darts.", _a.Value.Name));
         }
 
         [Rpc(SendTo.Server)]
@@ -274,8 +275,8 @@ namespace BarOwner.Games
             if (_state.Value != DartsState.Playing) return;
             int side = _a.Value.IsPlayer && _a.Value.Id == sender ? 0 : _b.Value.IsPlayer && _b.Value.Id == sender ? 1 : -1;
             if (side < 0) return;
-            if (IsPractice) { ServerAbandon("Practice over."); return; }
-            ServerFinish(1 - side, $"{SeatOf(side).Name} concedes. {SeatOf(1 - side).Name} wins!");
+            if (IsPractice) { ServerAbandon(Loc.T("Practice over.")); return; }
+            ServerFinish(1 - side, Loc.F("{0} concedes. {1} wins!", SeatOf(side).Name, SeatOf(1 - side).Name));
         }
 
         /// <summary>A player's dart (board coordinates). Only the player whose throw it is.</summary>
@@ -303,8 +304,8 @@ namespace BarOwner.Games
             _nextVisitAt.Value = Now + 1.0;
             _stake.Value = stake && !_b.Value.IsEmpty && _a.Value.IsPlayer != _b.Value.IsPlayer ? stakePence : 0;
             string vs = IsPractice ? $"{_a.Value.Name} practises" : $"{_a.Value.Name} v {_b.Value.Name}";
-            ServerSay(_stake.Value > 0 ? $"{vs}, a fiver on it. 301, double out. {_a.Value.Name} to throw." : $"{vs}. 301, double out. {_a.Value.Name} to throw.");
-            (_custA ?? _custB)?.ServerGameLine(_stake.Value > 0 ? "Fiver on it. Game on." : "Game on.");
+            ServerSay(_stake.Value > 0 ? Loc.F("{0}, a fiver on it. 301, double out. {1} to throw.", vs, _a.Value.Name) : Loc.F("{0}. 301, double out. {1} to throw.", vs, _a.Value.Name));
+            (_custA ?? _custB)?.ServerGameLine(_stake.Value > 0 ? Loc.T("Fiver on it. Game on.") : Loc.T("Game on."));
         }
 
         /// <summary>SERVER: a dart lands at board position p for whoever's throwing.</summary>
@@ -338,7 +339,7 @@ namespace BarOwner.Games
             if (left < 0 || left == 1 || (left == 0 && !isDouble))
             {
                 SetLeft(side, _visitStart.Value);
-                ServerSay($"BUST! {name} stays on {_visitStart.Value}.");
+                ServerSay(Loc.F("BUST! {0} stays on {1}.", name, _visitStart.Value));
                 fx = 1;
                 ServerEndVisit(side, visit, bust: true);
             }
@@ -347,9 +348,9 @@ namespace BarOwner.Games
                 SetLeft(side, 0);
                 fx = 2;
                 DartFxRpc(shown, score, new FixedString32Bytes(label), fx, (byte)side);
-                if (IsPractice) ServerFinish(0, $"Checked out on {label}! {visit} that visit.");
-                else ServerFinish(side, $"{name} checks out on {label}! Game shot!");
-                ServerCrowd(true, Random.value < 0.6f ? "GAME SHOT!" : "Get in!");
+                if (IsPractice) ServerFinish(0, Loc.F("Checked out on {0}! {1} that visit.", label, visit));
+                else ServerFinish(side, Loc.F("{0} checks out on {1}! Game shot!", name, label));
+                ServerCrowd(true, Random.value < 0.6f ? Loc.T("GAME SHOT!") : Loc.T("Get in!"));
                 Celebrate(side);
                 return;
             }
@@ -359,16 +360,16 @@ namespace BarOwner.Games
                 if (_hits.Count >= 3)
                 {
                     fx = visit == 180 ? (byte)3 : visit >= 100 ? (byte)4 : (byte)0;
-                    ServerSay(visit == 180 ? $"ONE HUNDRED AND EIGHTYYYY! {name} needs {left}." : $"{name}: {visit}. {left} left.");
+                    ServerSay(visit == 180 ? Loc.F("ONE HUNDRED AND EIGHTYYYY! {0} needs {1}.", name, left) : Loc.F("{0}: {1}. {2} left.", name, visit, left));
                     ServerEndVisit(side, visit, bust: false);
                 }
-                else ServerSay($"{name}: {label}. {left} left{(left <= 40 && left % 2 == 0 ? $" (D{left / 2} to finish)" : left == 50 ? " (bull to finish)" : "")}.");
+                else ServerSay(Loc.F("{0}: {1}. {2} left{3}.", name, label, left, (left <= 40 && left % 2 == 0 ? Loc.F(" (D{0} to finish)", left / 2) : left == 50 ? Loc.T(" (bull to finish)") : "")));
             }
             DartFxRpc(shown, score, new FixedString32Bytes(label), fx, (byte)side);
             if (fx == 3 || fx == 4) Celebrate(side);
-            if (fx == 3) { ServerCrowd(true, "ONE HUNDRED AND EIGHTY!"); DayClock.Instance?.ServerAnnounce($"ONE HUNDRED AND EIGHTYYYY! ({name})", 4f); }
-            else if (fx == 4 && Random.value < 0.6f) ServerCrowd(true, Random.value < 0.5f ? "Ton!" : "Lovely darts!");
-            else if (fx == 1 && Random.value < 0.5f) ServerCrowd(false, "Bust! Unlucky.");
+            if (fx == 3) { ServerCrowd(true, Loc.T("ONE HUNDRED AND EIGHTY!")); DayClock.Instance?.ServerAnnounce(Loc.F("ONE HUNDRED AND EIGHTYYYY! ({0})", name), 4f); }
+            else if (fx == 4 && Random.value < 0.6f) ServerCrowd(true, Random.value < 0.5f ? Loc.T("Ton!") : Loc.T("Lovely darts!"));
+            else if (fx == 1 && Random.value < 0.5f) ServerCrowd(false, Loc.T("Bust! Unlucky."));
         }
 
         /// <summary>SERVER: a customer thrower gives it a fist pump (players do their own celebrating).</summary>
@@ -441,12 +442,12 @@ namespace BarOwner.Games
             switch (_state.Value)
             {
                 case DartsState.Waiting:
-                    if (closing && !_a.Value.IsPlayer) { ServerAbandon("Time at the bar! No more darts."); break; }
+                    if (closing && !_a.Value.IsPlayer) { ServerAbandon(Loc.T("Time at the bar! No more darts.")); break; }
                     if (_a.Value.IsCustomer && (_custA == null || !_custA.IsSpawned || Time.time - _waitingSince > 40f)) { ServerAbandon(""); break; }
                     if (_a.Value.IsPlayer && !_soughtChallenger && Time.time - _waitingSince > 5f) { _soughtChallenger = true; ServerFindChallenger(); }
                     break;
                 case DartsState.Playing:
-                    if (closing && (_custA != null || _custB != null)) { ServerAbandon("Time at the bar! Game abandoned."); break; }
+                    if (closing && (_custA != null || _custB != null)) { ServerAbandon(Loc.T("Time at the bar! Game abandoned.")); break; }
                     for (int side = 0; side < 2; side++)
                     {
                         var seat = SeatOf(side);
@@ -454,8 +455,8 @@ namespace BarOwner.Games
                         bool gone = seat.IsCustomer ? c == null || !c.IsSpawned || c.State == CustomerState.Leaving
                                   : seat.IsPlayer && !NetworkManager.ConnectedClients.ContainsKey(seat.Id);
                         if (!gone) continue;
-                        if (IsPractice || SeatOf(1 - side).IsEmpty) ServerAbandon("Game abandoned.");
-                        else ServerFinish(1 - side, $"{seat.Name}'s walked off. {SeatOf(1 - side).Name} wins.");
+                        if (IsPractice || SeatOf(1 - side).IsEmpty) ServerAbandon(Loc.T("Game abandoned."));
+                        else ServerFinish(1 - side, Loc.F("{0}'s walked off. {1} wins.", seat.Name, SeatOf(1 - side).Name));
                         break;
                     }
                     break;
@@ -500,9 +501,9 @@ namespace BarOwner.Games
             }
             string match = _state.Value == DartsState.Playing || _state.Value == DartsState.Over
                 ? (IsPractice || _b.Value.IsEmpty ? $"<b>{SideName(0, false)}</b>  {Left(0)}\n" : $"<b>{SideName(0, false)}</b> {Left(0)}   ·   <b>{SideName(1, false)}</b> {Left(1)}\n")
-                : "301 · DOUBLE OUT\n";
-            string turn = _hits.Count == 0 ? (_state.Value == DartsState.Playing ? "Game on!" : "E to start a game") : $"{_thrower.Value}: {darts}  =  <b>{total}</b>";
-            string best = _best.Value > 0 ? $"\n<size=26>Best visit tonight: {_best.Value} ({_bestName.Value})</size>" : "";
+                : Loc.T("301 · DOUBLE OUT\n");
+            string turn = _hits.Count == 0 ? (_state.Value == DartsState.Playing ? Loc.T("Game on!") : Loc.T("E to start a game")) : $"{_thrower.Value}: {darts}  =  <b>{total}</b>";
+            string best = _best.Value > 0 ? Loc.F("\n<size=26>Best visit tonight: {0} ({1})</size>", _best.Value, _bestName.Value) : "";
             scoreText.text = match + turn + best;
         }
     }

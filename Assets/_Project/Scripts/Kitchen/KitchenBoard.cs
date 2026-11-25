@@ -3,6 +3,7 @@ using BarOwner.Interaction;
 using BarOwner.Player;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Kitchen
 {
@@ -24,7 +25,7 @@ namespace BarOwner.Kitchen
                 var d = Dishes.All[i];
                 int price = kitchen != null ? kitchen.Price(d) : Dishes.StandardPrice(d);
                 int stock = kitchen != null ? kitchen.Stock(d) : 0;
-                string text = $"{Dishes.Name(d).ToUpperInvariant()}  {Money.Format(price)}\n<size=20>{(stock == 0 ? "<color=#ff8a7a>none in</color>" : $"{stock} in the fridge")}{(Kitchen.HasStationFor(d) ? "" : $"  (needs a {Dishes.StationName(Dishes.Station(d)).ToLowerInvariant()})")}</size>";
+                string text = Loc.F("{0}  {1}\n<size=20>{2}{3}</size>", Dishes.Name(d).ToUpperInvariant(), Money.Format(price), (stock == 0 ? Loc.T("<color=#ff8a7a>none in</color>") : Loc.F("{0} in the fridge", stock)), (Kitchen.HasStationFor(d) ? "" : Loc.F("  (needs a {0})", Dishes.StationName(Dishes.Station(d)).ToLowerInvariant())));
                 if (labels[i].text != text) labels[i].text = text;
             }
         }

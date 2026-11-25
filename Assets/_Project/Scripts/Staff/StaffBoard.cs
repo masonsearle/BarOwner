@@ -2,6 +2,7 @@ using BarOwner.Bar;
 using BarOwner.Day;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -38,7 +39,7 @@ namespace BarOwner.Staff
             for (int i = 0; i < applicantTexts.Length; i++)
             {
                 bool has = live && i < m.Applicants.Count;
-                if (applicantTexts[i] != null) applicantTexts[i].text = has ? Describe(m.Applicants[i], true) : (i == 0 && live ? "No more applicants today" : "");
+                if (applicantTexts[i] != null) applicantTexts[i].text = has ? Describe(m.Applicants[i], true) : (i == 0 && live ? Loc.T("No more applicants today") : "");
                 if (i < hireButtons.Length && hireButtons[i] != null && hireButtons[i].activeSelf != has) hireButtons[i].SetActive(has);
             }
 
@@ -47,9 +48,9 @@ namespace BarOwner.Staff
                 bool has = live && r < m.Hired.Count;
                 if (staffTexts[r] != null)
                 {
-                    string text = has ? Describe(m.Hired[r], false) : (r == 0 && live && m.Hired.Count == 0 ? "No staff yet: hire someone!" : "");
+                    string text = has ? Describe(m.Hired[r], false) : (r == 0 && live && m.Hired.Count == 0 ? Loc.T("No staff yet: hire someone!") : "");
                     if (has && r == staffTexts.Length - 1 && m.Hired.Count > staffTexts.Length)
-                        text += $"\n<size=18><b>+{m.Hired.Count - staffTexts.Length} more: see the office laptop</b></size>";
+                        text += Loc.F("\n<size=18><b>+{0} more: see the office laptop</b></size>", m.Hired.Count - staffTexts.Length);
                     staffTexts[r].text = text;
                 }
                 if (r < fireButtons.Length && fireButtons[r] != null && fireButtons[r].activeSelf != has) fireButtons[r].SetActive(has);
@@ -82,18 +83,18 @@ namespace BarOwner.Staff
         {
             string role = StaffNames.RoleName(s.JobRole).ToUpperInvariant();
             var traits = StaffPersonalities.Of(s.Kind);
-            string stats = $"Speed {s.Speed} · Charm {s.Charm} · Honesty {s.Honesty}";
+            string stats = Loc.F("Speed {0} · Charm {1} · Honesty {2}", s.Speed, s.Charm, s.Honesty);
             string offDays = "";
             for (int d = 0; d < 7; d++) if (s.PrefersOff(d)) offDays += (offDays.Length > 0 ? "/" : "") + StaffNames.Weekdays[d];
-            string prefs = $"{traits.Name} · wants {traits.MaxShifts} shifts{(offDays.Length > 0 ? $" · {offDays} off" : "")}";
+            string prefs = Loc.F("{0} · wants {1} shifts{2}", traits.Name, traits.MaxShifts, (offDays.Length > 0 ? Loc.F(" · {0} off", offDays) : ""));
             string level = $"Lv{s.Level} {StaffLevels.Name(s.Level)}";
             if (applicant)
-                return $"<b>{s.Name}</b> ({role}, {level})  {Money.Format(s.WagePence)}/shift\n<size=20>{stats}</size>\n<size=18><i>{prefs}. {traits.Blurb}</i></size>";
+                return Loc.F("<b>{0}</b> ({1}, {2})  {3}/shift\n<size=20>{4}</size>\n<size=18><i>{5}. {6}</i></size>", s.Name, role, level, Money.Format(s.WagePence), stats, prefs, traits.Blurb);
 
-            string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : "<color=#ff6b5a>fed up</color>";
-            string asks = s.SickDays > 0 ? "  <color=#ff6b5a>OFF SICK</color>" : s.WantsRaise ? $"  <color=#ffc15a>wants {Money.Format(s.WantsPence)} (PAY)</color>" : "";
-            return $"<b>{s.Name}</b> <size=18>{role} · {level}</size>  {Money.Format(s.WagePence)}{asks}  <size=18>Mood: {mood}</size>\n" +
-                   $"<size=18>Spd {s.Speed} · Chm {s.Charm} · Hon {s.Honesty} · {prefs} · {s.RotaCount} on rota</size>";
+            string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : Loc.T("<color=#ff6b5a>fed up</color>");
+            string asks = s.SickDays > 0 ? Loc.T("  <color=#ff6b5a>OFF SICK</color>") : s.WantsRaise ? Loc.F("  <color=#ffc15a>wants {0} (PAY)</color>", Money.Format(s.WantsPence)) : "";
+            return Loc.F("<b>{0}</b> <size=18>{1} · {2}</size>  {3}{4}  <size=18>Mood: {5}</size>\n", s.Name, role, level, Money.Format(s.WagePence), asks, mood) +
+                   Loc.F("<size=18>Spd {0} · Chm {1} · Hon {2} · {3} · {4} on rota</size>", s.Speed, s.Charm, s.Honesty, prefs, s.RotaCount);
         }
     }
 }

@@ -3,6 +3,7 @@ using BarOwner.Interaction;
 using BarOwner.UI;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Player
 {
@@ -272,7 +273,7 @@ namespace BarOwner.Player
             }
             else if (_lookGrabbable != null && _lookGrabbable.CanBeGrabbed)
             {
-                look = $"[LMB] Pick up {_lookGrabbable.DisplayName}{(_lookGrabbable.IsHeavy ? " (heavy)" : "")}";
+                look = Loc.F("[LMB] Pick up {0}{1}", _lookGrabbable.DisplayName, (_lookGrabbable.IsHeavy ? " (heavy)" : ""));
             }
 
             if (_lookTalkable != null)
@@ -288,7 +289,7 @@ namespace BarOwner.Player
             }
 
             string heldName = _held.TryGetComponent(out IHeldDescription description) ? description.Describe() : _held.DisplayName;
-            string controls = "[LMB] Drop   [RMB] Throw   [Scroll] Distance   [Q/R] Turn";
+            string controls = Loc.T("[LMB] Drop   [RMB] Throw   [Scroll] Distance   [Q/R] Turn");
             PlayerHUD.SetPrompt(look != null ? $"{look}\n<size=18>{heldName} · {controls}</size>" : $"{heldName}\n<size=18>{controls}</size>");
         }
 

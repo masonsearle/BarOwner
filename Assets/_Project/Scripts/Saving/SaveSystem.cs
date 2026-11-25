@@ -12,6 +12,7 @@ using BarOwner.Events;
 using BarOwner.Staff;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Saving
 {
@@ -203,17 +204,17 @@ namespace BarOwner.Saving
             if (between)
             {
                 ServerSave();
-                return "Game saved.";
+                return Loc.T("Game saved.");
             }
             if (_openingSnapshot != null)
             {
                 _openingSnapshot.playSeconds = PlaySecondsNow;
                 _openingSnapshot.lastPlayed = DateTime.Now.ToString("o");
                 Write(_openingSnapshot);
-                return "Saved as of this morning: today's shift isn't saved until it ends.";
+                return Loc.T("Saved as of this morning: today's shift isn't saved until it ends.");
             }
             ServerRecordPlaytime();
-            return "Today's shift isn't saved until it ends.";
+            return Loc.T("Today's shift isn't saved until it ends.");
         }
 
         private void Write(SaveData data)
@@ -226,7 +227,7 @@ namespace BarOwner.Saving
             catch (Exception e)
             {
                 Debug.LogError($"[SaveSystem] Save failed: {e.Message}");
-                DayClock.Instance?.ServerAnnounce("Couldn't save the game! (see Console)", 4f);
+                DayClock.Instance?.ServerAnnounce(Loc.T("Couldn't save the game! (see Console)"), 4f);
             }
         }
 
@@ -315,7 +316,7 @@ namespace BarOwner.Saving
             {
                 // A brand-new pub: nothing to load yet (the first save happens at the end of day 1).
                 // (A tutorial pub gets the guide's welcome instead.)
-                if (data.unlockAll) DayClock.Instance?.ServerAnnounce($"Welcome to {_name}! Day 1", 4f);
+                if (data.unlockAll) DayClock.Instance?.ServerAnnounce(Loc.F("Welcome to {0}! Day 1", _name), 4f);
                 yield break;
             }
 
@@ -384,7 +385,7 @@ namespace BarOwner.Saving
                     DecorShop.Instance.ServerSpawn((DecorType)d.type, d.position + Vector3.up * 0.05f, d.rotation);
 
             Debug.Log($"[SaveSystem] Loaded day {data.day}");
-            DayClock.Instance?.ServerAnnounce($"Welcome back to {_name}! Day {data.day} · Till {Money.Format(data.tillPence)}", 4f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Welcome back to {0}! Day {1} · Till {2}", _name, data.day, Money.Format(data.tillPence)), 4f);
         }
 
         // ---------------------------------------------------------------- data

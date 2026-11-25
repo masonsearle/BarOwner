@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BarOwner.Interaction;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -112,7 +113,7 @@ namespace BarOwner.Bar
         {
             if (!IsSpawned) return;
             GlassSink.Instance?.ServerLoseGlass();
-            Day.DayClock.Instance?.ServerAnnounce("*SMASH*  That's a glass gone.", 1.5f);
+            Day.DayClock.Instance?.ServerAnnounce(Loc.T("*SMASH*  That's a glass gone."), 1.5f);
             SmashFxRpc(transform.position);
             NetworkObject.Despawn();
         }
@@ -144,10 +145,10 @@ namespace BarOwner.Bar
 
         public string Describe()
         {
-            if (IsEmpty) return _dirty.Value ? "Dirty glass (wash it)" : "Clean pint glass";
-            if (_drink.Value == DrinkType.Slops) return "A glass of slops";
+            if (IsEmpty) return _dirty.Value ? Loc.T("Dirty glass (wash it)") : Loc.T("Clean pint glass");
+            if (_drink.Value == DrinkType.Slops) return Loc.T("A glass of slops");
             int percent = Mathf.RoundToInt(_fill.Value * 100f);
-            return percent >= 97 ? $"Pint of {Drinks.Name(_drink.Value)}" : $"Pint of {Drinks.Name(_drink.Value)} ({percent}% full)";
+            return percent >= 97 ? Loc.F("Pint of {0}", Drinks.Name(_drink.Value)) : Loc.F("Pint of {0} ({1}% full)", Drinks.Name(_drink.Value), percent);
         }
 
         private void OnFillChanged(float previous, float current) => Refresh();

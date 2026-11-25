@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Interaction
 {
@@ -45,7 +46,7 @@ namespace BarOwner.Interaction
         {
             if (!IsSpawned) return null;
             if (!NeedsCleaning) return CleanInfo;
-            if (interactor.Held != null) return "~Hands full";
+            if (interactor.Held != null) return Loc.T("~Hands full");
             return CleanPrompt;
         }
 

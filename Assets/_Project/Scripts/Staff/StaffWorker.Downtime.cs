@@ -1,5 +1,6 @@
 using BarOwner.Customers;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -140,7 +141,7 @@ namespace BarOwner.Staff
                 _nextWorkCheck = Time.time + 1f;
                 if (_downtime == Downtime.Smoke ? WaitingAtBar() >= smokerComesBackAt : WorkWaiting())
                 {
-                    if (_downtime == Downtime.Smoke) SetStatus("Right, back to it!");
+                    if (_downtime == Downtime.Smoke) SetStatus(Loc.T("Right, back to it!"));
                     EndDowntime(goIdle: false);
                     return;
                 }
@@ -253,26 +254,26 @@ namespace BarOwner.Staff
 
         private static readonly string[] StaffBanter =
         {
-            "Did you see the state of table four?", "Is it me or is the lager tasting off?", "Who's on tomorrow?",
-            "My feet are killing me.", "That bloke's been nursing one pint for an hour.", "Boss is in a good mood today.",
-            "Fancy a drink after we close?", "I'm swapping my Saturday, don't tell anyone.", "Quiet one, isn't it?",
-            "Someone's been sick in the gents again.", "Have you had your break yet?", "I'm skint till payday.",
-            "He tipped me a quid! A whole quid!", "Did you change the bitter?", "Honestly, students...",
+            Loc.T("Did you see the state of table four?"), Loc.T("Is it me or is the lager tasting off?"), Loc.T("Who's on tomorrow?"),
+            Loc.T("My feet are killing me."), Loc.T("That bloke's been nursing one pint for an hour."), Loc.T("Boss is in a good mood today."),
+            Loc.T("Fancy a drink after we close?"), Loc.T("I'm swapping my Saturday, don't tell anyone."), Loc.T("Quiet one, isn't it?"),
+            Loc.T("Someone's been sick in the gents again."), Loc.T("Have you had your break yet?"), Loc.T("I'm skint till payday."),
+            Loc.T("He tipped me a quid! A whole quid!"), Loc.T("Did you change the bitter?"), Loc.T("Honestly, students..."),
         };
 
         private static readonly string[] ToCustomer =
         {
-            "Busy day?", "Get you anything else, love?", "How's the pint?", "Not seen you in here before.",
-            "Watching the match later?", "Off anywhere nice this weekend?", "You look like you needed that.",
+            Loc.T("Busy day?"), Loc.T("Get you anything else, love?"), Loc.T("How's the pint?"), Loc.T("Not seen you in here before."),
+            Loc.T("Watching the match later?"), Loc.T("Off anywhere nice this weekend?"), Loc.T("You look like you needed that."),
         };
 
         private static readonly string[] FromCustomer =
         {
-            "Not bad, can't complain.", "Lovely, cheers.", "Don't get me started on work...", "Best pint round here.",
-            "Might stay for one more.", "Ha! Go on then.", "Same as ever.",
+            Loc.T("Not bad, can't complain."), Loc.T("Lovely, cheers."), Loc.T("Don't get me started on work..."), Loc.T("Best pint round here."),
+            Loc.T("Might stay for one more."), Loc.T("Ha! Go on then."), Loc.T("Same as ever."),
         };
 
-        private static readonly string[] SmokeOut = { "Just nipping out for five.", "Popping out for a fag.", "Two minutes, I'm gasping." };
-        private static readonly string[] Smoking = { "*puff*", "Freezing out here.", "Ahh, that's better.", "Nearly done..." };
+        private static readonly string[] SmokeOut = { Loc.T("Just nipping out for five."), Loc.T("Popping out for a fag."), Loc.T("Two minutes, I'm gasping.") };
+        private static readonly string[] Smoking = { "*puff*", Loc.T("Freezing out here."), Loc.T("Ahh, that's better."), Loc.T("Nearly done...") };
     }
 }

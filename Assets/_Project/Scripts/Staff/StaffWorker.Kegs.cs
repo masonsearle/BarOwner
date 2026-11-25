@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using BarOwner.Bar;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -49,7 +50,7 @@ namespace BarOwner.Staff
                 _kegTarget = best;
                 _task = Task.KegFetch;
                 _kegTaskStarted = Time.time;
-                SetStatus($"The {Drinks.Name(socket.Line)}'s run dry: changing the keg");
+                SetStatus(Loc.F("The {0}'s run dry: changing the keg", Drinks.Name(socket.Line)));
                 MoveTo(best.transform.position);
                 return true;
             }
@@ -70,7 +71,7 @@ namespace BarOwner.Staff
                 _kegCage = cage;
                 _task = Task.KegFetch;
                 _kegTaskStarted = Time.time;
-                SetStatus("Taking an empty keg back");
+                SetStatus(Loc.T("Taking an empty keg back"));
                 MoveTo(keg.transform.position);
                 return true;
             }
@@ -79,7 +80,7 @@ namespace BarOwner.Staff
 
         private void UpdateKegTask()
         {
-            if (Time.time - _kegTaskStarted > KegGiveUpSeconds) { SetStatus("Can't get there with this keg..."); DropTask(); return; }
+            if (Time.time - _kegTaskStarted > KegGiveUpSeconds) { SetStatus(Loc.T("Can't get there with this keg...")); DropTask(); return; }
 
             switch (_task)
             {
@@ -97,13 +98,13 @@ namespace BarOwner.Staff
                     if (_kegSocket != null)
                     {
                         _task = Task.KegToSocket;
-                        SetStatus($"Carrying a {Drinks.Name(_kegDrink)} keg");
+                        SetStatus(Loc.F("Carrying a {0} keg", Drinks.Name(_kegDrink)));
                         MoveTo(_kegSocket.transform.position);
                     }
                     else
                     {
                         _task = Task.KegToCage;
-                        SetStatus("Carrying an empty keg");
+                        SetStatus(Loc.T("Carrying an empty keg"));
                         MoveTo(_kegCage.transform.position);
                     }
                     return;
@@ -115,7 +116,7 @@ namespace BarOwner.Staff
                     var old = _kegSocket.ServerSwapIn(_kegPints);
                     _carryingKeg = false;
                     ClaimedSockets.Remove(_kegSocket);
-                    SetStatus($"{Drinks.Name(_kegDrink)} back on!");
+                    SetStatus(Loc.F("{0} back on!", Drinks.Name(_kegDrink)));
                     var cage = NearestCage();
                     _kegSocket = null;
                     // The empty that popped out: straight to the cage with it.

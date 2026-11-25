@@ -1,5 +1,6 @@
 using BarOwner.Events;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -49,7 +50,7 @@ namespace BarOwner.Customers
             if (Time.time >= _nextShowMood)
             {
                 _nextShowMood = Time.time + 15f;
-                ServerAdjustMood(0.02f, $"enjoying the {ThemeNights.Name(schedule.Tonight).ToLowerInvariant()}");
+                ServerAdjustMood(0.02f, Loc.F("enjoying the {0}", ThemeNights.Name(schedule.Tonight).ToLowerInvariant()));
             }
         }
 

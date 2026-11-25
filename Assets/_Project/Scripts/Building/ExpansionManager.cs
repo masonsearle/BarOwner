@@ -6,6 +6,7 @@ using BarOwner.Day;
 using BarOwner.Economy;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Building
 {
@@ -48,12 +49,12 @@ namespace BarOwner.Building
         /// <summary>Why you can't buy it yet, or null if you can.</summary>
         public string BlockReason(ExpansionId id)
         {
-            if (IsUnlocked(id)) return "already done";
+            if (IsUnlocked(id)) return Loc.T("already done");
             if (!Day.Progression.Has(Day.Feature.Upgrades)) return Day.Progression.LockedText(Day.Feature.Upgrades).ToLowerInvariant();
             var needs = Expansions.Requires(id);
-            if (needs.HasValue && !IsUnlocked(needs.Value)) return $"needs the {Expansions.Name(needs.Value)} first";
+            if (needs.HasValue && !IsUnlocked(needs.Value)) return Loc.F("needs the {0} first", Expansions.Name(needs.Value));
             float rep = PubLedger.Instance != null ? PubLedger.Instance.Reputation : 0f;
-            if (rep + 0.001f < Expansions.ReputationNeeded(id)) return $"needs reputation {Expansions.ReputationNeeded(id):0.0}";
+            if (rep + 0.001f < Expansions.ReputationNeeded(id)) return Loc.F("needs reputation {0:0.0}", Expansions.ReputationNeeded(id));
             return null;
         }
 
@@ -63,20 +64,20 @@ namespace BarOwner.Building
             string reason = BlockReason(id);
             if (reason != null)
             {
-                DayClock.Instance?.ServerAnnounce($"Can't build the {Expansions.Name(id)}: {reason}", 3f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't build the {0}: {1}", Expansions.Name(id), reason), 3f);
                 return;
             }
 
             int price = Expansions.PricePence(id);
             if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, transform.position))
             {
-                DayClock.Instance?.ServerAnnounce($"The builders want {Money.Format(price)} for the {Expansions.Name(id)}", 3f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("The builders want {0} for the {1}", Money.Format(price), Expansions.Name(id)), 3f);
                 return;
             }
 
             PubLedger.Instance?.ServerRecordBuildingWork(price);
             _unlocked.Value |= 1 << (int)id;
-            DayClock.Instance?.ServerAnnounce($"The builders have been in: {Expansions.Name(id)} is open!", 4f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("The builders have been in: {0} is open!", Expansions.Name(id)), 4f);
         }
 
         public void ServerSetUnlockedMask(int mask)

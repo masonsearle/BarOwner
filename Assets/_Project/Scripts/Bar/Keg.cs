@@ -1,6 +1,7 @@
 using BarOwner.Interaction;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -64,7 +65,7 @@ namespace BarOwner.Bar
         }
 
         public string Describe() =>
-            IsEmpty ? $"Empty {Drinks.Name(Drink)} keg" : $"{Drinks.Name(Drink)} keg ({Mathf.FloorToInt(Pints)}/{Capacity:0} pints)";
+            IsEmpty ? Loc.F("Empty {0} keg", Drinks.Name(Drink)) : Loc.F("{0} keg ({1}/{2:0} pints)", Drinks.Name(Drink), Mathf.FloorToInt(Pints), Capacity);
 
         private void OnDrinkChanged(DrinkType previous, DrinkType current) => Refresh();
         private void OnPintsChanged(float previous, float current) => Refresh();

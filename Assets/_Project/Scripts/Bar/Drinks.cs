@@ -1,4 +1,5 @@
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -27,11 +28,11 @@ namespace BarOwner.Bar
 
         public static string Name(DrinkType type) => type switch
         {
-            DrinkType.Lager => "Lager",
-            DrinkType.Bitter => "Bitter",
-            DrinkType.Cider => "Cider",
-            DrinkType.Slops => "Slops",
-            _ => "Nothing",
+            DrinkType.Lager => Loc.T("Lager"),
+            DrinkType.Bitter => Loc.T("Bitter"),
+            DrinkType.Cider => Loc.T("Cider"),
+            DrinkType.Slops => Loc.T("Slops"),
+            _ => Loc.T("Nothing"),
         };
 
         public static Color LiquidColour(DrinkType type) => type switch

@@ -4,6 +4,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using BarOwner.Localization;
 
 namespace BarOwner.Games
 {
@@ -63,7 +64,7 @@ namespace BarOwner.Games
         {
             UpdateFlight();
             bool myTurn = IsSpawned && IsMyTurn;
-            if (myTurn && !_wasMyTurn && !Minigame.IsOwnedBy(this) && !IsPractice) PubAlerts.Raise("Your throw at the darts!", AlertKind.Info);
+            if (myTurn && !_wasMyTurn && !Minigame.IsOwnedBy(this) && !IsPractice) PubAlerts.Raise(Loc.T("Your throw at the darts!"), AlertKind.Info);
             _wasMyTurn = myTurn;
             if (!Minigame.IsOwnedBy(this)) return;
             if (_state.Value == DartsState.Idle || _state.Value == DartsState.Waiting) { LeaveMinigame(); return; }
@@ -75,7 +76,7 @@ namespace BarOwner.Games
             if (input && kb.qKey.wasPressedThisFrame && LocalSide >= 0 && _state.Value == DartsState.Playing)
             {
                 if (Time.unscaledTime < _concedeArmedUntil) ConcedeRpc();
-                else { _concedeArmedUntil = Time.unscaledTime + 2f; PlayerHUD.ShowLocalMessage(IsPractice ? "Press Q again to stop" : "Press Q again to concede", 2f); }
+                else { _concedeArmedUntil = Time.unscaledTime + 2f; PlayerHUD.ShowLocalMessage(IsPractice ? Loc.T("Press Q again to stop") : Loc.T("Press Q again to concede"), 2f); }
             }
 
             float sinceFx = Time.time - _fxAt;
@@ -161,7 +162,7 @@ namespace BarOwner.Games
             _fxPos = position;
             _fxKind = fx;
             if (Minigame.IsOwnedBy(this) && MinigameHud.Instance != null)
-                MinigameHud.Instance.Toast(fx == 1 ? "BUST!" : fx == 2 ? "GAME SHOT!" : fx == 3 ? "ONE HUNDRED AND EIGHTY!" : label.ToString());
+                MinigameHud.Instance.Toast(fx == 1 ? Loc.T("BUST!") : fx == 2 ? Loc.T("GAME SHOT!") : fx == 3 ? Loc.T("ONE HUNDRED AND EIGHTY!") : label.ToString());
         }
 
         private void UpdateFlight()
@@ -237,24 +238,24 @@ namespace BarOwner.Games
             string Side(int s)
             {
                 int left = Left(s);
-                string finish = left == 50 ? " · bull to finish" : left <= 40 && left % 2 == 0 && left > 0 ? $" · D{left / 2} to finish" : "";
+                string finish = left == 50 ? Loc.T(" · bull to finish") : left <= 40 && left % 2 == 0 && left > 0 ? Loc.F(" · D{0} to finish", left / 2) : "";
                 return $"<b>{SideName(s)}</b> <size=40>{left}</size><size=22>{finish}</size>";
             }
             string header = _state.Value == DartsState.Over
                 ? $"<size=46><b>{(_winner.Value > 0 ? SideName(_winner.Value - 1) + (_winner.Value - 1 == LocalSide ? " WIN!" : " WINS!") : "GAME OVER")}</b></size>"
                 : IsPractice || _b.Value.IsEmpty ? $"{Side(0)}  <size=22>practice</size>"
-                : $"{Side(0)}     v     {Side(1)}{(_stake.Value > 0 ? $"   <size=22>({Bar.Money.Format(_stake.Value)} on it)</size>" : "")}";
+                : Loc.F("{0}     v     {1}{2}", Side(0), Side(1), (_stake.Value > 0 ? Loc.F("   <size=22>({0} on it)</size>", Bar.Money.Format(_stake.Value)) : ""));
             int visit = 0;
             int darts = DartsThisVisit;
             if (darts > 0) for (int i = 0; i < _hits.Count; i++) visit += _hits[i].Score;
             string turn = _state.Value != DartsState.Playing ? ""
                 : BetweenVisits ? "..."
-                : IsMyTurn ? $"<color=#8fe388><b>YOUR THROW</b></color>  <size=22>dart {darts + 1} of 3{(darts > 0 ? $" · {visit} this visit" : "")}</size>"
-                : $"{SideName(Turn)} to throw";
+                : IsMyTurn ? Loc.F("<color=#8fe388><b>YOUR THROW</b></color>  <size=22>dart {0} of 3{1}</size>", darts + 1, (darts > 0 ? Loc.F(" · {0} this visit", visit) : ""))
+                : Loc.F("{0} to throw", SideName(Turn));
             string hint = _view == View.Aim
-                ? "Mouse: aim · hold RMB: steady your breath (not for long) · LMB: throw · Tab: step away · Q Q: concede"
-                : _view == View.Over ? "Tab: back to the pub" : "Tab: step away" + (LocalSide >= 0 ? " · Q Q: concede" : "");
-            hud.Set(header + (turn.Length > 0 ? $"\n<size=26>{turn}</size>" : ""), Message, hint, _view == View.Aim ? _steady : -1f, "STEADY");
+                ? Loc.T("Mouse: aim · hold RMB: steady your breath (not for long) · LMB: throw · Tab: step away · Q Q: concede")
+                : _view == View.Over ? Loc.T("Tab: back to the pub") : Loc.T("Tab: step away") + (LocalSide >= 0 ? Loc.T(" · Q Q: concede") : "");
+            hud.Set(header + (turn.Length > 0 ? $"\n<size=26>{turn}</size>" : ""), Message, hint, _view == View.Aim ? _steady : -1f, Loc.T("STEADY"));
         }
     }
 }

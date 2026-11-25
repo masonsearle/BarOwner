@@ -7,6 +7,7 @@ using BarOwner.Decor;
 using BarOwner.Economy;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Building
 {
@@ -90,7 +91,7 @@ namespace BarOwner.Building
             if (FurnitureCatalog.CutsIntoWall(type)) { ServerCutInto(position, type); return; }
             if (type == FurnitureType.Dartboard && Placeable.Any(FurnitureType.Dartboard))
             {
-                DayClock.Instance?.ServerAnnounce("One dartboard's plenty (move the one you've got)", 2f);
+                DayClock.Instance?.ServerAnnounce(Loc.T("One dartboard's plenty (move the one you've got)"), 2f);
                 return;
             }
             var rotation = Quaternion.Euler(0f, yaw, 0f);
@@ -101,7 +102,7 @@ namespace BarOwner.Building
                 var host = BuildRules.CanMount(FurnitureCatalog.FixtureKind(type), position, null, out string why);
                 if (host == null)
                 {
-                    DayClock.Instance?.ServerAnnounce($"Can't put that there: {why}", 2f);
+                    DayClock.Instance?.ServerAnnounce(Loc.F("Can't put that there: {0}", why), 2f);
                     return;
                 }
                 position = host.SlotPosition;
@@ -109,13 +110,13 @@ namespace BarOwner.Building
             }
             else if (!BuildRules.CanPlace(furniturePrefabs[(int)type].GetComponent<BoxCollider>(), position, rotation, null, out string reason, placement))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't put that there: {0}", reason), 2f);
                 return;
             }
             int price = CurrentPrice(type);
             if (price > 0 && (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, position)))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford a {FurnitureCatalog.Name(type).ToLowerInvariant()} ({Money.Format(price)})", 2.5f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford a {0} ({1})", FurnitureCatalog.Name(type).ToLowerInvariant(), Money.Format(price)), 2.5f);
                 return;
             }
             if (price > 0) PubLedger.Instance?.ServerRecordDecorPurchase(price);
@@ -138,13 +139,13 @@ namespace BarOwner.Building
             }
             if (!BuildRules.CanPlace(prefab.GetComponent<BoxCollider>(), position, rotation, null, out string reason))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't put that there: {0}", reason), 2f);
                 return;
             }
             int price = DecorCatalog.PricePence(type);
             if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, position))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford the {DecorCatalog.Name(type).ToLowerInvariant()} ({Money.Format(price)})", 2.5f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford the {0} ({1})", DecorCatalog.Name(type).ToLowerInvariant(), Money.Format(price)), 2.5f);
                 return;
             }
             PubLedger.Instance?.ServerRecordDecorPurchase(price);
@@ -167,7 +168,7 @@ namespace BarOwner.Building
                 var host = BuildRules.CanMount(FurnitureCatalog.FixtureKind(placeable.Furniture), position, obj.gameObject, out string why);
                 if (host == null)
                 {
-                    DayClock.Instance?.ServerAnnounce($"Can't put that there: {why}", 2f);
+                    DayClock.Instance?.ServerAnnounce(Loc.F("Can't put that there: {0}", why), 2f);
                     return;
                 }
                 placeable.ServerMoveTo(host.SlotPosition, host.transform.rotation);
@@ -175,7 +176,7 @@ namespace BarOwner.Building
             }
             if (!BuildRules.CanPlace(placeable.Footprint, position, rotation, obj.gameObject, out string reason, placeable.Placement))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't put that there: {reason}", 2f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't put that there: {0}", reason), 2f);
                 return;
             }
             // A bar piece takes whatever's sitting on it along with it.
@@ -215,12 +216,12 @@ namespace BarOwner.Building
                 // Bricking a doorway or window up puts the wall piece back.
                 SpawnFurniture(FurnitureType.Wall, position, rotation)?.ServerSetFinish(finish);
                 if (refund > 0) BarTill.Instance?.ServerDeposit(refund, where);
-                DayClock.Instance?.ServerAnnounce($"{name} bricked up", 1.5f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("{0} bricked up", name), 1.5f);
                 QueueNavRebuild();
                 return;
             }
             if (refund > 0) BarTill.Instance?.ServerDeposit(refund, where);
-            DayClock.Instance?.ServerAnnounce($"Sold the {name.ToLowerInvariant()} for {Money.Format(refund)}", 2f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Sold the {0} for {1}", name.ToLowerInvariant(), Money.Format(refund)), 2f);
             QueueNavRebuild();
         }
 
@@ -234,7 +235,7 @@ namespace BarOwner.Building
             if (cells == 0)
             {
                 DayClock.Instance?.ServerAnnounce(FloorFinishes.IsOutdoor(finish)
-                    ? "Outdoor surfaces go on your open land (outside any room)" : "Floor finishes go inside the pub", 2f);
+                    ? Loc.T("Outdoor surfaces go on your open land (outside any room)") : Loc.T("Floor finishes go inside the pub"), 2f);
                 return;
             }
             Vector3 where = (cornerA + cornerB) * 0.5f;
@@ -242,7 +243,7 @@ namespace BarOwner.Building
             {
                 if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(cost, where))
                 {
-                    DayClock.Instance?.ServerAnnounce($"Can't afford that much {FloorFinishes.Name(finish).ToLowerInvariant()} ({Money.Format(cost)})", 2.5f);
+                    DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford that much {0} ({1})", FloorFinishes.Name(finish).ToLowerInvariant(), Money.Format(cost)), 2.5f);
                     return;
                 }
                 PubLedger.Instance?.ServerRecordBuildingWork(cost);
@@ -266,13 +267,13 @@ namespace BarOwner.Building
             var wall = BuildRules.FindWallAt(position, 0.3f);
             if (wall == null)
             {
-                DayClock.Instance?.ServerAnnounce("Doorways and windows go into a wall piece", 2f);
+                DayClock.Instance?.ServerAnnounce(Loc.T("Doorways and windows go into a wall piece"), 2f);
                 return;
             }
             int price = FurnitureCatalog.PricePence(type);
             if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(price, position))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford a {FurnitureCatalog.Name(type).ToLowerInvariant()} ({Money.Format(price)})", 2.5f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford a {0} ({1})", FurnitureCatalog.Name(type).ToLowerInvariant(), Money.Format(price)), 2.5f);
                 return;
             }
             PubLedger.Instance?.ServerRecordBuildingWork(price);
@@ -304,7 +305,7 @@ namespace BarOwner.Building
             if (placeable == null || placeable.IsDecor || !placeable.TakesFinish || placeable.Finish == finish) return;
             if (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(WallFinishes.PricePerPiece, obj.transform.position + Vector3.up * 1.5f))
             {
-                DayClock.Instance?.ServerAnnounce($"Can't afford {WallFinishes.Name(finish).ToLowerInvariant()} ({Money.Format(WallFinishes.PricePerPiece)} a metre)", 2f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford {0} ({1} a metre)", WallFinishes.Name(finish).ToLowerInvariant(), Money.Format(WallFinishes.PricePerPiece)), 2f);
                 return;
             }
             PubLedger.Instance?.ServerRecordBuildingWork(WallFinishes.PricePerPiece);
@@ -375,7 +376,7 @@ namespace BarOwner.Building
                 if (refund > 0)
                 {
                     BarTill.Instance?.ServerDeposit(refund, new Vector3(-5f, 1.5f, -2f));
-                    DayClock.Instance?.ServerAnnounce($"The pub's been rebuilt round the bar room: {Money.Format(refund)} back for the furniture that was elsewhere", 6f);
+                    DayClock.Instance?.ServerAnnounce(Loc.F("The pub's been rebuilt round the bar room: {0} back for the furniture that was elsewhere", Money.Format(refund)), 6f);
                 }
             }
             // Saves from before the noticeboards were placeable: hang them where they used to be.

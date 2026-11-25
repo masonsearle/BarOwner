@@ -6,6 +6,7 @@ using BarOwner.Day;
 using BarOwner.Economy;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -54,12 +55,12 @@ namespace BarOwner.Staff
 
         private static readonly string[] NoShowExcuses =
         {
-            "\"Got a migraine, sorry x\"", "\"Car won't start!!\"", "\"Food poisoning. Don't ask.\"",
-            "\"Can't find anyone to watch the kids\"", "\"Nan's not well\"", "(no reply...)",
+            Loc.T("\"Got a migraine, sorry x\""), Loc.T("\"Car won't start!!\""), Loc.T("\"Food poisoning. Don't ask.\""),
+            Loc.T("\"Can't find anyone to watch the kids\""), Loc.T("\"Nan's not well\""), Loc.T("(no reply...)"),
         };
         private static readonly string[] StudentExcuses =
         {
-            "\"Exam tomorrow, can't do it sorry!!\"", "\"Deadline at midnight :(\"", "\"Still hanging from last night tbh\"",
+            Loc.T("\"Exam tomorrow, can't do it sorry!!\""), Loc.T("\"Deadline at midnight :(\""), Loc.T("\"Still hanging from last night tbh\""),
         };
 
         /// <summary>How many staff were meant to work but didn't show up today (for the day report).</summary>
@@ -136,7 +137,7 @@ namespace BarOwner.Staff
             if (!Progression.Has(Feature.Staff)) return;
             if (_hired.Count >= MaxStaff)
             {
-                DayClock.Instance?.ServerAnnounce($"You've got as many staff as you can manage ({MaxStaff}).", 3.5f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("You've got as many staff as you can manage ({0}).", MaxStaff), 3.5f);
                 return;
             }
             int index = IndexOf(_applicants, applicantId);
@@ -151,7 +152,7 @@ namespace BarOwner.Staff
             _applicants.RemoveAt(index);
             data.Rota = DefaultRota(data);
             _hired.Add(data);
-            DayClock.Instance?.ServerAnnounce($"Hired {data.Name}! They start next shift.", 3f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Hired {0}! They start next shift.", data.Name), 3f);
         }
 
         /// <summary>Give someone the pay rise they asked for.</summary>
@@ -168,7 +169,7 @@ namespace BarOwner.Staff
             data.WantsPence = 0;
             data.Morale = (byte)Mathf.Min(100, data.Morale + 12);
             _hired[index] = data;
-            DayClock.Instance?.ServerAnnounce($"{data.Name}: \"Cheers boss!\" Now on {Money.Format(data.WagePence)} a shift.", 3f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("{0}: \"Cheers boss!\" Now on {1} a shift.", data.Name, Money.Format(data.WagePence)), 3f);
         }
 
         /// <summary>Personalities that rub each other up the wrong way when they're on together.</summary>
@@ -185,8 +186,8 @@ namespace BarOwner.Staff
             StaffData data = _hired[index];
             _hired.RemoveAt(index);
             foreach (var worker in _workers.ToArray())
-                if (worker != null && worker.Data.Id == staffId) worker.ServerGoHome("Fine, I'm off then!");
-            DayClock.Instance?.ServerAnnounce($"{data.Name} has been let go.", 3f);
+                if (worker != null && worker.Data.Id == staffId) worker.ServerGoHome(Loc.T("Fine, I'm off then!"));
+            DayClock.Instance?.ServerAnnounce(Loc.F("{0} has been let go.", data.Name), 3f);
         }
 
         [Rpc(SendTo.Server)]
@@ -249,9 +250,9 @@ namespace BarOwner.Staff
                 if (Random.value < sick)
                 {
                     data.SickDays = (byte)Random.Range(1, 3); // today plus 1-2 more
-                    string[] bugs = { "flu", "a stomach bug", "a bad back", "tonsillitis", "food poisoning" };
+                    string[] bugs = { "flu", Loc.T("a stomach bug"), Loc.T("a bad back"), "tonsillitis", Loc.T("food poisoning") };
                     ServerText(data.Id, data.Name.ToString(), TextKind.CantCome,
-                        $"Really sorry boss, I've got {bugs[Random.Range(0, bugs.Length)]}. Can't come in for {data.SickDays + 1} days :(", weekday);
+                        Loc.F("Really sorry boss, I've got {0}. Can't come in for {1} days :(", bugs[Random.Range(0, bugs.Length)], data.SickDays + 1), weekday);
                     NoShowsToday++;
                     _hired[i] = data;
                     continue;
@@ -265,7 +266,7 @@ namespace BarOwner.Staff
                     NoShowsToday++;
                     var excuses = data.Kind == StaffPersonality.Student && Random.value < 0.6f ? StudentExcuses : NoShowExcuses;
                     string excuse = excuses[Random.Range(0, excuses.Length)].Trim('"');
-                    ServerText(data.Id, data.Name.ToString(), TextKind.CantCome, $"Can't make it in today. {excuse}", weekday);
+                    ServerText(data.Id, data.Name.ToString(), TextKind.CantCome, Loc.F("Can't make it in today. {0}", excuse), weekday);
                     _hired[i] = data;
                     continue;
                 }
@@ -278,7 +279,7 @@ namespace BarOwner.Staff
                     // Better at the job: they'll want paying for it.
                     data.WantsPence = Mathf.Max(data.WantsPence, data.WagePence + 100 + 50 * data.Level);
                     ServerText(data.Id, data.Name.ToString(), TextKind.Raise,
-                        $"Been here a while now and I'm {StaffLevels.Name(data.Level).ToLowerInvariant()}... any chance of {Money.Format(data.WantsPence)} a shift?");
+                        Loc.F("Been here a while now and I'm {0}... any chance of {1} a shift?", StaffLevels.Name(data.Level).ToLowerInvariant(), Money.Format(data.WantsPence)));
                 }
                 _hired[i] = data;
                 _workedToday.Add(data);
@@ -293,7 +294,7 @@ namespace BarOwner.Staff
                 }
                 else SpawnWorker(data, i);
             }
-            if (onShift > 0) DayClock.Instance?.ServerAnnounce($"{onShift} staff on shift today", 2.5f);
+            if (onShift > 0) DayClock.Instance?.ServerAnnounce(Loc.F("{0} staff on shift today", onShift), 2.5f);
             ServerMaybeAskForDaysOff(day);
 
             // Anyone on together who can't stand each other?
@@ -301,7 +302,7 @@ namespace BarOwner.Staff
                 for (int b = a + 1; b < _workedToday.Count; b++)
                     if (Clash(_workedToday[a].Kind, _workedToday[b].Kind))
                     {
-                        DayClock.Instance?.ServerAnnounce($"{_workedToday[a].Name} and {_workedToday[b].Name} are on together. They don't get on...", 3.5f);
+                        DayClock.Instance?.ServerAnnounce(Loc.F("{0} and {1} are on together. They don't get on...", _workedToday[a].Name, _workedToday[b].Name), 3.5f);
                         a = _workedToday.Count; // one warning's enough
                         break;
                     }
@@ -317,7 +318,7 @@ namespace BarOwner.Staff
                 _lateArrivals.RemoveAt(i);
                 if (IndexOf(_hired, data.Id) < 0) continue; // fired in the meantime
                 SpawnWorker(data, slot);
-                DayClock.Instance?.ServerAnnounce($"{data.Name} finally turns up. \"Traffic was MENTAL.\"", 3f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("{0} finally turns up. \"Traffic was MENTAL.\"", data.Name), 3f);
             }
         }
 
@@ -349,13 +350,13 @@ namespace BarOwner.Staff
                 if (data.Morale <= 10)
                 {
                     _hired.RemoveAt(i);
-                    DayClock.Instance?.ServerAnnounce($"{data.Name} has QUIT. \"You're working me into the ground!\"", 4.5f);
-                    ServerText(data.Id, data.Name.ToString(), TextKind.Info, "I quit. You're working me into the ground. Don't call me.");
-                    Gossip.Add($"one of the bar staff walked out on the job, worked to the bone apparently");
+                    DayClock.Instance?.ServerAnnounce(Loc.F("{0} has QUIT. \"You're working me into the ground!\"", data.Name), 4.5f);
+                    ServerText(data.Id, data.Name.ToString(), TextKind.Info, Loc.T("I quit. You're working me into the ground. Don't call me."));
+                    Gossip.Add(Loc.T("one of the bar staff walked out on the job, worked to the bone apparently"));
                     continue;
                 }
                 if (before >= 30 && data.Morale < 30)
-                    DayClock.Instance?.ServerAnnounce($"{data.Name} is fed up. Check their rota.", 3.5f);
+                    DayClock.Instance?.ServerAnnounce(Loc.F("{0} is fed up. Check their rota.", data.Name), 3.5f);
                 _hired[i] = data;
             }
         }
@@ -364,22 +365,22 @@ namespace BarOwner.Staff
         public string ServerMoodLine(int staffId)
         {
             int index = IndexOf(_hired, staffId);
-            if (index < 0) return "Is this my last shift or what?";
+            if (index < 0) return Loc.T("Is this my last shift or what?");
             StaffData data = _hired[index];
             var traits = StaffPersonalities.Of(data.Kind);
 
             if (data.Morale < 30)
             {
-                if (data.WeekShifts > traits.MaxShifts) return $"I've done {data.WeekShifts} shifts this week. I'm dead.";
+                if (data.WeekShifts > traits.MaxShifts) return Loc.F("I've done {0} shifts this week. I'm dead.", data.WeekShifts);
                 for (int d = 0; d < 7; d++)
-                    if (data.PrefersOff(d) && data.WorksOn(d)) return $"I asked for {StaffNames.Weekdays[d]}s off. Again.";
-                return "Honestly? I'm not enjoying it here.";
+                    if (data.PrefersOff(d) && data.WorksOn(d)) return Loc.F("I asked for {0}s off. Again.", StaffNames.Weekdays[d]);
+                return Loc.T("Honestly? I'm not enjoying it here.");
             }
-            if (data.RotaCount > traits.MaxShifts) return $"Bit much, {data.RotaCount} shifts a week. {traits.MaxShifts} suits me.";
+            if (data.RotaCount > traits.MaxShifts) return Loc.F("Bit much, {0} shifts a week. {1} suits me.", data.RotaCount, traits.MaxShifts);
             for (int d = 0; d < 7; d++)
-                if (data.PrefersOff(d) && data.WorksOn(d)) return $"Any chance of {StaffNames.Weekdays[d]}s off?";
-            if (data.Morale > 75) return data.Kind == StaffPersonality.Grafter ? "Loving it. Give me more shifts!" : "Yeah, really good, ta!";
-            return "Not bad. Keeps me busy.";
+                if (data.PrefersOff(d) && data.WorksOn(d)) return Loc.F("Any chance of {0}s off?", StaffNames.Weekdays[d]);
+            if (data.Morale > 75) return data.Kind == StaffPersonality.Grafter ? Loc.T("Loving it. Give me more shifts!") : Loc.T("Yeah, really good, ta!");
+            return Loc.T("Not bad. Keeps me busy.");
         }
 
         /// <summary>Pay everyone who worked, send them home. Call before the ledger closes the day.</summary>
@@ -422,12 +423,12 @@ namespace BarOwner.Staff
             var till = BarTill.Instance;
             if (till == null || role > (byte)StaffRole.Chef) return;
             if (!Progression.Has((StaffRole)role)) return;
-            if (till.Pence - JobAdPence < -till.OverdraftLimitPence) { DayClock.Instance?.ServerAnnounce("Can't afford a job ad right now.", 3f); return; }
+            if (till.Pence - JobAdPence < -till.OverdraftLimitPence) { DayClock.Instance?.ServerAnnounce(Loc.T("Can't afford a job ad right now."), 3f); return; }
             till.ServerSpend(JobAdPence, transform.position);
             var rng = new System.Random(Random.Range(int.MinValue, int.MaxValue));
             for (int i = 0; i < JobAdApplicants; i++)
                 _applicants.Add(StaffNames.RandomApplicant(rng, _nextId++, role));
-            DayClock.Instance?.ServerAnnounce($"Job ad posted: {JobAdApplicants} new {StaffNames.RoleName((StaffRole)role).ToLowerInvariant()} applicants.", 3f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Job ad posted: {0} new {1} applicants.", JobAdApplicants, StaffNames.RoleName((StaffRole)role).ToLowerInvariant()), 3f);
         }
 
         // ---------------------------------------------------------------- the pub phone (server writes, anyone answers)
@@ -491,12 +492,12 @@ namespace BarOwner.Staff
                     {
                         _agreedDaysOff.Add((data.Id, NextGameDayOn(text.Weekday)));
                         data.Morale = (byte)Mathf.Min(100, data.Morale + 6);
-                        ServerText(data.Id, data.Name.ToString(), TextKind.Info, "Ah thank you!! You're the best x");
+                        ServerText(data.Id, data.Name.ToString(), TextKind.Info, Loc.T("Ah thank you!! You're the best x"));
                     }
                     else
                     {
                         data.Morale = (byte)Mathf.Max(0, data.Morale - 8);
-                        ServerText(data.Id, data.Name.ToString(), TextKind.Info, Random.value < 0.5f ? "Fine." : "Wow. OK then.");
+                        ServerText(data.Id, data.Name.ToString(), TextKind.Info, Random.value < 0.5f ? Loc.T("Fine.") : Loc.T("Wow. OK then."));
                     }
                     _hired[staff] = data;
                     break;
@@ -510,7 +511,7 @@ namespace BarOwner.Staff
                         StaffData data = _hired[staff];
                         data.Morale = (byte)Mathf.Max(0, data.Morale - 5);
                         _hired[staff] = data;
-                        ServerText(data.Id, data.Name.ToString(), TextKind.Info, "Right. I'll keep asking.");
+                        ServerText(data.Id, data.Name.ToString(), TextKind.Info, Loc.T("Right. I'll keep asking."));
                     }
                     break;
             }
@@ -523,7 +524,7 @@ namespace BarOwner.Staff
         private void ServerFindCover(int absentId)
         {
             var clock = DayClock.Instance;
-            if (clock == null || !clock.IsServing) { ServerText(0, "Phone", TextKind.Info, "Too late to get cover for today."); return; }
+            if (clock == null || !clock.IsServing) { ServerText(0, "Phone", TextKind.Info, Loc.T("Too late to get cover for today.")); return; }
             int absent = IndexOf(_hired, absentId);
             StaffRole role = absent >= 0 ? _hired[absent].JobRole : StaffRole.Bartender;
 
@@ -536,7 +537,7 @@ namespace BarOwner.Staff
                 foreach (var l in _lateArrivals) if (l.data.Id == d.Id) comingLate = true;
                 if (!comingLate) candidates.Add(i);
             }
-            if (candidates.Count == 0) { ServerText(0, "Phone", TextKind.Info, "Nobody else is free to cover today."); return; }
+            if (candidates.Count == 0) { ServerText(0, "Phone", TextKind.Info, Loc.T("Nobody else is free to cover today.")); return; }
             // Same job first, then whoever's happiest.
             candidates.Sort((a, b) =>
             {
@@ -582,7 +583,7 @@ namespace BarOwner.Staff
                     int weekday = StaffNames.WeekdayOf(today + ahead);
                     if (!d.WorksOn(weekday)) continue;
                     string reason = StaffTextLines.DayOffReasons[Random.Range(0, StaffTextLines.DayOffReasons.Length)];
-                    ServerText(d.Id, d.Name.ToString(), TextKind.DayOff, $"Any chance I can have {StaffNames.Weekdays[weekday]} off? {reason}", weekday);
+                    ServerText(d.Id, d.Name.ToString(), TextKind.DayOff, Loc.F("Any chance I can have {0} off? {1}", StaffNames.Weekdays[weekday], reason), weekday);
                     break;
                 }
             }

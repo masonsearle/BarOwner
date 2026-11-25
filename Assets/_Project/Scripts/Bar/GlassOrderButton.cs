@@ -2,6 +2,7 @@ using BarOwner.Economy;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -12,7 +13,7 @@ namespace BarOwner.Bar
         {
             var sink = GlassSink.Instance;
             if (sink == null || !sink.IsSpawned) return null;
-            return $"~You own {sink.Owned} pint glasses: buy more on the office laptop (Orders)";
+            return Loc.F("~You own {0} pint glasses: buy more on the office laptop (Orders)", sink.Owned);
         }
 
         // (Display only.)

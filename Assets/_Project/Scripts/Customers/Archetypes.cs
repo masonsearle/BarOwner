@@ -1,6 +1,7 @@
 using BarOwner.Bar;
 using BarOwner.Events;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -51,13 +52,13 @@ namespace BarOwner.Customers
                 new[] { new Color(0.45f, 0.35f, 0.25f), new Color(0.3f, 0.4f, 0.3f), new Color(0.5f, 0.5f, 0.55f) }),
             new("Student", new[] { 0.5f, 0.1f, 0.4f }, 0.9f, 0.85f, 0.8f, 0.5f, 0.30f, 4, 0.25f, 0.98f,
                 new[] { new Color(0.9f, 0.5f, 0.15f), new Color(0.35f, 0.75f, 0.85f), new Color(0.85f, 0.3f, 0.6f) }),
-            new("Office worker", new[] { 0.5f, 0.2f, 0.3f }, 0.8f, 1.15f, 0.9f, 1.3f, 0.10f, 2, 0.2f, 1.0f,
+            new(Loc.T("Office worker"), new[] { 0.5f, 0.2f, 0.3f }, 0.8f, 1.15f, 0.9f, 1.3f, 0.10f, 2, 0.2f, 1.0f,
                 new[] { new Color(0.15f, 0.2f, 0.35f), new Color(0.3f, 0.3f, 0.32f), new Color(0.9f, 0.9f, 0.9f) }),
             new("Pensioner", new[] { 0.2f, 0.7f, 0.1f }, 1.4f, 0.9f, 1.4f, 0.8f, 0.0f, 2, 0.3f, 0.9f,
                 new[] { new Color(0.6f, 0.52f, 0.4f), new Color(0.4f, 0.3f, 0.25f), new Color(0.5f, 0.55f, 0.45f) }),
             new("Lad", new[] { 0.7f, 0.1f, 0.2f }, 0.8f, 1.0f, 0.7f, 0.7f, 0.60f, 5, 0.22f, 1.07f,
                 new[] { new Color(0.8f, 0.1f, 0.12f), new Color(0.1f, 0.3f, 0.8f), new Color(0.95f, 0.95f, 0.95f) }),
-            new("Sports fan", new[] { 0.75f, 0.15f, 0.1f }, 0.9f, 1.05f, 0.9f, 1.0f, 0.35f, 4, 0.22f, 1.03f,
+            new(Loc.T("Sports fan"), new[] { 0.75f, 0.15f, 0.1f }, 0.9f, 1.05f, 0.9f, 1.0f, 0.35f, 4, 0.22f, 1.03f,
                 new[] { new Color(0.85f, 0.15f, 0.15f), new Color(0.1f, 0.55f, 0.2f), new Color(0.95f, 0.8f, 0.1f) }),
         };
 

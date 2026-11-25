@@ -1,6 +1,7 @@
 using System;
 using Unity.Collections;
 using Unity.Netcode;
+using BarOwner.Localization;
 
 namespace BarOwner.Staff
 {
@@ -61,9 +62,9 @@ namespace BarOwner.Staff
         /// <summary>The two reply buttons for a text that wants an answer (null = no buttons).</summary>
         public static (string a, string b)? Options(TextKind kind) => kind switch
         {
-            TextKind.CantCome => ("Find someone to cover", "OK, get well soon"),
-            TextKind.DayOff => ("Sure, take it off", "Sorry, need you in"),
-            TextKind.Raise => ("Fair enough, pay it", "Not right now"),
+            TextKind.CantCome => (Loc.T("Find someone to cover"), Loc.T("OK, get well soon")),
+            TextKind.DayOff => (Loc.T("Sure, take it off"), Loc.T("Sorry, need you in")),
+            TextKind.Raise => (Loc.T("Fair enough, pay it"), Loc.T("Not right now")),
             _ => null,
         };
     }
@@ -73,26 +74,26 @@ namespace BarOwner.Staff
     {
         public static readonly string[] Late =
         {
-            "Running about {0} mins late, sorry boss!! Bus didn't turn up", "Gonna be {0} mins late, car's making a noise",
-            "Overslept. On my way, {0} mins max x", "Stuck in traffic, about {0} mins. Sorry!!", "{0} mins late sorry, had to drop the kids off",
+            Loc.T("Running about {0} mins late, sorry boss!! Bus didn't turn up"), Loc.T("Gonna be {0} mins late, car's making a noise"),
+            Loc.T("Overslept. On my way, {0} mins max x"), Loc.T("Stuck in traffic, about {0} mins. Sorry!!"), Loc.T("{0} mins late sorry, had to drop the kids off"),
         };
 
         public static readonly string[] DayOffReasons =
         {
-            "Got a wedding", "It's my mum's 60th", "Got tickets for a gig", "Hospital appointment", "My mate's stag do",
-            "Moving house", "Kid's school play", "Driving test!!", "Family thing, sorry",
+            Loc.T("Got a wedding"), Loc.T("It's my mum's 60th"), Loc.T("Got tickets for a gig"), Loc.T("Hospital appointment"), Loc.T("My mate's stag do"),
+            Loc.T("Moving house"), Loc.T("Kid's school play"), Loc.T("Driving test!!"), Loc.T("Family thing, sorry"),
         };
 
         public static readonly string[] CoverYes =
         {
-            "Yeah go on, I'll be in soon", "Ugh fine. Be there in a bit", "No worries boss, on my way", "You owe me one! Coming in",
+            Loc.T("Yeah go on, I'll be in soon"), Loc.T("Ugh fine. Be there in a bit"), Loc.T("No worries boss, on my way"), Loc.T("You owe me one! Coming in"),
         };
 
         public static readonly string[] CoverNo =
         {
-            "Can't today sorry", "I'm out of town, sorry!", "Not a chance, I'm knackered", "Sorry, got the kids", "(read 11:42)",
+            Loc.T("Can't today sorry"), Loc.T("I'm out of town, sorry!"), Loc.T("Not a chance, I'm knackered"), Loc.T("Sorry, got the kids"), Loc.T("(read 11:42)"),
         };
 
-        public static readonly string[] Arrived = { "Here now! Sorry again", "Made it, sorry sorry", "In now, traffic was MENTAL" };
+        public static readonly string[] Arrived = { Loc.T("Here now! Sorry again"), Loc.T("Made it, sorry sorry"), Loc.T("In now, traffic was MENTAL") };
     }
 }

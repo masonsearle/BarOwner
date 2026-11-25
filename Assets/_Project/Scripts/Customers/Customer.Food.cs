@@ -6,6 +6,7 @@ using BarOwner.Player;
 using BarOwner.Staff;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -81,7 +82,7 @@ namespace BarOwner.Customers
             _foodNagged = false;
             _foodSince.Value = Kitchen.Kitchen.Now;
             _food.Value = pick;
-            SayLater(Random.value < 0.5f ? $"...and the {Dishes.Name(pick).ToLowerInvariant()}, please. We're at that table." : $"Can I get the {Dishes.Name(pick).ToLowerInvariant()} as well?", 2.2f);
+            SayLater(Random.value < 0.5f ? Loc.F("...and the {0}, please. We're at that table.", Dishes.Name(pick).ToLowerInvariant()) : Loc.F("Can I get the {0} as well?", Dishes.Name(pick).ToLowerInvariant()), 2.2f);
         }
 
         /// <summary>SERVER (each Drinking tick): nag about slow food, give up, finish eating.</summary>
@@ -93,11 +94,11 @@ namespace BarOwner.Customers
                 if (!_foodNagged && left < 0.4f)
                 {
                     _foodNagged = true;
-                    ServerAdjustMood(-0.05f, null, $"How long's that {Dishes.Name(_food.Value).ToLowerInvariant()}?");
+                    ServerAdjustMood(-0.05f, null, Loc.F("How long's that {0}?", Dishes.Name(_food.Value).ToLowerInvariant()));
                 }
                 if (left <= 0f)
                 {
-                    ServerAdjustMood(-0.2f, "food never came", "Forget the food. I'm starving and it's not coming.");
+                    ServerAdjustMood(-0.2f, Loc.T("food never came"), Loc.T("Forget the food. I'm starving and it's not coming."));
                     PubLedger.Instance?.ServerRecordFoodGaveUp();
                     _food.Value = DishType.None;
                 }
@@ -123,7 +124,7 @@ namespace BarOwner.Customers
             prompt = null;
             var food = interactor.Held != null ? interactor.Held.GetComponent<FoodItem>() : null;
             if (food == null || _food.Value == DishType.None) return false;
-            if (food.Kind == FoodKind.Plated || food.Kind == FoodKind.Burnt) prompt = $"Serve the {food.Describe().ToLowerInvariant()}";
+            if (food.Kind == FoodKind.Plated || food.Kind == FoodKind.Burnt) prompt = Loc.F("Serve the {0}", food.Describe().ToLowerInvariant());
             return prompt != null;
         }
 
@@ -143,13 +144,13 @@ namespace BarOwner.Customers
             if (food == null || food.Grabbable.HolderId != rpcParams.Receive.SenderClientId) return;
             if (Vector3.Distance(food.transform.position, transform.position) > serveRange) return;
 
-            string refusal = food.Kind == FoodKind.Burnt ? "It's BURNT! I'm not eating that."
-                : food.Kind != FoodKind.Plated ? "It's not even cooked!"
-                : food.Dish != _food.Value ? $"I ordered the {Dishes.Name(_food.Value).ToLowerInvariant()}!"
+            string refusal = food.Kind == FoodKind.Burnt ? Loc.T("It's BURNT! I'm not eating that.")
+                : food.Kind != FoodKind.Plated ? Loc.T("It's not even cooked!")
+                : food.Dish != _food.Value ? Loc.F("I ordered the {0}!", Dishes.Name(_food.Value).ToLowerInvariant())
                 : null;
             if (refusal != null)
             {
-                ServerAdjustMood(food.Kind == FoodKind.Burnt ? -0.1f : -0.03f, food.Kind == FoodKind.Burnt ? "they tried to serve me burnt food" : null);
+                ServerAdjustMood(food.Kind == FoodKind.Burnt ? -0.1f : -0.03f, food.Kind == FoodKind.Burnt ? Loc.T("they tried to serve me burnt food") : null);
                 ReactRpc(refusal);
                 return;
             }
@@ -180,10 +181,10 @@ namespace BarOwner.Customers
             PubLedger.Instance?.ServerRecordFoodSale(price, tip);
             if (skimmed > 0) PubLedger.Instance?.ServerRecordSkimmed(skimmed);
 
-            if (waited < FoodPatience * 0.35f) ServerAdjustMood(0.1f, "the food came quick");
-            else if (waited > FoodPatience * 0.75f) ServerAdjustMood(-0.04f, "waited ages for food");
-            else ServerAdjustMood(0.05f, "decent pub grub");
-            if (!cheap) ServerAdjustMood(-0.04f, "pricey food");
+            if (waited < FoodPatience * 0.35f) ServerAdjustMood(0.1f, Loc.T("the food came quick"));
+            else if (waited > FoodPatience * 0.75f) ServerAdjustMood(-0.04f, Loc.T("waited ages for food"));
+            else ServerAdjustMood(0.05f, Loc.T("decent pub grub"));
+            if (!cheap) ServerAdjustMood(-0.04f, Loc.T("pricey food"));
 
             _food.Value = DishType.None;
             _mealSpot.Value = _glassDropPoint + Vector3.down * 0.07f;

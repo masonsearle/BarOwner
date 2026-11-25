@@ -4,6 +4,7 @@ using BarOwner.Player;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Events
 {
@@ -28,7 +29,7 @@ namespace BarOwner.Events
         };
         private static readonly string[] Places =
         {
-            "Mudford", "Grimbleton", "Upper Snoring", "Kettlebridge", "Sheepwash", "Old Thornley", "Bramsby", "Dunmore",
+            "Mudford", "Grimbleton", Loc.T("Upper Snoring"), "Kettlebridge", "Sheepwash", Loc.T("Old Thornley"), "Bramsby", "Dunmore",
         };
 
         private readonly NetworkVariable<Phase> _phase = new();
@@ -58,16 +59,16 @@ namespace BarOwner.Events
 
         public override string BoardText => !IsTonight ? null : _phase.Value switch
         {
-            Phase.Waiting => $"<b>LIVE: THE BIG MATCH</b>\n<size=24>{_home.Value} v {_away.Value}</size>\n<size=20>Kick-off {Clock(kickOffHour)}</size>",
-            Phase.HalfTime => $"<b>HALF TIME</b>\n<size=26>{Score}</size>",
-            Phase.FullTime => $"<b>FULL TIME</b>\n<size=26>{Score}</size>",
+            Phase.Waiting => Loc.F("<b>LIVE: THE BIG MATCH</b>\n<size=24>{0} v {1}</size>\n<size=20>Kick-off {2}</size>", _home.Value, _away.Value, Clock(kickOffHour)),
+            Phase.HalfTime => Loc.F("<b>HALF TIME</b>\n<size=26>{0}</size>", Score),
+            Phase.FullTime => Loc.F("<b>FULL TIME</b>\n<size=26>{0}</size>", Score),
             _ => $"<b>{Score}</b>\n<size=22>{_minute.Value}'  {_event.Value}</size>",
         };
 
         private static string Clock(float hour)
         {
             int h = Mathf.FloorToInt(hour), m = Mathf.RoundToInt((hour - h) * 60f);
-            return $"{(h > 12 ? h - 12 : h)}{(m > 0 ? $".{m:00}" : "")}pm";
+            return Loc.F("{0}{1}pm", (h > 12 ? h - 12 : h), (m > 0 ? $".{m:00}" : ""));
         }
 
         // ---------------------------------------------------------------- the telly
@@ -75,8 +76,8 @@ namespace BarOwner.Events
         public override string GetStagePrompt(PlayerInteractor interactor)
         {
             if (!IsTonight || !Serving) return null;
-            if (InPlay && !_turnedUp.Value) return "Turn the match up";
-            return $"~{(_phase.Value == Phase.Waiting ? $"{_home.Value} v {_away.Value}, {Clock(kickOffHour)}" : Score)}";
+            if (InPlay && !_turnedUp.Value) return Loc.T("Turn the match up");
+            return Loc.F("~{0}", (_phase.Value == Phase.Waiting ? $"{_home.Value} v {_away.Value}, {Clock(kickOffHour)}" : Score));
         }
 
         public override void StageInteract(PlayerInteractor interactor)
@@ -89,8 +90,8 @@ namespace BarOwner.Events
         {
             if (_turnedUp.Value || !InPlay) return;
             _turnedUp.Value = true;
-            ServerCrowd(true, "Turn it UP!", 9f);
-            ServerCrowdMood(0.02f, "the match turned up", 10f);
+            ServerCrowd(true, Loc.T("Turn it UP!"), 9f);
+            ServerCrowdMood(0.02f, Loc.T("the match turned up"), 10f);
         }
 
         // ---------------------------------------------------------------- the match (server)
@@ -129,7 +130,7 @@ namespace BarOwner.Events
             if (Time.time >= _nextChantAt)
             {
                 _nextChantAt = Time.time + Random.Range(20f, 35f);
-                if (Random.value < 0.5f) ServerCrowd(true, Random.value < 0.5f ? "Come on!" : "Get IN there!", 9f);
+                if (Random.value < 0.5f) ServerCrowd(true, Random.value < 0.5f ? Loc.T("Come on!") : Loc.T("Get IN there!"), 9f);
             }
         }
 
@@ -165,15 +166,15 @@ namespace BarOwner.Events
             {
                 case Phase.FirstHalf:
                     _event.Value = new FixedString64Bytes("Kick-off!");
-                    Day.DayClock.Instance?.ServerAnnounce($"KICK-OFF: {_home.Value} v {_away.Value}!", 3f);
+                    Day.DayClock.Instance?.ServerAnnounce(Loc.F("KICK-OFF: {0} v {1}!", _home.Value, _away.Value), 3f);
                     ServerSweepstake();
-                    ServerCrowd(true, "COME ON!", 9f);
+                    ServerCrowd(true, Loc.T("COME ON!"), 9f);
                     break;
                 case Phase.HalfTime:
-                    Day.DayClock.Instance?.ServerAnnounce($"Half time: {Score}. Rush to the bar!", 3f);
+                    Day.DayClock.Instance?.ServerAnnounce(Loc.F("Half time: {0}. Rush to the bar!", Score), 3f);
                     break;
                 case Phase.SecondHalf:
-                    _event.Value = new FixedString64Bytes("Second half under way");
+                    _event.Value = new FixedString64Bytes(Loc.T("Second half under way"));
                     break;
                 case Phase.FullTime:
                     ServerFullTime();
@@ -193,7 +194,7 @@ namespace BarOwner.Events
             int pence = fans * 100;
             Economy.BarTill.Instance?.ServerDeposit(pence, Schedule.StagePosition + Vector3.up * 2f);
             Economy.PubLedger.Instance?.ServerRecordGaming(pence);
-            Day.DayClock.Instance?.ServerAnnounce($"Sweepstake: {fans} in at £1. {Money.Format(pence)} to the kitty!", 3f);
+            Day.DayClock.Instance?.ServerAnnounce(Loc.F("Sweepstake: {0} in at £1. {1} to the kitty!", fans, Money.Format(pence)), 3f);
         }
 
         private void ServerMinute(int minute)
@@ -201,8 +202,8 @@ namespace BarOwner.Events
             // The home side are a touch better (it's their pub).
             if (Random.value < goalChance * 1.15f) ServerGoal(home: true, minute);
             else if (Random.value < goalChance) ServerGoal(home: false, minute);
-            else if (Random.value < 0.02f) { _event.Value = new FixedString64Bytes("So close! Off the post!"); ServerCrowd(false, "OHHHH!", 9f); }
-            else if (Random.value < 0.012f) { _event.Value = new FixedString64Bytes("Yellow card!"); ServerCrowd(false, "Ref! Are you blind?!", 9f); }
+            else if (Random.value < 0.02f) { _event.Value = new FixedString64Bytes(Loc.T("So close! Off the post!")); ServerCrowd(false, "OHHHH!", 9f); }
+            else if (Random.value < 0.012f) { _event.Value = new FixedString64Bytes(Loc.T("Yellow card!")); ServerCrowd(false, Loc.T("Ref! Are you blind?!"), 9f); }
         }
 
         private void ServerGoal(bool home, int minute)
@@ -210,22 +211,22 @@ namespace BarOwner.Events
             if (home) _homeGoals.Value++;
             else _awayGoals.Value++;
             string team = (home ? _home.Value : _away.Value).ToString();
-            _event.Value = new FixedString64Bytes($"GOAL! {team} ({minute}')");
-            Day.DayClock.Instance?.ServerAnnounce($"GOAL! {Score}", 3f);
+            _event.Value = new FixedString64Bytes(Loc.F("GOAL! {0} ({1}')", team, minute));
+            Day.DayClock.Instance?.ServerAnnounce(Loc.F("GOAL! {0}", Score), 3f);
             // The pub's behind the home side.
-            ServerCrowd(home, home ? "GOOOAAAL!" : "Oh, NO!", 10f);
-            ServerCrowdMood(home ? 0.04f : -0.02f, home ? "a home goal" : "an away goal", 10f);
+            ServerCrowd(home, home ? Loc.T("GOOOAAAL!") : Loc.T("Oh, NO!"), 10f);
+            ServerCrowdMood(home ? 0.04f : -0.02f, home ? Loc.T("a home goal") : Loc.T("an away goal"), 10f);
         }
 
         private void ServerFullTime()
         {
             int h = _homeGoals.Value, a = _awayGoals.Value;
-            _event.Value = new FixedString64Bytes("Full time");
-            string verdict = h > a ? "Get in! A home win!" : h < a ? "Gutted. An away win." : "Honours even.";
-            Day.DayClock.Instance?.ServerAnnounce($"FULL TIME: {Score}. {verdict}", 4f);
-            ServerCrowd(h >= a, h > a ? "CHAMPIONS!" : h < a ? "Rubbish..." : "Could've been worse.", 10f);
+            _event.Value = new FixedString64Bytes(Loc.T("Full time"));
+            string verdict = h > a ? Loc.T("Get in! A home win!") : h < a ? Loc.T("Gutted. An away win.") : Loc.T("Honours even.");
+            Day.DayClock.Instance?.ServerAnnounce(Loc.F("FULL TIME: {0}. {1}", Score, verdict), 4f);
+            ServerCrowd(h >= a, h > a ? Loc.T("CHAMPIONS!") : h < a ? Loc.T("Rubbish...") : Loc.T("Could've been worse."), 10f);
             // A win keeps them drinking; a loss takes the edge off (but they still had a night out).
-            ServerCrowdMood(h > a ? 0.08f : h < a ? -0.03f : 0.02f, h > a ? "a home win" : h < a ? "losing the match" : "a draw", 12f);
+            ServerCrowdMood(h > a ? 0.08f : h < a ? -0.03f : 0.02f, h > a ? Loc.T("a home win") : h < a ? Loc.T("losing the match") : Loc.T("a draw"), 12f);
         }
     }
 }

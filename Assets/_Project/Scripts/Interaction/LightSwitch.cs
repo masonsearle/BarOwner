@@ -1,6 +1,7 @@
 using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Interaction
 {
@@ -29,7 +30,7 @@ namespace BarOwner.Interaction
         public override void OnNetworkDespawn() => _on.OnValueChanged -= OnChanged;
 
         public string GetPrompt(PlayerInteractor interactor) =>
-            IsSpawned ? (_on.Value ? "Turn lights off" : "Turn lights on") : null;
+            IsSpawned ? (_on.Value ? Loc.T("Turn lights off") : Loc.T("Turn lights on")) : null;
 
         public void Interact(PlayerInteractor interactor) => ToggleRpc();
 

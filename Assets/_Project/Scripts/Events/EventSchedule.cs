@@ -6,6 +6,7 @@ using BarOwner.Interaction;
 using BarOwner.Staff;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Events
 {
@@ -96,7 +97,7 @@ namespace BarOwner.Events
             if (needs.HasValue && !HasInBarRoom(needs.Value))
             {
                 _tonight.Value = ThemeNight.None;
-                DayClock.Instance?.ServerAnnounce($"{ThemeNights.Name(planned)} cancelled: no {DecorCatalog.Name(needs.Value)} out in the pub!", 4f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("{0} cancelled: no {1} out in the pub!", ThemeNights.Name(planned), DecorCatalog.Name(needs.Value)), 4f);
                 return;
             }
 
@@ -104,14 +105,14 @@ namespace BarOwner.Events
             if (cost > 0 && (BarTill.Instance == null || !BarTill.Instance.ServerTrySpend(cost, transform.position)))
             {
                 _tonight.Value = ThemeNight.None;
-                DayClock.Instance?.ServerAnnounce($"{ThemeNights.Name(planned)} cancelled: can't afford {Money.Format(cost)}", 4f);
+                DayClock.Instance?.ServerAnnounce(Loc.F("{0} cancelled: can't afford {1}", ThemeNights.Name(planned), Money.Format(cost)), 4f);
                 return;
             }
 
             if (cost > 0) PubLedger.Instance?.ServerRecordEntertainment(cost);
             _anchor.Value = needs.HasValue ? new NetworkObjectReference(FindInBarRoom(needs.Value).NetworkObject) : default;
             _tonight.Value = planned;
-            DayClock.Instance?.ServerAnnounce($"Tonight: {ThemeNights.Name(planned)}!", 3.5f);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Tonight: {0}!", ThemeNights.Name(planned)), 3.5f);
         }
 
         public void ServerOnDayEnded()

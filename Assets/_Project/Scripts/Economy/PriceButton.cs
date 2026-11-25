@@ -2,6 +2,7 @@ using BarOwner.Bar;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Economy
 {
@@ -15,7 +16,7 @@ namespace BarOwner.Economy
         {
             var ledger = PubLedger.Instance;
             if (ledger == null || !ledger.IsSpawned) return null;
-            return $"~{Drinks.Name(drink)} {Money.Format(ledger.PricePence(drink))} (going rate {Money.Format(Drinks.PricePence(drink))}): change prices on the office laptop";
+            return Loc.F("~{0} {1} (going rate {2}): change prices on the office laptop", Drinks.Name(drink), Money.Format(ledger.PricePence(drink)), Money.Format(Drinks.PricePence(drink)));
         }
 
         // (Display only: the price list shows what you charge; the laptop sets it.)

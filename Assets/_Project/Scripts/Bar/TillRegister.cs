@@ -4,6 +4,7 @@ using BarOwner.Interaction;
 using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -67,7 +68,7 @@ namespace BarOwner.Bar
             if (!IsSpawned) return null;
             var avatar = interactor.GetComponent<PlayerAvatar>();
             int cash = avatar != null ? avatar.CashInHand : 0;
-            return cash > 0 ? $"Ring up {Money.Format(cash)}" : "~Till: ring up the cash customers hand you here";
+            return cash > 0 ? Loc.F("Ring up {0}", Money.Format(cash)) : Loc.T("~Till: ring up the cash customers hand you here");
         }
 
         public void Interact(PlayerInteractor interactor) => RingUpRpc();

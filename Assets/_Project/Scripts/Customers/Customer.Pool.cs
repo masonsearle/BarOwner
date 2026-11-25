@@ -2,6 +2,7 @@ using BarOwner.Bar;
 using BarOwner.Games.Pool;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -92,7 +93,7 @@ namespace BarOwner.Customers
                     _pool = watch;
                     _watchUntil = Time.time + Random.Range(20f, 45f);
                     MoveTo(watch.WatchSpot(_seed.Value + 137, out _poolFacing));
-                    if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? "Ooh, a game on. Let's watch." : "This'll be good.");
+                    if (Random.value < 0.3f) ReactRpc(Random.value < 0.5f ? Loc.T("Ooh, a game on. Let's watch.") : Loc.T("This'll be good."));
                     return true;
                 }
             }
@@ -185,13 +186,13 @@ namespace BarOwner.Customers
             _poseUntil = Time.time + 2.5f;
             if (won)
             {
-                ServerAdjustMood(0.08f, againstPlayer ? "beat the landlord at pool" : "won at pool");
-                ReactRpc(Chatter.Slur(againstPlayer ? (Random.value < 0.5f ? "Get in! Pay up, landlord!" : "Too easy. Same again next week?") : (Random.value < 0.5f ? "Get IN!" : "Never in doubt."), _drunk.Value));
+                ServerAdjustMood(0.08f, againstPlayer ? Loc.T("beat the landlord at pool") : Loc.T("won at pool"));
+                ReactRpc(Chatter.Slur(againstPlayer ? (Random.value < 0.5f ? Loc.T("Get in! Pay up, landlord!") : Loc.T("Too easy. Same again next week?")) : (Random.value < 0.5f ? Loc.T("Get IN!") : Loc.T("Never in doubt.")), _drunk.Value));
             }
             else
             {
-                ServerAdjustMood(againstPlayer ? 0.02f : -0.02f, againstPlayer ? "had a good game of pool" : null);
-                ReactRpc(Chatter.Slur(againstPlayer ? (Random.value < 0.5f ? "Good game. You hustled me!" : "Rematch. Next time.") : (Random.value < 0.5f ? "Jammy git." : "I'll get you next time."), _drunk.Value));
+                ServerAdjustMood(againstPlayer ? 0.02f : -0.02f, againstPlayer ? Loc.T("had a good game of pool") : null);
+                ReactRpc(Chatter.Slur(againstPlayer ? (Random.value < 0.5f ? Loc.T("Good game. You hustled me!") : Loc.T("Rematch. Next time.")) : (Random.value < 0.5f ? Loc.T("Jammy git.") : Loc.T("I'll get you next time.")), _drunk.Value));
             }
         }
 

@@ -9,6 +9,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using BarOwner.Localization;
 
 namespace BarOwner.Events
 {
@@ -52,8 +53,8 @@ namespace BarOwner.Events
 
         private static readonly string[] TeamNames =
         {
-            "The Know-It-Ales", "Smarty Pints", "The Quizzards", "The Brains Trust", "Last Orders", "Half Cut Geniuses",
-            "The Pint Glass Ceiling", "Table Six", "Quiz Pro Quo", "The Bar Flies", "Ale Einsteins", "Sofa So Good",
+            Loc.T("The Know-It-Ales"), Loc.T("Smarty Pints"), Loc.T("The Quizzards"), Loc.T("The Brains Trust"), Loc.T("Last Orders"), Loc.T("Half Cut Geniuses"),
+            Loc.T("The Pint Glass Ceiling"), Loc.T("Table Six"), Loc.T("Quiz Pro Quo"), Loc.T("The Bar Flies"), Loc.T("Ale Einsteins"), Loc.T("Sofa So Good"),
         };
 
         private QuizQuestion Q => _question.Value >= 0 && _question.Value < QuizQuestions.All.Length ? QuizQuestions.All[_question.Value] : default;
@@ -68,13 +69,13 @@ namespace BarOwner.Events
             switch (_phase.Value)
             {
                 case Phase.Waiting:
-                    return Hour >= hostFromHour ? "Host the quiz (start round 1)" : $"~Quiz night: starts from {Mathf.FloorToInt(hostFromHour)}pm (host it at the mic)";
+                    return Hour >= hostFromHour ? Loc.T("Host the quiz (start round 1)") : Loc.F("~Quiz night: starts from {0}pm (host it at the mic)", Mathf.FloorToInt(hostFromHour));
                 case Phase.Done:
-                    return "~That's the quiz done for tonight";
+                    return Loc.T("~That's the quiz done for tonight");
                 default:
-                    if (LocalIsHost) return "Back to hosting";
-                    if (_host.Value == NoHost) return "Take over as quizmaster";
-                    return "Play along with your team (answer with 1 / 2 / 3)";
+                    if (LocalIsHost) return Loc.T("Back to hosting");
+                    if (_host.Value == NoHost) return Loc.T("Take over as quizmaster");
+                    return Loc.T("Play along with your team (answer with 1 / 2 / 3)");
             }
         }
 
@@ -163,7 +164,7 @@ namespace BarOwner.Events
             ServerBuildTeams();
             _round.Value = 1;
             _number.Value = 0;
-            DayClock()?.ServerAnnounce($"QUIZ NIGHT! {_teams.Count} team{(_teams.Count == 1 ? "" : "s")} in{(_host.Value != NoHost ? ", hosted by the landlord" : "")}. Round 1!", 4f);
+            DayClock()?.ServerAnnounce(Loc.F("QUIZ NIGHT! {0} team{1} in{2}. Round 1!", _teams.Count, (_teams.Count == 1 ? "" : "s"), (_host.Value != NoHost ? Loc.T(", hosted by the landlord") : "")), 4f);
             ServerNextQuestion();
         }
 
@@ -248,9 +249,9 @@ namespace BarOwner.Events
 
         private float _nextConfer;
 
-        private static readonly string[] Confer = { "Is it {0}?", "I reckon {0}.", "Pretty sure it's {0}.", "No idea... {0}?", "{0}, surely?", "My nan would know. {0}?" };
-        private static readonly string[] Alone = { "Hmm. {0}?", "Going with {0}.", "Must be {0}." };
-        private static readonly string[] Settled = { "Put {0}!", "Write down {0}.", "{0}. Final answer.", "Go on then, {0}." };
+        private static readonly string[] Confer = { Loc.T("Is it {0}?"), Loc.T("I reckon {0}."), Loc.T("Pretty sure it's {0}."), Loc.T("No idea... {0}?"), Loc.T("{0}, surely?"), Loc.T("My nan would know. {0}?") };
+        private static readonly string[] Alone = { Loc.T("Hmm. {0}?"), Loc.T("Going with {0}."), Loc.T("Must be {0}.") };
+        private static readonly string[] Settled = { Loc.T("Put {0}!"), Loc.T("Write down {0}."), Loc.T("{0}. Final answer."), Loc.T("Go on then, {0}.") };
 
         /// <summary>One of the team (at random) says a line with one of the choices in it.</summary>
         private void Say(Team t, string format, int choice)
@@ -283,7 +284,7 @@ namespace BarOwner.Events
                     reactions++;
                     string theirs = Q.Choices != null && t.Answer < Q.Choices.Length ? Q.Choices[t.Answer] : "that";
                     alive[Random.Range(0, alive.Count)].ServerCrowdReact(right,
-                        right ? (Random.value < 0.5f ? "YES! Told you!" : $"{theirs}! Get in!") : (Random.value < 0.5f ? $"Ugh, we put {theirs}." : "I SAID that! Why didn't we put it?"));
+                        right ? (Random.value < 0.5f ? Loc.T("YES! Told you!") : Loc.F("{0}! Get in!", theirs)) : (Random.value < 0.5f ? Loc.F("Ugh, we put {0}.", theirs) : Loc.T("I SAID that! Why didn't we put it?")));
                 }
             }
             bool playersRight = _playersAnswer.Value == Q.Answer;
@@ -291,7 +292,7 @@ namespace BarOwner.Events
             ServerPublishTable();
             _phase.Value = Phase.Reveal;
             _phaseEnds.Value = Now + (_host.Value == NoHost ? 6.0 : 12.0);
-            if (Q.Difficulty > 0.55f && Random.value < 0.6f) ServerCrowd(false, Random.value < 0.5f ? "Never! I'd have said..." : "Knew it!");
+            if (Q.Difficulty > 0.55f && Random.value < 0.6f) ServerCrowd(false, Random.value < 0.5f ? Loc.T("Never! I'd have said...") : Loc.T("Knew it!"));
         }
 
         private void ServerAdvance()
@@ -301,7 +302,7 @@ namespace BarOwner.Events
                 if (_round.Value >= rounds) { ServerFinal(); return; }
                 _phase.Value = Phase.Interval;
                 _phaseEnds.Value = Now + 25.0;
-                DayClock()?.ServerAnnounce($"End of round {_round.Value}! Get your drinks in.", 3f);
+                DayClock()?.ServerAnnounce(Loc.F("End of round {0}! Get your drinks in.", _round.Value), 3f);
                 return;
             }
             if (_phase.Value == Phase.Interval) { _round.Value++; _number.Value = 0; }
@@ -318,20 +319,20 @@ namespace BarOwner.Events
             int prize = ThemeNights.CostPence(ThemeNight.Quiz);
             if (playersWin)
             {
-                DayClock()?.ServerAnnounce($"The landlord's lot win the quiz with {_playersScore.Value}! The prize stays in the till.", 4f);
+                DayClock()?.ServerAnnounce(Loc.F("The landlord's lot win the quiz with {0}! The prize stays in the till.", _playersScore.Value), 4f);
                 Economy.BarTill.Instance?.ServerDeposit(prize, Schedule.StagePosition + Vector3.up * 2f);
-                ServerCrowd(false, "Fix! It's a fix!");
+                ServerCrowd(false, Loc.T("Fix! It's a fix!"));
             }
             else if (best != null)
             {
-                DayClock()?.ServerAnnounce($"{best.Name} win the quiz with {best.Score}! {Money.Format(prize)} prize!", 4f);
+                DayClock()?.ServerAnnounce(Loc.F("{0} win the quiz with {1}! {2} prize!", best.Name, best.Score, Money.Format(prize)), 4f);
                 foreach (var m in best.Members) if (m != null) m.ServerGameResult(won: true, againstPlayer: false);
-                ServerCrowd(true, "Well done!");
+                ServerCrowd(true, Loc.T("Well done!"));
             }
             // A good night either way; a hosted quiz goes down better.
             foreach (var t in _teams.Values)
                 foreach (var m in t.Members)
-                    if (m != null && m.IsSpawned) m.ServerAdjustMood(_hosted ? 0.06f : 0.03f, _hosted ? "the landlord's quiz" : "a good quiz");
+                    if (m != null && m.IsSpawned) m.ServerAdjustMood(_hosted ? 0.06f : 0.03f, _hosted ? Loc.T("the landlord's quiz") : Loc.T("a good quiz"));
         }
 
         private void ServerPublishTable()
@@ -346,7 +347,7 @@ namespace BarOwner.Events
                 sb.Append(t.Name).Append(' ').Append(t.Score).Append('|');
             }
             if (_playersScore.Value > 0 || NetworkManager.ConnectedClients.Count > 1 || _host.Value == NoHost)
-                sb.Append("The landlord's lot ").Append(_playersScore.Value).Append('|');
+                sb.Append(Loc.T("The landlord's lot ")).Append(_playersScore.Value).Append('|');
             string s = sb.ToString();
             _table.Value = new FixedString512Bytes(s.Length > 500 ? s.Substring(0, 500) : s);
         }
@@ -388,13 +389,13 @@ namespace BarOwner.Events
             {
                 switch (_phase.Value)
                 {
-                    case Phase.Waiting: return $"<b>QUIZ NIGHT</b>\n<size=24>{(Hour >= hostFromHour ? "Starting soon" : $"From {Mathf.FloorToInt(hostFromHour)}pm")}</size>";
+                    case Phase.Waiting: return Loc.F("<b>QUIZ NIGHT</b>\n<size=24>{0}</size>", (Hour >= hostFromHour ? Loc.T("Starting soon") : Loc.F("From {0}pm", Mathf.FloorToInt(hostFromHour))));
                     case Phase.Asking:
                     case Phase.Answering:
-                        return $"<b>ROUND {_round.Value} · Q{_number.Value}</b>{(_phase.Value == Phase.Answering ? $"   <size=24>{Mathf.CeilToInt(TimeLeft)}s</size>" : "")}\n<size=26>{Q.Text}</size>\n<size=22>{ChoicesText(false, -1)}</size>";
+                        return Loc.F("<b>ROUND {0} · Q{1}</b>{2}\n<size=26>{3}</size>\n<size=22>{4}</size>", _round.Value, _number.Value, (_phase.Value == Phase.Answering ? $"   <size=24>{Mathf.CeilToInt(TimeLeft)}s</size>" : ""), Q.Text, ChoicesText(false, -1));
                     case Phase.Reveal: return $"<b>ANSWER</b>\n<size=24>{Q.Text}</size>\n<size=24>{ChoicesText(true, -1)}</size>";
-                    case Phase.Interval: return $"<b>AFTER ROUND {_round.Value}</b>\n<size=22>{TableText(4)}</size>";
-                    case Phase.Final: return $"<b>FINAL SCORES</b>\n<size=22>{TableText(4)}</size>";
+                    case Phase.Interval: return Loc.F("<b>AFTER ROUND {0}</b>\n<size=22>{1}</size>", _round.Value, TableText(4));
+                    case Phase.Final: return Loc.F("<b>FINAL SCORES</b>\n<size=22>{0}</size>", TableText(4));
                     default: return null;
                 }
             }
@@ -448,32 +449,32 @@ namespace BarOwner.Events
 
             var hud = MinigameHud.Instance;
             if (hud == null) return;
-            string header = $"<b>QUIZ NIGHT</b>  <size=22>Round {_round.Value} of {rounds} · Question {_number.Value} of {questionsPerRound}{(LocalIsHost ? " · you're the quizmaster" : "")}</size>";
+            string header = Loc.F("<b>QUIZ NIGHT</b>  <size=22>Round {0} of {1} · Question {2} of {3}{4}</size>", _round.Value, rounds, _number.Value, questionsPerRound, (LocalIsHost ? Loc.T(" · you're the quizmaster") : ""));
             string body, hint;
             float meter = -1f;
             switch (_phase.Value)
             {
                 case Phase.Asking:
                     body = $"<size=30>{Q.Text}</size>\n{ChoicesText(LocalIsHost, -1)}";
-                    hint = LocalIsHost ? "Read it out, then Space / LMB: start the clock · Tab: step away" : "Get ready... · Tab: step away";
+                    hint = LocalIsHost ? Loc.T("Read it out, then Space / LMB: start the clock · Tab: step away") : Loc.T("Get ready... · Tab: step away");
                     break;
                 case Phase.Answering:
                     body = $"<size=30>{Q.Text}</size>\n{ChoicesText(LocalIsHost, LocalIsHost ? -1 : _playersAnswer.Value)}";
-                    hint = LocalIsHost ? "Teams are scribbling... · Tab: step away" : "1 / 2 / 3 (or A / B / C): your team's answer · Tab: step away";
+                    hint = LocalIsHost ? Loc.T("Teams are scribbling... · Tab: step away") : Loc.T("1 / 2 / 3 (or A / B / C): your team's answer · Tab: step away");
                     meter = TimeLeft / answerSeconds;
                     break;
                 case Phase.Reveal:
                     body = $"<size=26>{Q.Text}</size>\n{ChoicesText(true, LocalIsHost ? -1 : _playersAnswer.Value)}\n<size=22>{TableText(5).Replace('\n', ' ')}</size>";
-                    hint = LocalIsHost ? "Space / LMB: next question · Tab: step away" : "Tab: step away";
+                    hint = LocalIsHost ? Loc.T("Space / LMB: next question · Tab: step away") : Loc.T("Tab: step away");
                     break;
                 case Phase.Interval:
                 case Phase.Final:
                     body = $"<size=26>{(_phase.Value == Phase.Final ? "FINAL SCORES" : $"After round {_round.Value}")}</size>\n<size=24>{TableText(6).Replace("\n", "   ")}</size>";
-                    hint = LocalIsHost && _phase.Value == Phase.Interval ? "Space / LMB: start the next round · Tab: step away" : "Tab: back to the pub";
+                    hint = LocalIsHost && _phase.Value == Phase.Interval ? Loc.T("Space / LMB: start the next round · Tab: step away") : Loc.T("Tab: back to the pub");
                     break;
                 default:
-                    body = "The quiz is about to start...";
-                    hint = "Tab: step away";
+                    body = Loc.T("The quiz is about to start...");
+                    hint = Loc.T("Tab: step away");
                     break;
             }
             hud.Set(header, body, hint, meter, "TIME");

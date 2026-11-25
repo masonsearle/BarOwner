@@ -20,7 +20,8 @@ namespace BarOwner.Localization
     /// falls back to English. <c>BarOwner → Localization → Extract strings</c> (Editor) lists every key in the code
     /// into <c>_template.tsv</c>, ready for a translator.
     ///
-    /// Changing language reloads the main menu, so nothing needs to re-translate itself while the game runs.
+    /// Changing language reloads the main menu, so nothing needs to re-translate itself while the game runs (a few
+    /// lists of lines kept in static fields only switch after a restart).
     /// </summary>
     public static class Loc
     {
@@ -28,17 +29,25 @@ namespace BarOwner.Localization
         private const string PrefKey = "bo.language";
         private const string Folder = "Localization";
 
-        private static string _language;
+        private static string _language = English;
         private static Dictionary<string, string> _table;
+        private static bool _ready;
 
         /// <summary>The language in use (a code like "en", "de", "fr").</summary>
-        public static string Language
+        public static string Language => _language;
+
+        /// <summary>
+        /// Read the chosen language and load its table before the first scene loads. (Done here and not on first use,
+        /// because text is also looked up from static fields, where Unity doesn't allow PlayerPrefs or Resources.)
+        /// Anything looked up before this is English.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Init()
         {
-            get
-            {
-                if (_language == null) _language = PlayerPrefs.GetString(PrefKey, English);
-                return _language;
-            }
+            _language = PlayerPrefs.GetString(PrefKey, English);
+            _table = null;
+            _ready = true;
+            if (!IsEnglish) Table();
         }
 
         public static bool IsEnglish => Language == English;
@@ -77,14 +86,14 @@ namespace BarOwner.Localization
         /// <summary>Translate a fixed bit of text (English in, the player's language out).</summary>
         public static string T(string english)
         {
-            if (string.IsNullOrEmpty(english) || IsEnglish) return english;
+            if (string.IsNullOrEmpty(english) || IsEnglish || !_ready) return english;
             return Table().TryGetValue(english, out var t) && t.Length > 0 ? t : english;
         }
 
         /// <summary>Translate text that means something different in different places ("Open" the sign vs "Open" a box).</summary>
         public static string T(string english, string context)
         {
-            if (string.IsNullOrEmpty(english) || IsEnglish) return english;
+            if (string.IsNullOrEmpty(english) || IsEnglish || !_ready) return english;
             var table = Table();
             if (table.TryGetValue(context + "|" + english, out var t) && t.Length > 0) return t;
             return table.TryGetValue(english, out t) && t.Length > 0 ? t : english;
@@ -115,7 +124,7 @@ namespace BarOwner.Localization
         /// </summary>
         public static void TranslateTree(Transform root)
         {
-            if (root == null || IsEnglish) return;
+            if (root == null || IsEnglish || !_ready) return;
             var table = Table();
             foreach (var text in root.GetComponentsInChildren<Text>(true))
                 if (text != null && !string.IsNullOrEmpty(text.text) && table.TryGetValue(text.text, out var t) && t.Length > 0)

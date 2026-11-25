@@ -7,6 +7,7 @@ using BarOwner.Events;
 using BarOwner.UI;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Customers
 {
@@ -96,12 +97,12 @@ namespace BarOwner.Customers
             switch (ask)
             {
                 case Ask.HowsNight: line = HowsNightLine(c); mood = 0.01f; break;
-                case Ask.Opinion: line = c.Troublemaker ? Shout("This place is a DUMP, that's what I think!") : Chatter.Opinion(BuildOpinionContext()); mood = 0.01f; break;
+                case Ask.Opinion: line = c.Troublemaker ? Shout(Loc.T("This place is a DUMP, that's what I think!")) : Chatter.Opinion(BuildOpinionContext()); mood = 0.01f; break;
                 case Ask.Gossip:
-                    line = c.Troublemaker ? Shout("Gossip? I'll give you something to gossip about!")
-                        : Gossip.TryPick(out var news) ? $"Here, did you hear {news}? Don't say I told you."
-                        : c.Type == CustomerType.Pensioner ? "Margaret at number twelve's got a new fella. Seventy-eight, he is. Good for her."
-                        : "Nothing juicy. It's been dead round here.";
+                    line = c.Troublemaker ? Shout(Loc.T("Gossip? I'll give you something to gossip about!"))
+                        : Gossip.TryPick(out var news) ? Loc.F("Here, did you hear {0}? Don't say I told you.", news)
+                        : c.Type == CustomerType.Pensioner ? Loc.T("Margaret at number twelve's got a new fella. Seventy-eight, he is. Good for her.")
+                        : Loc.T("Nothing juicy. It's been dead round here.");
                     mood = 0.02f;
                     break;
                 default:
@@ -118,7 +119,7 @@ namespace BarOwner.Customers
             }
             foreach (var f in follow) if (!session.Asked.Contains(f) && !session.FollowUps.Contains(f)) session.FollowUps.Add(f);
 
-            line = Chatter.Slur(line ?? "Eh?", _drunk.Value);
+            line = Chatter.Slur(line ?? Loc.T("Eh?"), _drunk.Value);
             ServerTalkMood(mood, ask);
             Say(id, this, line, null);
 
@@ -149,7 +150,7 @@ namespace BarOwner.Customers
                 var q = Conversations.PickQuestion(asker.BuildTalkContext(), session.TheyAsked);
                 if (q != TheirAsk.None)
                 {
-                    if (stranger) Say(id, asker, "Sorry to butt in...", null);
+                    if (stranger) Say(id, asker, Loc.T("Sorry to butt in..."), null);
                     ServerAskPlayer(id, session, asker, q);
                     return;
                 }
@@ -167,7 +168,7 @@ namespace BarOwner.Customers
             // Walking off mid-question is a bit rude.
             if (session.Pending != TheirAsk.None && session.PendingFrom != null) session.PendingFrom.ServerAdjustMood(-0.01f);
             if (session.Turns > 0 && Random.value < 0.6f)
-                ReactRpc(Chatter.Slur(Random.Range(0, 4) switch { 0 => "See you in a bit!", 1 => "Ta-ra!", 2 => "Cheers, landlord.", _ => "Nice chatting!" }, _drunk.Value));
+                ReactRpc(Chatter.Slur(Random.Range(0, 4) switch { 0 => Loc.T("See you in a bit!"), 1 => Loc.T("Ta-ra!"), 2 => Loc.T("Cheers, landlord."), _ => Loc.T("Nice chatting!") }, _drunk.Value));
         }
 
         [Rpc(SendTo.Server)]
@@ -206,13 +207,13 @@ namespace BarOwner.Customers
             session.PendingFrom = null;
             var ctx = asker.BuildTalkContext();
             string line = Conversations.Reaction(q, reply, ctx, out float mood, out int tip);
-            asker.ServerAdjustMood(mood, mood >= 0.04f ? "a laugh with the landlord" : mood <= -0.04f ? "a rude landlord" : null);
+            asker.ServerAdjustMood(mood, mood >= 0.04f ? Loc.T("a laugh with the landlord") : mood <= -0.04f ? Loc.T("a rude landlord") : null);
             Say(id, asker, Chatter.Slur(line, asker._drunk.Value), null);
             if (tip > 0)
             {
                 BarTill.Instance?.ServerDeposit(tip, asker.transform.position + Vector3.up * 1.8f);
                 PubLedger.Instance?.ServerRecordTip(tip);
-                Say(id, null, $"<color=#7fe07f>+{Money.Format(tip)} in the till</color>", null);
+                Say(id, null, Loc.F("<color=#7fe07f>+{0} in the till</color>", Money.Format(tip)), null);
             }
             SendOptions(id, session, BuildTalkContext());
         }
@@ -274,7 +275,7 @@ namespace BarOwner.Customers
                 if (_chatMoodGiven >= 0.12f) return;
                 _chatMoodGiven += mood;
             }
-            string note = ask == Ask.OnTheHouse ? "a drink on the house" : mood >= 0.05f ? "a chat with the landlord" : mood <= -0.03f ? "the landlord's banter" : null;
+            string note = ask == Ask.OnTheHouse ? Loc.T("a drink on the house") : mood >= 0.05f ? Loc.T("a chat with the landlord") : mood <= -0.03f ? Loc.T("the landlord's banter") : null;
             ServerAdjustMood(mood, note);
         }
 
@@ -311,19 +312,19 @@ namespace BarOwner.Customers
         private string Greeting(in TalkContext c)
         {
             string line;
-            if (c.Troublemaker) line = Shout("What do YOU want?!");
-            else if (c.Id.IsFake && Random.value < 0.5f) line = "Oh! Er... hi. Is there a problem?";
-            else if (c.Regular) line = Random.Range(0, 3) switch { 0 => "Alright! Usual spot, usual pint.", 1 => "Here he is! Good to see you!", _ => $"Evening, landlord! {Drinks.Name(Usual)}'s going down a treat." };
-            else if (c.Life == LifeEvent.Birthday && Random.value < 0.4f) line = "Hiya! It's my birthday, you know. Just saying.";
-            else if (c.Mood < 0.3f) line = "Oh. Hi.";
+            if (c.Troublemaker) line = Shout(Loc.T("What do YOU want?!"));
+            else if (c.Id.IsFake && Random.value < 0.5f) line = Loc.T("Oh! Er... hi. Is there a problem?");
+            else if (c.Regular) line = Random.Range(0, 3) switch { 0 => Loc.T("Alright! Usual spot, usual pint."), 1 => Loc.T("Here he is! Good to see you!"), _ => Loc.F("Evening, landlord! {0}'s going down a treat.", Drinks.Name(Usual)) };
+            else if (c.Life == LifeEvent.Birthday && Random.value < 0.4f) line = Loc.T("Hiya! It's my birthday, you know. Just saying.");
+            else if (c.Mood < 0.3f) line = Loc.T("Oh. Hi.");
             else line = c.Type switch
             {
-                CustomerType.Pensioner => Random.value < 0.5f ? "Hello, love." : "Evening.",
-                CustomerType.Lad => Random.value < 0.5f ? "Alright, mate!" : "Wahey, it's the gaffer!",
-                CustomerType.Student => Random.value < 0.5f ? "Hiya!" : "Oh hey!",
-                CustomerType.OfficeWorker => Random.value < 0.5f ? "Hello there." : "Evening! Long day.",
-                CustomerType.SportsFan => Random.value < 0.5f ? "Alright, pal." : "Now then.",
-                _ => Random.value < 0.5f ? "Alright?" : "Hiya.",
+                CustomerType.Pensioner => Random.value < 0.5f ? Loc.T("Hello, love.") : Loc.T("Evening."),
+                CustomerType.Lad => Random.value < 0.5f ? Loc.T("Alright, mate!") : Loc.T("Wahey, it's the gaffer!"),
+                CustomerType.Student => Random.value < 0.5f ? Loc.T("Hiya!") : Loc.T("Oh hey!"),
+                CustomerType.OfficeWorker => Random.value < 0.5f ? Loc.T("Hello there.") : Loc.T("Evening! Long day."),
+                CustomerType.SportsFan => Random.value < 0.5f ? Loc.T("Alright, pal.") : Loc.T("Now then."),
+                _ => Random.value < 0.5f ? Loc.T("Alright?") : Loc.T("Hiya."),
             };
             return Chatter.Slur(line, _drunk.Value);
         }
@@ -333,8 +334,8 @@ namespace BarOwner.Customers
             bool waiting = _state.Value == CustomerState.Ordering || _state.Value == CustomerState.Queueing;
             string line = Chatter.HowsYourNight(waiting ? _patience.Value : 1f, _drunk.Value, IsTroublemaker, _drinksHad);
             if (IsTroublemaker) return line;
-            if (_mood.Value < 0.3f && _gripes.Count > 0) return $"Honestly? Not great. {char.ToUpperInvariant(_gripes[0][0])}{_gripes[0].Substring(1)}.";
-            if (_mood.Value > 0.75f && _liked.Count > 0) return $"{line} Loving {_liked[_liked.Count - 1]}, to be fair.";
+            if (_mood.Value < 0.3f && _gripes.Count > 0) return Loc.F("Honestly? Not great. {0}{1}.", char.ToUpperInvariant(_gripes[0][0]), _gripes[0].Substring(1));
+            if (_mood.Value > 0.75f && _liked.Count > 0) return Loc.F("{0} Loving {1}, to be fair.", line, _liked[_liked.Count - 1]);
             return line;
         }
 
@@ -418,7 +419,7 @@ namespace BarOwner.Customers
             {
                 int weekday = Staff.StaffNames.WeekdayOf(clock.Day + ahead);
                 var theme = schedule.ThemeFor(weekday);
-                if (theme != ThemeNight.None) return $"{ThemeNights.Name(theme).ToLowerInvariant()} {(ahead == 1 ? "tomorrow" : $"on {days[weekday]}")}";
+                if (theme != ThemeNight.None) return Loc.F("{0} {1}", ThemeNights.Name(theme).ToLowerInvariant(), (ahead == 1 ? Loc.T("tomorrow") : Loc.F("on {0}", days[weekday])));
             }
             return null;
         }

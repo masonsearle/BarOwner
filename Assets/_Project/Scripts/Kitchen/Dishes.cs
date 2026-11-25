@@ -1,4 +1,5 @@
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Kitchen
 {
@@ -26,11 +27,11 @@ namespace BarOwner.Kitchen
 
         public static string Name(DishType d) => d switch
         {
-            DishType.Chips => "Chips",
-            DishType.FishAndChips => "Fish & chips",
-            DishType.Burger => "Burger",
-            DishType.PieAndMash => "Pie & mash",
-            _ => "Nothing",
+            DishType.Chips => Loc.T("Chips"),
+            DishType.FishAndChips => Loc.T("Fish & chips"),
+            DishType.Burger => Loc.T("Burger"),
+            DishType.PieAndMash => Loc.T("Pie & mash"),
+            _ => Loc.T("Nothing"),
         };
 
         public static StationKind Station(DishType d) => d switch
@@ -42,9 +43,9 @@ namespace BarOwner.Kitchen
 
         public static string StationName(StationKind k) => k switch
         {
-            StationKind.Grill => "Grill",
-            StationKind.Oven => "Oven",
-            _ => "Fryer",
+            StationKind.Grill => Loc.T("Grill"),
+            StationKind.Oven => Loc.T("Oven"),
+            _ => Loc.T("Fryer"),
         };
 
         /// <summary>Real seconds to cook.</summary>

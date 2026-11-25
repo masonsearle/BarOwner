@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Building
 {
@@ -89,12 +90,12 @@ namespace BarOwner.Building
 
         public static string Name(WallFinish f) => f switch
         {
-            WallFinish.Cream => "Cream paint",
-            WallFinish.RedPaper => "Red flock wallpaper",
-            WallFinish.Panelling => "Wood panelling",
-            WallFinish.Brick => "Bare brick",
-            WallFinish.Tiles => "White tiles",
-            _ => "Pub wallpaper",
+            WallFinish.Cream => Loc.T("Cream paint"),
+            WallFinish.RedPaper => Loc.T("Red flock wallpaper"),
+            WallFinish.Panelling => Loc.T("Wood panelling"),
+            WallFinish.Brick => Loc.T("Bare brick"),
+            WallFinish.Tiles => Loc.T("White tiles"),
+            _ => Loc.T("Pub wallpaper"),
         };
 
         public const int PricePerPiece = 1000; // per 1 m wall piece
@@ -185,56 +186,56 @@ namespace BarOwner.Building
 
         public static string Name(FurnitureType type) => type switch
         {
-            FurnitureType.Table => "Pub table",
-            FurnitureType.Chair => "Chair",
-            FurnitureType.Stool => "Bar stool",
-            FurnitureType.HighTable => "High table",
-            FurnitureType.Sofa => "Sofa",
-            FurnitureType.Bench => "Bench",
-            FurnitureType.CoffeeTable => "Coffee table",
-            FurnitureType.Wall => "Wall (1 m)",
-            FurnitureType.Doorway => "Doorway",
-            FurnitureType.HalfWall => "Half wall (1 m)",
-            FurnitureType.BarCounter => "Bar counter (1 m)",
-            FurnitureType.BackBar => "Back bar (1 m)",
-            FurnitureType.TapLager => "Lager tap",
-            FurnitureType.TapBitter => "Bitter tap",
-            FurnitureType.TapCider => "Cider tap",
-            FurnitureType.Till => "Till",
-            FurnitureType.GlassRack => "Glass rack",
-            FurnitureType.GlassSink => "Glass-washing sink",
-            FurnitureType.ToiletCubicle => "Toilet cubicle",
-            FurnitureType.HandBasin => "Hand basin + mirror",
-            FurnitureType.OfficeDesk => "Office desk",
-            FurnitureType.PoolTable => "Pool table",
-            FurnitureType.PicnicTable => "Picnic table",
-            FurnitureType.Dartboard => "Dartboard",
-            FurnitureType.Window => "Window",
-            FurnitureType.Glasswasher => "Glasswasher",
-            FurnitureType.StaffBoard => "Rota board",
-            FurnitureType.OrderBoard => "Deliveries board",
-            FurnitureType.EventsBoard => "What's On board",
-            FurnitureType.CatalogueBoard => "Furniture catalogue",
-            FurnitureType.UpgradesBoard => "Upgrades board",
-            FurnitureType.PriceBoard => "Price list",
-            FurnitureType.KitchenFridge => "Kitchen fridge",
-            FurnitureType.Fryer => "Deep fryer",
-            FurnitureType.Grill => "Grill",
-            FurnitureType.Oven => "Oven",
-            FurnitureType.KitchenPass => "Kitchen pass",
-            FurnitureType.MenuBoard => "Menu board",
-            FurnitureType.FoodHatch => "Food window",
-            FurnitureType.Fireplace => "Fireplace",
-            FurnitureType.FrameSmall => "Old photo",
-            FurnitureType.FrameWide => "Old photo (wide)",
-            FurnitureType.BreweryMirror => "Brewery mirror",
-            FurnitureType.HorseBrasses => "Horse brasses",
-            FurnitureType.Radiator => "Radiator",
-            FurnitureType.CoatHooks => "Coat hooks",
-            FurnitureType.Hops => "Hops garland",
-            FurnitureType.WindowSaloon => "Etched window (Saloon)",
-            FurnitureType.WindowLounge => "Etched window (Lounge)",
-            _ => "Furniture",
+            FurnitureType.Table => Loc.T("Pub table"),
+            FurnitureType.Chair => Loc.T("Chair"),
+            FurnitureType.Stool => Loc.T("Bar stool"),
+            FurnitureType.HighTable => Loc.T("High table"),
+            FurnitureType.Sofa => Loc.T("Sofa"),
+            FurnitureType.Bench => Loc.T("Bench"),
+            FurnitureType.CoffeeTable => Loc.T("Coffee table"),
+            FurnitureType.Wall => Loc.T("Wall (1 m)"),
+            FurnitureType.Doorway => Loc.T("Doorway"),
+            FurnitureType.HalfWall => Loc.T("Half wall (1 m)"),
+            FurnitureType.BarCounter => Loc.T("Bar counter (1 m)"),
+            FurnitureType.BackBar => Loc.T("Back bar (1 m)"),
+            FurnitureType.TapLager => Loc.T("Lager tap"),
+            FurnitureType.TapBitter => Loc.T("Bitter tap"),
+            FurnitureType.TapCider => Loc.T("Cider tap"),
+            FurnitureType.Till => Loc.T("Till"),
+            FurnitureType.GlassRack => Loc.T("Glass rack"),
+            FurnitureType.GlassSink => Loc.T("Glass-washing sink"),
+            FurnitureType.ToiletCubicle => Loc.T("Toilet cubicle"),
+            FurnitureType.HandBasin => Loc.T("Hand basin + mirror"),
+            FurnitureType.OfficeDesk => Loc.T("Office desk"),
+            FurnitureType.PoolTable => Loc.T("Pool table"),
+            FurnitureType.PicnicTable => Loc.T("Picnic table"),
+            FurnitureType.Dartboard => Loc.T("Dartboard"),
+            FurnitureType.Window => Loc.T("Window"),
+            FurnitureType.Glasswasher => Loc.T("Glasswasher"),
+            FurnitureType.StaffBoard => Loc.T("Rota board"),
+            FurnitureType.OrderBoard => Loc.T("Deliveries board"),
+            FurnitureType.EventsBoard => Loc.T("What's On board"),
+            FurnitureType.CatalogueBoard => Loc.T("Furniture catalogue"),
+            FurnitureType.UpgradesBoard => Loc.T("Upgrades board"),
+            FurnitureType.PriceBoard => Loc.T("Price list"),
+            FurnitureType.KitchenFridge => Loc.T("Kitchen fridge"),
+            FurnitureType.Fryer => Loc.T("Deep fryer"),
+            FurnitureType.Grill => Loc.T("Grill"),
+            FurnitureType.Oven => Loc.T("Oven"),
+            FurnitureType.KitchenPass => Loc.T("Kitchen pass"),
+            FurnitureType.MenuBoard => Loc.T("Menu board"),
+            FurnitureType.FoodHatch => Loc.T("Food window"),
+            FurnitureType.Fireplace => Loc.T("Fireplace"),
+            FurnitureType.FrameSmall => Loc.T("Old photo"),
+            FurnitureType.FrameWide => Loc.T("Old photo (wide)"),
+            FurnitureType.BreweryMirror => Loc.T("Brewery mirror"),
+            FurnitureType.HorseBrasses => Loc.T("Horse brasses"),
+            FurnitureType.Radiator => Loc.T("Radiator"),
+            FurnitureType.CoatHooks => Loc.T("Coat hooks"),
+            FurnitureType.Hops => Loc.T("Hops garland"),
+            FurnitureType.WindowSaloon => Loc.T("Etched window (Saloon)"),
+            FurnitureType.WindowLounge => Loc.T("Etched window (Lounge)"),
+            _ => Loc.T("Furniture"),
         };
 
         public static int PricePence(FurnitureType type) => type switch
@@ -290,46 +291,46 @@ namespace BarOwner.Building
 
         public static string Hint(FurnitureType type) => type switch
         {
-            FurnitureType.Chair => "1 seat: face it at a table so they've somewhere for their pint",
-            FurnitureType.Stool => "1 seat: great along the bar or a high table",
-            FurnitureType.Sofa => "2 seats",
-            FurnitureType.Bench => "2 seats",
-            FurnitureType.Wall => "drag to build a run; close in an area of your land and it becomes a room (floor, ceiling and light go in)",
-            FurnitureType.Doorway => "cut into a wall piece (X on a doorway bricks it back up); still counts as wall for the room",
-            FurnitureType.Window => "cut into a wall piece (X bricks it back up); still counts as wall for the room",
-            FurnitureType.HalfWall => "a waist-high partition: splits a room but you can see over it",
-            FurnitureType.BarCounter => "customers order at the front, staff work behind it; holds a tap or the till",
-            FurnitureType.BackBar => "a cabinet behind the bar for the glass rack and sink",
-            FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider => "goes on a bar counter; fed from the cellar line",
-            FurnitureType.Till => "goes on a bar counter",
-            FurnitureType.GlassRack or FurnitureType.GlassSink => "goes on a bar counter or back bar",
-            FurnitureType.ToiletCubicle => "customers queue outside the door; back it against a wall",
-            FurnitureType.HandBasin => "where customers wash their hands after the loo; back it against a wall",
-            FurnitureType.OfficeDesk => "the laptop lives here once you've bought it",
-            FurnitureType.PoolTable => "4 spots round it to stand and watch; the lads love one",
-            FurnitureType.PicnicTable => "4 seats: made for a beer garden",
-            FurnitureType.Glasswasher => "washes whatever's in the sink, 4 glasses every 12 s, straight onto the rack",
-            FurnitureType.Dartboard => "hangs on a wall; keep 2.4 m clear in front for the oche (one per pub)",
-            FurnitureType.StaffBoard => "hangs on a wall: the week's rota at a glance (run it on the laptop)",
-            FurnitureType.OrderBoard => "hangs on a wall: kegs and glasses at a glance (order on the laptop)",
-            FurnitureType.EventsBoard => "hangs on a wall: this week's theme nights for your punters",
-            FurnitureType.PriceBoard => "hangs on a wall: your prices up for everyone to see",
-            FurnitureType.CatalogueBoard or FurnitureType.UpgradesBoard => "an old board: everything on it is on the laptop or in build mode now",
-            FurnitureType.KitchenFridge => "holds the food stock: put delivery boxes in, take portions out for orders (E)",
-            FurnitureType.Fryer => "cooks chips and fish & chips",
-            FurnitureType.Grill => "cooks burgers",
-            FurnitureType.Oven => "cooks pie & mash",
-            FurnitureType.KitchenPass => "ticket rail of food orders; plates wait here for the waiter; bin for burnt food",
-            FurnitureType.MenuBoard => "hangs on a wall: food prices and ordering boxes from the cash and carry",
-            FurnitureType.FoodHatch => "cut into the kitchen wall: the chef puts finished plates here and waiters run them out",
-            FurnitureType.Fireplace => "stands against a wall: a real fire, warm light and a crackle (big ambience)",
+            FurnitureType.Chair => Loc.T("1 seat: face it at a table so they've somewhere for their pint"),
+            FurnitureType.Stool => Loc.T("1 seat: great along the bar or a high table"),
+            FurnitureType.Sofa => Loc.T("2 seats"),
+            FurnitureType.Bench => Loc.T("2 seats"),
+            FurnitureType.Wall => Loc.T("drag to build a run; close in an area of your land and it becomes a room (floor, ceiling and light go in)"),
+            FurnitureType.Doorway => Loc.T("cut into a wall piece (X on a doorway bricks it back up); still counts as wall for the room"),
+            FurnitureType.Window => Loc.T("cut into a wall piece (X bricks it back up); still counts as wall for the room"),
+            FurnitureType.HalfWall => Loc.T("a waist-high partition: splits a room but you can see over it"),
+            FurnitureType.BarCounter => Loc.T("customers order at the front, staff work behind it; holds a tap or the till"),
+            FurnitureType.BackBar => Loc.T("a cabinet behind the bar for the glass rack and sink"),
+            FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider => Loc.T("goes on a bar counter; fed from the cellar line"),
+            FurnitureType.Till => Loc.T("goes on a bar counter"),
+            FurnitureType.GlassRack or FurnitureType.GlassSink => Loc.T("goes on a bar counter or back bar"),
+            FurnitureType.ToiletCubicle => Loc.T("customers queue outside the door; back it against a wall"),
+            FurnitureType.HandBasin => Loc.T("where customers wash their hands after the loo; back it against a wall"),
+            FurnitureType.OfficeDesk => Loc.T("the laptop lives here once you've bought it"),
+            FurnitureType.PoolTable => Loc.T("4 spots round it to stand and watch; the lads love one"),
+            FurnitureType.PicnicTable => Loc.T("4 seats: made for a beer garden"),
+            FurnitureType.Glasswasher => Loc.T("washes whatever's in the sink, 4 glasses every 12 s, straight onto the rack"),
+            FurnitureType.Dartboard => Loc.T("hangs on a wall; keep 2.4 m clear in front for the oche (one per pub)"),
+            FurnitureType.StaffBoard => Loc.T("hangs on a wall: the week's rota at a glance (run it on the laptop)"),
+            FurnitureType.OrderBoard => Loc.T("hangs on a wall: kegs and glasses at a glance (order on the laptop)"),
+            FurnitureType.EventsBoard => Loc.T("hangs on a wall: this week's theme nights for your punters"),
+            FurnitureType.PriceBoard => Loc.T("hangs on a wall: your prices up for everyone to see"),
+            FurnitureType.CatalogueBoard or FurnitureType.UpgradesBoard => Loc.T("an old board: everything on it is on the laptop or in build mode now"),
+            FurnitureType.KitchenFridge => Loc.T("holds the food stock: put delivery boxes in, take portions out for orders (E)"),
+            FurnitureType.Fryer => Loc.T("cooks chips and fish & chips"),
+            FurnitureType.Grill => Loc.T("cooks burgers"),
+            FurnitureType.Oven => Loc.T("cooks pie & mash"),
+            FurnitureType.KitchenPass => Loc.T("ticket rail of food orders; plates wait here for the waiter; bin for burnt food"),
+            FurnitureType.MenuBoard => Loc.T("hangs on a wall: food prices and ordering boxes from the cash and carry"),
+            FurnitureType.FoodHatch => Loc.T("cut into the kitchen wall: the chef puts finished plates here and waiters run them out"),
+            FurnitureType.Fireplace => Loc.T("stands against a wall: a real fire, warm light and a crackle (big ambience)"),
             FurnitureType.FrameSmall or FurnitureType.FrameWide or FurnitureType.BreweryMirror or FurnitureType.HorseBrasses
-                => "hangs on a wall inside: proper old-pub character (ambience)",
-            FurnitureType.Radiator => "stands against a wall: keeps the place cosy",
-            FurnitureType.CoatHooks => "hangs on a wall inside: somewhere for coats",
-            FurnitureType.Hops => "hangs high on a wall (over the bar looks best)",
-            FurnitureType.WindowSaloon or FurnitureType.WindowLounge => "cut into a wall piece like a window: frosted, etched glass that glows at night",
-            _ => "a surface for drinks",
+                => Loc.T("hangs on a wall inside: proper old-pub character (ambience)"),
+            FurnitureType.Radiator => Loc.T("stands against a wall: keeps the place cosy"),
+            FurnitureType.CoatHooks => Loc.T("hangs on a wall inside: somewhere for coats"),
+            FurnitureType.Hops => Loc.T("hangs high on a wall (over the bar looks best)"),
+            FurnitureType.WindowSaloon or FurnitureType.WindowLounge => Loc.T("cut into a wall piece like a window: frosted, etched glass that glows at night"),
+            _ => Loc.T("a surface for drinks"),
         };
     }
 
@@ -499,21 +500,21 @@ namespace BarOwner.Building
                 case PlacementKind.Structure:
                     if ((!PubZones.IsIndoorOpen(probe) && !PubZones.OnLand(probe)) || PubZones.IsBehindBar(probe))
                     {
-                        reason = "Walls go on your land or inside the pub (not behind the bar)";
+                        reason = Loc.T("Walls go on your land or inside the pub (not behind the bar)");
                         return false;
                     }
                     break;
                 case PlacementKind.BarPiece:
                     if (!PubZones.IsIndoorOpen(probe))
                     {
-                        reason = "The bar goes inside the pub";
+                        reason = Loc.T("The bar goes inside the pub");
                         return false;
                     }
                     break;
                 case PlacementKind.Facility:
                     if (!PubZones.IsIndoorOpen(probe) || PubZones.IsBehindBar(probe))
                     {
-                        reason = "Goes inside the pub (not behind the bar)";
+                        reason = Loc.T("Goes inside the pub (not behind the bar)");
                         return false;
                     }
                     break;
@@ -522,19 +523,19 @@ namespace BarOwner.Building
                 case PlacementKind.WallMount:
                     if (!PubZones.IsIndoorOpen(position + rotation * Vector3.forward * 0.35f + Vector3.up * 1.5f))
                     {
-                        reason = "Hangs on a wall inside the pub";
+                        reason = Loc.T("Hangs on a wall inside the pub");
                         return false;
                     }
                     if (!AgainstWall(position, rotation, ignore))
                     {
-                        reason = "Point at a wall to hang it on";
+                        reason = Loc.T("Point at a wall to hang it on");
                         return false;
                     }
                     break;
                 default:
                     if (!PubZones.IsPublic(probe))
                     {
-                        reason = "Only in the customer areas of the pub";
+                        reason = Loc.T("Only in the customer areas of the pub");
                         return false;
                     }
                     break;
@@ -567,10 +568,10 @@ namespace BarOwner.Building
                     bool sameSpot = (other.transform.position - position).sqrMagnitude < 0.01f
                                     && Mathf.Abs(Mathf.DeltaAngle(other.transform.eulerAngles.y % 180f, rotation.eulerAngles.y % 180f)) < 1f;
                     if (!sameSpot) continue;
-                    reason = "There's already a wall there";
+                    reason = Loc.T("There's already a wall there");
                     return false;
                 }
-                reason = other != null ? $"In the way of the {other.DisplayName.ToLowerInvariant()}" : "Something's in the way";
+                reason = other != null ? Loc.F("In the way of the {0}", other.DisplayName.ToLowerInvariant()) : Loc.T("Something's in the way");
                 return false;
             }
             return true;
@@ -659,10 +660,10 @@ namespace BarOwner.Building
         {
             reason = null;
             var host = Bar.BarPiece.At(point, 0.8f);
-            if (host == null) { reason = "Put it on a bar counter or back bar"; return null; }
-            if (!Bar.BarFixture.Fits(kind, host)) { reason = "Taps and the till go on a bar counter (not the back bar)"; return null; }
+            if (host == null) { reason = Loc.T("Put it on a bar counter or back bar"); return null; }
+            if (!Bar.BarFixture.Fits(kind, host)) { reason = Loc.T("Taps and the till go on a bar counter (not the back bar)"); return null; }
             var existing = host.Fixture;
-            if (existing != null && (moving == null || existing.gameObject != moving)) { reason = "There's already something on that bit of bar"; return null; }
+            if (existing != null && (moving == null || existing.gameObject != moving)) { reason = Loc.T("There's already something on that bit of bar"); return null; }
             return host;
         }
 

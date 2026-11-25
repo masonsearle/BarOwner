@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using BarOwner.Interaction;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Bar
 {
@@ -13,7 +14,7 @@ namespace BarOwner.Bar
         public static readonly List<Spill> All = new();
 
         public override bool NeedsCleaning => true;
-        protected override string CleanPrompt => "Mop up the spill";
+        protected override string CleanPrompt => Loc.T("Mop up the spill");
 
         protected override void OnEnable()
         {
@@ -29,6 +30,6 @@ namespace BarOwner.Bar
 
         protected override void ServerCleaned() => NetworkObject.Despawn();
 
-        public override void OnNetworkSpawn() => UI.PubAlerts.Raise("Spillage! Someone's dropped their pint: grab a mop (hold E)", UI.AlertKind.Warning);
+        public override void OnNetworkSpawn() => UI.PubAlerts.Raise(Loc.T("Spillage! Someone's dropped their pint: grab a mop (hold E)"), UI.AlertKind.Warning);
     }
 }

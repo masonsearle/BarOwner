@@ -1,4 +1,5 @@
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Games
 {
@@ -33,7 +34,7 @@ namespace BarOwner.Games
             _camera.enabled = false;
             // Walls, furniture and the building: not people, held things or anything players walk through.
             _blockMask = ~0;
-            foreach (string layer in new[] { "Player", "NPC", "OwnBody", "Ignore Raycast", "BuildHidden", "UI" })
+            foreach (string layer in new[] { "Player", "NPC", "OwnBody", Loc.T("Ignore Raycast"), "BuildHidden", "UI" })
             {
                 int l = LayerMask.NameToLayer(layer);
                 if (l >= 0) _blockMask &= ~(1 << l);

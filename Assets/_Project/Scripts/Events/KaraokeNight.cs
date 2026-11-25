@@ -8,6 +8,7 @@ using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using BarOwner.Localization;
 
 namespace BarOwner.Events
 {
@@ -30,9 +31,9 @@ namespace BarOwner.Events
         // Made-up songs (title, beats per minute).
         private static readonly (string title, float bpm)[] Songs =
         {
-            ("Last Bus Home", 104f), ("Neon Heartbreak", 118f), ("Pint of You", 96f), ("Saturday Shoes", 124f),
-            ("Kebab Shop Lights", 110f), ("Rain on the Ring Road", 100f), ("Dancing on the Bar", 128f),
-            ("You Left Your Coat", 92f), ("Chip Shop Romance", 116f), ("One More, Then Home", 108f),
+            (Loc.T("Last Bus Home"), 104f), (Loc.T("Neon Heartbreak"), 118f), (Loc.T("Pint of You"), 96f), (Loc.T("Saturday Shoes"), 124f),
+            (Loc.T("Kebab Shop Lights"), 110f), (Loc.T("Rain on the Ring Road"), 100f), (Loc.T("Dancing on the Bar"), 128f),
+            (Loc.T("You Left Your Coat"), 92f), (Loc.T("Chip Shop Romance"), 116f), (Loc.T("One More, Then Home"), 108f),
         };
 
         private readonly NetworkVariable<Phase> _phase = new();
@@ -63,11 +64,11 @@ namespace BarOwner.Events
         public override string GetStagePrompt(PlayerInteractor interactor)
         {
             if (!IsTonight || !Serving || Minigame.IsOwnedBy(this)) return null;
-            if (Hour < fromHour) return $"~Karaoke starts at {Mathf.FloorToInt(fromHour)}.30";
-            if (LocalIsSinger) return "Sing!";
-            if (_queued.Value == LocalId) return "~You're up next";
-            if (_queued.Value == Nobody) return "Put your name down to sing next";
-            return _phase.Value == Phase.Singing ? "Watch the singer" : "~Someone's already down to sing next";
+            if (Hour < fromHour) return Loc.F("~Karaoke starts at {0}.30", Mathf.FloorToInt(fromHour));
+            if (LocalIsSinger) return Loc.T("Sing!");
+            if (_queued.Value == LocalId) return Loc.T("~You're up next");
+            if (_queued.Value == Nobody) return Loc.T("Put your name down to sing next");
+            return _phase.Value == Phase.Singing ? Loc.T("Watch the singer") : Loc.T("~Someone's already down to sing next");
         }
 
         public override void StageInteract(PlayerInteractor interactor)
@@ -82,7 +83,7 @@ namespace BarOwner.Events
         {
             if (_queued.Value != Nobody) return;
             _queued.Value = rpcParams.Receive.SenderClientId;
-            DayClock()?.ServerAnnounce("Next up on the karaoke: the landlord's lot!", 2.5f);
+            DayClock()?.ServerAnnounce(Loc.T("Next up on the karaoke: the landlord's lot!"), 2.5f);
             if (_phase.Value == Phase.Idle) _nextSongAt = Mathf.Min(_nextSongAt, Time.time + 3f);
         }
 
@@ -126,8 +127,8 @@ namespace BarOwner.Events
                     {
                         _nextReactAt = Time.time + Random.Range(6f, 9f);
                         float q = _quality.Value;
-                        if (q > 0.65f) ServerCrowd(true, Random.value < 0.5f ? "Go on!" : "What a voice!");
-                        else if (q < 0.35f) ServerCrowd(false, Random.value < 0.5f ? "My ears!" : "Somebody stop them!");
+                        if (q > 0.65f) ServerCrowd(true, Random.value < 0.5f ? Loc.T("Go on!") : Loc.T("What a voice!"));
+                        else if (q < 0.35f) ServerCrowd(false, Random.value < 0.5f ? Loc.T("My ears!") : Loc.T("Somebody stop them!"));
                         else if (Random.value < 0.4f) ServerCrowd(true, "Wa-hey!");
                     }
                     if (_singer.Value.IsPlayer && !NetworkManager.ConnectedClients.ContainsKey(_singer.Value.Id)) { ServerEndSong(silent: true); break; }
@@ -149,7 +150,7 @@ namespace BarOwner.Events
             {
                 ulong id = _queued.Value;
                 _queued.Value = Nobody;
-                _singer.Value = new GameSeat { Kind = GameSeat.Player, Id = id, Name = new FixedString32Bytes(id == NetworkManager.ServerClientId ? "The landlord" : $"Player {id + 1}") };
+                _singer.Value = new GameSeat { Kind = GameSeat.Player, Id = id, Name = new FixedString32Bytes(id == NetworkManager.ServerClientId ? Loc.T("The landlord") : Loc.F("Player {0}", id + 1)) };
                 _npc = null;
                 ServerStartSong();
                 return;
@@ -188,7 +189,7 @@ namespace BarOwner.Events
             _songStart.Value = Now + 3.0; // three-second count-in
             _phase.Value = Phase.Countdown;
             _nextReactAt = Time.time + 8f;
-            DayClock()?.ServerAnnounce($"Now singing: {_singer.Value.Name} with \"{Song.title}\"", 3f);
+            DayClock()?.ServerAnnounce(Loc.F("Now singing: {0} with \"{1}\"", _singer.Value.Name, Song.title), 3f);
         }
 
         private void ServerFinishSong()
@@ -197,12 +198,12 @@ namespace BarOwner.Events
             float q = _quality.Value;
             _phase.Value = Phase.Applause;
             _phaseUntil = Time.time + 4f;
-            if (_npc != null) { _npc.ServerSing(false); _npc.ServerAdjustMood(0.1f, "sang karaoke"); }
+            if (_npc != null) { _npc.ServerSing(false); _npc.ServerAdjustMood(0.1f, Loc.T("sang karaoke")); }
             if (q > 0.6f) ServerCrowd(true, "ENCORE!");
-            else if (q < 0.3f) ServerCrowd(false, "Never again. Brilliant.");
-            else ServerCrowd(true, "Not bad!");
+            else if (q < 0.3f) ServerCrowd(false, Loc.T("Never again. Brilliant."));
+            else ServerCrowd(true, Loc.T("Not bad!"));
             // Bad karaoke is still a laugh; good karaoke is a great night.
-            ServerCrowdMood(q > 0.6f ? 0.06f : q > 0.3f ? 0.03f : 0.01f, q > 0.6f ? "brilliant karaoke" : "a laugh at the karaoke");
+            ServerCrowdMood(q > 0.6f ? 0.06f : q > 0.3f ? 0.03f : 0.01f, q > 0.6f ? Loc.T("brilliant karaoke") : Loc.T("a laugh at the karaoke"));
 
             if (_singer.Value.IsPlayer)
             {
@@ -214,7 +215,7 @@ namespace BarOwner.Events
                 {
                     Economy.BarTill.Instance?.ServerDeposit(pence, Schedule.StagePosition + Vector3.up * 2f);
                     Economy.PubLedger.Instance?.ServerRecordGaming(pence);
-                    DayClock()?.ServerAnnounce($"{Mathf.RoundToInt(q * 100f)}% on the karaoke! Whip-round: {Money.Format(pence)}", 3.5f);
+                    DayClock()?.ServerAnnounce(Loc.F("{0}% on the karaoke! Whip-round: {1}", Mathf.RoundToInt(q * 100f), Money.Format(pence)), 3.5f);
                 }
             }
         }
@@ -230,11 +231,11 @@ namespace BarOwner.Events
 
         public override string BoardText => !IsTonight ? null : _phase.Value switch
         {
-            Phase.Idle => Hour >= fromHour ? "<b>KARAOKE</b>\n<size=24>Put your name down at the mic!</size>" : null,
-            Phase.WalkingUp => $"<b>KARAOKE</b>\n<size=24>Up next: {_singer.Value.Name}</size>",
+            Phase.Idle => Hour >= fromHour ? Loc.T("<b>KARAOKE</b>\n<size=24>Put your name down at the mic!</size>") : null,
+            Phase.WalkingUp => Loc.F("<b>KARAOKE</b>\n<size=24>Up next: {0}</size>", _singer.Value.Name),
             Phase.Countdown => $"<b>\"{Song.title}\"</b>\n<size=26>{_singer.Value.Name} · {Mathf.CeilToInt((float)(_songStart.Value - Now))}...</size>",
             Phase.Singing => $"<b>\"{Song.title}\"</b>\n<size=24>{_singer.Value.Name} {Stars(_quality.Value)}</size>",
-            _ => $"<b>Big hand for {_singer.Value.Name}!</b>\n<size=24>{Stars(_quality.Value)}</size>",
+            _ => Loc.F("<b>Big hand for {0}!</b>\n<size=24>{1}</size>", _singer.Value.Name, Stars(_quality.Value)),
         };
 
         private static string Stars(float q)
@@ -335,9 +336,9 @@ namespace BarOwner.Events
                     _nextReport = Time.unscaledTime + 1.5f;
                     ProgressRpc(accuracy, finished);
                 }
-                hud?.Set($"<b>\"{Song.title}\"</b>  <size=22>{Mathf.RoundToInt(accuracy * 100f)}% · {_hits} hits</size>",
-                    t < 0f ? $"<size=40>{Mathf.CeilToInt(-t)}...</size>" : _phase.Value == Phase.Applause ? "Take a bow!" : "",
-                    "Hit D F J K as the notes reach the line", Mathf.Clamp01(t / songSeconds), "SONG");
+                hud?.Set(Loc.F("<b>\"{0}\"</b>  <size=22>{1}% · {2} hits</size>", Song.title, Mathf.RoundToInt(accuracy * 100f), _hits),
+                    t < 0f ? $"<size=40>{Mathf.CeilToInt(-t)}...</size>" : _phase.Value == Phase.Applause ? Loc.T("Take a bow!") : "",
+                    Loc.T("Hit D F J K as the notes reach the line"), Mathf.Clamp01(t / songSeconds), "SONG");
                 if (_phase.Value == Phase.Applause || finished) lanes?.Show(t < songSeconds + 3f);
             }
             else
@@ -345,7 +346,7 @@ namespace BarOwner.Events
                 lanes?.Show(false);
                 // In the crowd: watching whoever's up.
                 MinigameCamera.Instance.Shot(stage + out_ * 3.5f + Vector3.up * 1.5f + Vector3.Cross(Vector3.up, out_) * 1f, stage + Vector3.up * 1.4f, 45f, 3f);
-                hud?.Set($"<b>KARAOKE</b>", BoardText ?? "", "Tab: back to the pub", -1f);
+                hud?.Set(Loc.T("<b>KARAOKE</b>"), BoardText ?? "", Loc.T("Tab: back to the pub"), -1f);
             }
         }
 

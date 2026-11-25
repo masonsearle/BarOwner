@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Games.Pool
 {
@@ -216,10 +217,10 @@ namespace BarOwner.Games.Pool
             _breakShot.Value = false;
 
             string foul = null;
-            if (_firstContact < 0) foul = "missed everything";
-            else if (g == BallGroup.Open) { if (_firstContact == PoolRules.Black && !breakShot) foul = "hit the black first"; }
-            else if (_firstContact == PoolRules.Black ? _ownLeftAtShot > 0 : PoolRules.GroupOf(_firstContact) != g) foul = "hit the wrong ball first";
-            if (cueIn) foul = foul == null ? "potted the white" : foul + " and potted the white";
+            if (_firstContact < 0) foul = Loc.T("missed everything");
+            else if (g == BallGroup.Open) { if (_firstContact == PoolRules.Black && !breakShot) foul = Loc.T("hit the black first"); }
+            else if (_firstContact == PoolRules.Black ? _ownLeftAtShot > 0 : PoolRules.GroupOf(_firstContact) != g) foul = Loc.T("hit the wrong ball first");
+            if (cueIn) foul = foul == null ? Loc.T("potted the white") : foul + Loc.T(" and potted the white");
 
             // The black decides the game.
             if (blackIn)
@@ -227,9 +228,9 @@ namespace BarOwner.Games.Pool
                 bool potOwnToo = false;
                 foreach (int b in _potted) if (b != PoolRules.Black && b != PoolRules.Cue && PoolRules.GroupOf(b) == g) potOwnToo = true;
                 bool legal = g != BallGroup.Open && _ownLeftAtShot == 0 && foul == null && !potOwnToo;
-                if (IsPractice) { ServerFinish(0, legal ? "Black's down. Practice game won!" : "Black down early. Rack 'em up again."); ServerPublishRest(); return; }
-                if (legal) ServerFinish(shooter, $"{name} sinks the black. {name} wins!");
-                else ServerFinish(other, $"{name} {(foul != null ? "fouls on" : "pots")} the black early! {otherName} wins.");
+                if (IsPractice) { ServerFinish(0, legal ? Loc.T("Black's down. Practice game won!") : Loc.T("Black down early. Rack 'em up again.")); ServerPublishRest(); return; }
+                if (legal) ServerFinish(shooter, Loc.F("{0} sinks the black. {1} wins!", name, name));
+                else ServerFinish(other, Loc.F("{0} {1} the black early! {2} wins.", name, (foul != null ? Loc.T("fouls on") : Loc.T("pots")), otherName));
                 ServerPublishRest();
                 return;
             }
@@ -258,19 +259,19 @@ namespace BarOwner.Games.Pool
 
             if (foul != null)
             {
-                ServerSay(IsPractice ? $"Foul: {foul}." : $"Foul! {name} {foul}. {otherName}'s shot.");
+                ServerSay(IsPractice ? Loc.F("Foul: {0}.", foul) : Loc.F("Foul! {0} {1}. {2}'s shot.", name, foul, otherName));
                 if (!IsPractice) _turn.Value = (byte)other;
-                ServerCrowdReact(cheer: false, line: Random.value < 0.5f ? "Ooh, foul!" : "Unlucky!");
+                ServerCrowdReact(cheer: false, line: Random.value < 0.5f ? Loc.T("Ooh, foul!") : Loc.T("Unlucky!"));
             }
             else if (pottedOwn)
             {
                 string colour = g == BallGroup.Open ? "" : $" ({PoolRules.GroupName(g)})";
-                ServerSay($"{name} pots {(pots > 1 ? pots + " balls" : "one")}{colour} and stays on.");
-                if (pots > 1 || Random.value < 0.35f) ServerCrowdReact(cheer: true, line: pots > 1 ? "Two in! Shot!" : "Shot!");
+                ServerSay(Loc.F("{0} pots {1}{2} and stays on.", name, (pots > 1 ? pots + " balls" : Loc.T("one")), colour));
+                if (pots > 1 || Random.value < 0.35f) ServerCrowdReact(cheer: true, line: pots > 1 ? Loc.T("Two in! Shot!") : Loc.T("Shot!"));
             }
             else
             {
-                ServerSay(IsPractice ? (breakShot ? "Nice break." : "No luck.") : $"{(pots > 0 ? $"{name} pots the wrong colour. " : "")}{otherName}'s shot.");
+                ServerSay(IsPractice ? (breakShot ? Loc.T("Nice break.") : Loc.T("No luck.")) : Loc.F("{0}{1}'s shot.", (pots > 0 ? Loc.F("{0} pots the wrong colour. ", name) : ""), otherName));
                 if (!IsPractice) _turn.Value = (byte)other;
             }
             ServerPublishRest();

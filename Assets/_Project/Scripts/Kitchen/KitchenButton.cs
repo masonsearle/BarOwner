@@ -2,6 +2,7 @@ using BarOwner.Bar;
 using BarOwner.Interaction;
 using BarOwner.Player;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Kitchen
 {
@@ -18,11 +19,11 @@ namespace BarOwner.Kitchen
             string name = Dishes.Name(dish).ToLowerInvariant();
             if (priceDelta == 0)
             {
-                string pending = kitchen.PendingDeliveries > 0 ? $"   ({kitchen.PendingDeliveries} on the way)" : "";
-                return $"~{kitchen.Stock(dish)} {name} in the fridge: order food on the office laptop (Orders){pending}";
+                string pending = kitchen.PendingDeliveries > 0 ? Loc.F("   ({0} on the way)", kitchen.PendingDeliveries) : "";
+                return Loc.F("~{0} {1} in the fridge: order food on the office laptop (Orders){2}", kitchen.Stock(dish), name, pending);
             }
             int now = kitchen.Price(dish), standard = Dishes.StandardPrice(dish);
-            return $"~{Dishes.Name(dish)} {Money.Format(now)} (going rate {Money.Format(standard)}): change prices on the office laptop";
+            return Loc.F("~{0} {1} (going rate {2}): change prices on the office laptop", Dishes.Name(dish), Money.Format(now), Money.Format(standard));
         }
 
         // (Display only: the menu board shows the menu; the laptop runs it.)

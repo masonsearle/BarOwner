@@ -5,6 +5,7 @@ using BarOwner.Player;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Kitchen
 {
@@ -35,14 +36,14 @@ namespace BarOwner.Kitchen
             var kitchen = Kitchen.Instance;
             if (!IsSpawned || kitchen == null) return null;
             var held = interactor.Held != null ? interactor.Held.GetComponent<FoodItem>() : null;
-            if (held != null && held.Kind == FoodKind.Box) return $"Put away the {held.Describe().ToLowerInvariant()}";
-            if (held != null && held.Kind == FoodKind.Raw) return $"Put the {Dishes.Name(held.Dish).ToLowerInvariant()} back";
+            if (held != null && held.Kind == FoodKind.Box) return Loc.F("Put away the {0}", held.Describe().ToLowerInvariant());
+            if (held != null && held.Kind == FoodKind.Raw) return Loc.F("Put the {0} back", Dishes.Name(held.Dish).ToLowerInvariant());
             if (interactor.Held != null) return null;
 
             var next = Kitchen.NextDishToCook();
-            if (next == DishType.None) return Kitchen.WaitingOrders().Count > 0 ? "~Fridge: every order's being cooked" : "~Fridge: no food orders yet";
-            if (kitchen.Stock(next) <= 0) return $"~Out of {Dishes.Name(next).ToLowerInvariant()}! Order a box from the menu board";
-            return $"Take out a {Dishes.Name(next).ToLowerInvariant()} for the next order ({kitchen.Stock(next)} left)";
+            if (next == DishType.None) return Kitchen.WaitingOrders().Count > 0 ? Loc.T("~Fridge: every order's being cooked") : Loc.T("~Fridge: no food orders yet");
+            if (kitchen.Stock(next) <= 0) return Loc.F("~Out of {0}! Order a box from the menu board", Dishes.Name(next).ToLowerInvariant());
+            return Loc.F("Take out a {0} for the next order ({1} left)", Dishes.Name(next).ToLowerInvariant(), kitchen.Stock(next));
         }
 
         public void Interact(PlayerInteractor interactor)
