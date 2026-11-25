@@ -7,6 +7,7 @@ using BarOwner.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -156,7 +157,7 @@ namespace BarOwner.UI
             if (options == "-")
             {
                 SetOptions(0);
-                AddLine("<i><color=#bbbbbb>You've run out of things to ask. Say bye, or come back later.</color></i>");
+                AddLine(Loc.T("<i><color=#bbbbbb>You've run out of things to ask. Say bye, or come back later.</color></i>"));
                 return;
             }
             int n = 0;
@@ -199,7 +200,7 @@ namespace BarOwner.UI
         private void AskToLeave()
         {
             if (_customer == null) return;
-            AddLine($"<color=#ffd27a><b>You:</b> {(_customer.IsTroublemaker ? "Right, you. Out. Now." : "I'm going to have to ask you to leave.")}</color>");
+            AddLine(Loc.F("<color=#ffd27a><b>You:</b> {0}</color>", (_customer.IsTroublemaker ? Loc.T("Right, you. Out. Now.") : Loc.T("I'm going to have to ask you to leave."))));
             _customer.ClientAskToLeave();
             SetOptions(0);
             Invoke(nameof(HideIfOpen), 1.6f);
@@ -227,43 +228,43 @@ namespace BarOwner.UI
             sb.AppendLine($"<size=30><b>{c.DisplayName}</b></size>{(c.IsRegular ? "  <color=#ffd24d>★ REGULAR</color>" : "")}");
             sb.AppendLine($"<size=17><color=#c9b79a>{TypeWord(c.Type)}</color></size>");
             sb.AppendLine();
-            sb.AppendLine($"<b>Age</b>          {id.CardAge} <size=17>(going by the licence)</size>");
+            sb.AppendLine(Loc.F("<b>Age</b>          {0} <size=17>(going by the licence)</size>", id.CardAge));
             sb.AppendLine($"<b>Does</b>         {id.Job}");
             sb.AppendLine($"<b>From</b>         {id.Town}");
             sb.AppendLine(c.IsRegular
-                ? $"<b>Usual</b>        {Drinks.Name(c.Usual)}  <size=17>({c.Visits} visits)</size>"
+                ? Loc.F("<b>Usual</b>        {0}  <size=17>({1} visits)</size>", Drinks.Name(c.Usual), c.Visits)
                 : $"<b>Favourite</b>   {Drinks.Name(id.Favourite)}");
 
             var mates = c.Mates().ToList();
-            string with = mates.Count == 0 ? "On their own"
+            string with = mates.Count == 0 ? Loc.T("On their own")
                 : c.Group == GroupKind.Couple ? $"{mates[0].DisplayName} (partner)"
                 : string.Join(", ", mates.Select(m => m.DisplayName.Split(' ')[0])) + " (mates)";
             sb.AppendLine($"<b>With</b>         {with}");
             sb.AppendLine($"<b>State</b>        {StateWord(c)}");
             float mood = c.Mood;
-            string moodWord = mood >= 0.8f ? "<color=#7fe07f>Having a great night</color>" : mood >= 0.6f ? "<color=#b6e07f>Happy</color>"
-                : mood >= 0.4f ? "Alright" : mood >= 0.25f ? "<color=#ffc15a>Fed up</color>" : "<color=#ff6b5a>Miserable</color>";
+            string moodWord = mood >= 0.8f ? Loc.T("<color=#7fe07f>Having a great night</color>") : mood >= 0.6f ? Loc.T("<color=#b6e07f>Happy</color>")
+                : mood >= 0.4f ? Loc.T("Alright") : mood >= 0.25f ? Loc.T("<color=#ffc15a>Fed up</color>") : Loc.T("<color=#ff6b5a>Miserable</color>");
             sb.AppendLine($"<b>Mood</b>         {moodWord}");
             notes.text = sb.ToString();
 
-            askToLeaveButton.GetComponentInChildren<Text>().text = c.IsTroublemaker ? "Chuck them out" : "Ask them to leave";
+            askToLeaveButton.GetComponentInChildren<Text>().text = c.IsTroublemaker ? Loc.T("Chuck them out") : Loc.T("Ask them to leave");
         }
 
         private static string TypeWord(CustomerType t) => t switch
         {
-            CustomerType.Local => "Local", CustomerType.Student => "Student", CustomerType.OfficeWorker => "Office worker",
-            CustomerType.Pensioner => "Pensioner", CustomerType.Lad => "One of the lads", CustomerType.SportsFan => "Sports fan", _ => "",
+            CustomerType.Local => Loc.T("Local"), CustomerType.Student => Loc.T("Student"), CustomerType.OfficeWorker => Loc.T("Office worker"),
+            CustomerType.Pensioner => Loc.T("Pensioner"), CustomerType.Lad => Loc.T("One of the lads"), CustomerType.SportsFan => Loc.T("Sports fan"), _ => "",
         };
 
         private static string StateWord(Customer c)
         {
-            if (c.IsTroublemaker) return "<color=#ff6b5a>Kicking off</color>";
+            if (c.IsTroublemaker) return Loc.T("<color=#ff6b5a>Kicking off</color>");
             float d = c.Drunkenness;
-            return d >= 0.85f ? "<color=#ff9a5a>Hammered</color>"
-                : d >= 0.7f ? "<color=#ffc15a>Sloshed</color>"
-                : d >= 0.4f ? "Merry"
-                : d >= 0.15f ? "Had a couple"
-                : "Sober";
+            return d >= 0.85f ? Loc.T("<color=#ff9a5a>Hammered</color>")
+                : d >= 0.7f ? Loc.T("<color=#ffc15a>Sloshed</color>")
+                : d >= 0.4f ? Loc.T("Merry")
+                : d >= 0.15f ? Loc.T("Had a couple")
+                : Loc.T("Sober");
         }
     }
 }

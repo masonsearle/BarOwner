@@ -439,6 +439,7 @@ namespace BarOwner.Building
         public override void OnNetworkSpawn()
         {
             All.Add(this);
+            Localization.Loc.TranslateTree(transform); // (boards, signs: text baked into the prefab)
             _finish.OnValueChanged += ApplyFinish;
             ApplyFinish(0, _finish.Value);
             SeatsChanged?.Invoke();

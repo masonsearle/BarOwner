@@ -3,6 +3,7 @@ using BarOwner.Bar;
 using BarOwner.Building;
 using BarOwner.Decor;
 using BarOwner.Staff;
+using BarOwner.Localization;
 
 namespace BarOwner.Day
 {
@@ -100,43 +101,43 @@ namespace BarOwner.Day
         public static bool Has(StaffRole r) => Has(For(r)) && Has(Feature.Staff);
 
         /// <summary>"Unlocks on day 3" for a locked thing.</summary>
-        public static string LockedText(Feature f) => $"Unlocks on day {UnlockDay(f)}";
+        public static string LockedText(Feature f) => Loc.F("Unlocks on day {0}", UnlockDay(f));
 
         /// <summary>A short name for the feature (the unlock card, locked pages).</summary>
         public static string Name(Feature f) => f switch
         {
-            Feature.Basics => "The bar",
-            Feature.MoreDrinks => "Bitter and cider",
-            Feature.Toilets => "Toilets",
-            Feature.Decor => "Decor and comfy seats",
-            Feature.Staff => "Staff",
-            Feature.Trouble => "Trouble",
-            Feature.Games => "Pub games",
-            Feature.IdChecks => "ID checks",
-            Feature.QuizNight => "Quiz night",
-            Feature.ThemeNights => "More theme nights",
-            Feature.MoreStaff => "More staff roles",
-            Feature.Upgrades => "Upgrades",
-            Feature.Kitchen => "The kitchen",
-            _ => "Building on your land",
+            Feature.Basics => Loc.T("The bar"),
+            Feature.MoreDrinks => Loc.T("Bitter and cider"),
+            Feature.Toilets => Loc.T("Toilets"),
+            Feature.Decor => Loc.T("Decor and comfy seats"),
+            Feature.Staff => Loc.T("Staff"),
+            Feature.Trouble => Loc.T("Trouble"),
+            Feature.Games => Loc.T("Pub games"),
+            Feature.IdChecks => Loc.T("ID checks"),
+            Feature.QuizNight => Loc.T("Quiz night"),
+            Feature.ThemeNights => Loc.T("More theme nights"),
+            Feature.MoreStaff => Loc.T("More staff roles"),
+            Feature.Upgrades => Loc.T("Upgrades"),
+            Feature.Kitchen => Loc.T("The kitchen"),
+            _ => Loc.T("Building on your land"),
         };
 
         /// <summary>What it means for you (the morning's unlock card).</summary>
         public static string Blurb(Feature f) => f switch
         {
-            Feature.MoreDrinks => "Bitter and cider taps in build mode (Bar tab), and their kegs on the laptop's Orders. Customers only order what you've got on tap.",
-            Feature.Toilets => "From today your punters need the loo. Build a toilet cubicle and a hand basin (Fit-out tab) or they'll moan and leave early.",
-            Feature.Decor => "Decor, wall decor, sofas and benches, floor and wall finishes, and display boards: a nicer room keeps people longer.",
-            Feature.Staff => "Hire bar staff and porters on pintr (laptop, or your phone [P]). Set their days on Staff & rota; they text the pub phone.",
-            Feature.Trouble => "Some drinkers kick off when they've had a few. Look at them and press [E] to chuck them out before the room turns.",
-            Feature.Games => "Dartboard and pool table (Furniture tab) and a fruit machine (Decor). Customers play, bet and watch; so can you.",
-            Feature.IdChecks => "Under-18s start trying it on with fake IDs. Look at someone and press [F] to check their licence. Serving kids costs fines.",
-            Feature.QuizNight => "Book a quiz for any night on the laptop (Theme nights). Put a mic stand up (Decor tab), then host it yourself from the mic or let it run itself.",
-            Feature.ThemeNights => "Karaoke, live music and the match on the telly join the quiz. Each needs its kit: the mic stand, an amp or a telly (Decor tab).",
-            Feature.MoreStaff => "Bouncers (keep the peace, check IDs), cleaners (spills, loos) and waiters (table service).",
-            Feature.Upgrades => "The laptop's Upgrades app: a night cleaner and glass trays. The glasswasher is in the Bar tab.",
-            Feature.Kitchen => "Build a kitchen: fridge, fryer / grill / oven and a pass (Kitchen tab). Order food on the laptop, then hire a chef.",
-            Feature.Building => "Build walls on your land to make new rooms, cut doorways and windows, and lay a beer garden. The whole site's yours.",
+            Feature.MoreDrinks => Loc.T("Bitter and cider taps in build mode (Bar tab), and their kegs on the laptop's Orders. Customers only order what you've got on tap."),
+            Feature.Toilets => Loc.T("From today your punters need the loo. Build a toilet cubicle and a hand basin (Fit-out tab) or they'll moan and leave early."),
+            Feature.Decor => Loc.T("Decor, wall decor, sofas and benches, floor and wall finishes, and display boards: a nicer room keeps people longer."),
+            Feature.Staff => Loc.T("Hire bar staff and porters on pintr (laptop, or your phone [P]). Set their days on Staff & rota; they text the pub phone."),
+            Feature.Trouble => Loc.T("Some drinkers kick off when they've had a few. Look at them and press [E] to chuck them out before the room turns."),
+            Feature.Games => Loc.T("Dartboard and pool table (Furniture tab) and a fruit machine (Decor). Customers play, bet and watch; so can you."),
+            Feature.IdChecks => Loc.T("Under-18s start trying it on with fake IDs. Look at someone and press [F] to check their licence. Serving kids costs fines."),
+            Feature.QuizNight => Loc.T("Book a quiz for any night on the laptop (Theme nights). Put a mic stand up (Decor tab), then host it yourself from the mic or let it run itself."),
+            Feature.ThemeNights => Loc.T("Karaoke, live music and the match on the telly join the quiz. Each needs its kit: the mic stand, an amp or a telly (Decor tab)."),
+            Feature.MoreStaff => Loc.T("Bouncers (keep the peace, check IDs), cleaners (spills, loos) and waiters (table service)."),
+            Feature.Upgrades => Loc.T("The laptop's Upgrades app: a night cleaner and glass trays. The glasswasher is in the Bar tab."),
+            Feature.Kitchen => Loc.T("Build a kitchen: fridge, fryer / grill / oven and a pass (Kitchen tab). Order food on the laptop, then hire a chef."),
+            Feature.Building => Loc.T("Build walls on your land to make new rooms, cut doorways and windows, and lay a beer garden. The whole site's yours."),
             _ => "",
         };
 

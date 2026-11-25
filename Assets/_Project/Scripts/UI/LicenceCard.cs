@@ -3,6 +3,7 @@ using BarOwner.Characters;
 using BarOwner.Customers;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -41,10 +42,10 @@ namespace BarOwner.UI
             var uk = Img("UK", _root, new Vector2(-232f, 136f), new Vector2(60f, 44f), _square, new Color(0.12f, 0.24f, 0.55f));
             var ukText = Txt("Text", uk.rectTransform, Vector2.zero, new Vector2(60f, 44f), 24, Color.white, TextAnchor.MiddleCenter);
             ukText.fontStyle = FontStyle.Bold;
-            ukText.text = "UK";
+            ukText.text = Loc.T("UK");
             _title = Txt("Title", _root, new Vector2(30f, 142f), new Vector2(440f, 40f), 30, new Color(0.42f, 0.07f, 0.24f), TextAnchor.MiddleLeft);
             _title.fontStyle = FontStyle.Bold;
-            Txt("Country", _root, new Vector2(30f, 116f), new Vector2(440f, 20f), 14, new Color(0.42f, 0.07f, 0.24f, 0.8f), TextAnchor.MiddleLeft).text = "UNITED KINGDOM";
+            Txt("Country", _root, new Vector2(30f, 116f), new Vector2(440f, 20f), 14, new Color(0.42f, 0.07f, 0.24f, 0.8f), TextAnchor.MiddleLeft).text = Loc.T("UNITED KINGDOM");
 
             // Photo (with a white border) and the ghost image.
             var frame = Img("PhotoFrame", _root, new Vector2(-178f, -14f), new Vector2(148f, 184f), _square, new Color(1f, 1f, 1f, 0.9f));
@@ -62,7 +63,7 @@ namespace BarOwner.UI
             Txt("SigLabel", _root, new Vector2(-50f, -136f), new Vector2(40f, 20f), 12, new Color(0.3f, 0.15f, 0.2f), TextAnchor.MiddleLeft).text = "7.";
             _signature = Txt("Signature", _root, new Vector2(60f, -138f), new Vector2(220f, 34f), 26, new Color(0.1f, 0.12f, 0.35f), TextAnchor.MiddleLeft);
             _signature.fontStyle = FontStyle.Italic;
-            Txt("Categories", _root, new Vector2(170f, -158f), new Vector2(200f, 18f), 12, new Color(0.3f, 0.15f, 0.2f), TextAnchor.MiddleRight).text = "9. AM/A/B1/B/f/k/l/n/p/q";
+            Txt("Categories", _root, new Vector2(170f, -158f), new Vector2(200f, 18f), 12, new Color(0.3f, 0.15f, 0.2f), TextAnchor.MiddleRight).text = Loc.T("9. AM/A/B1/B/f/k/l/n/p/q");
 
             _hologram = Img("Hologram", _root, new Vector2(-122f, -110f), new Vector2(70f, 70f), _holo, Color.white);
 
@@ -181,10 +182,10 @@ namespace BarOwner.UI
             _fields.text =
                 $"<size=12>1.</size> <b>{id.Last.ToUpperInvariant()}</b>\n" +
                 $"<size=12>2.</size> <b>{id.First.ToUpperInvariant()}</b>\n" +
-                $"<size=12>3.</size> {id.DateOfBirth}  UNITED KINGDOM\n" +
-                $"<size=12>4a.</size> {issued}   <size=12>4c.</size> DVLA\n" +
+                Loc.F("<size=12>3.</size> {0}  UNITED KINGDOM\n", id.DateOfBirth) +
+                Loc.F("<size=12>4a.</size> {0}   <size=12>4c.</size> DVLA\n", issued) +
                 $"<size=12>4b.</size> {id.BirthDay:00}.{id.BirthMonth:00}.{id.ExpiryYear}\n" +
-                $"<size=12>8.</size> {houseNumber} HIGH STREET, {id.Town.ToUpperInvariant()}";
+                Loc.F("<size=12>8.</size> {0} HIGH STREET, {1}", houseNumber, id.Town.ToUpperInvariant());
             _number.text = $"<size=12>5.</size> <b>{id.LicenceNumber}</b>";
             _signature.text = Signature(id);
             _hologram.gameObject.SetActive(id.HasHologram);

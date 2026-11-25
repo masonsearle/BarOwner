@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -99,7 +100,7 @@ namespace BarOwner.UI
             _previewImage = previewRt.gameObject.AddComponent<RawImage>();
             _previewImage.color = Color.white;
             previewRt.gameObject.AddComponent<SpinDrag>().Creator = this;
-            var hint = PubUi.Label(stage, "Drag to turn", new Vector2(0f, -425f), new Vector2(400f, 30f), 18, Muted, TextAnchor.MiddleCenter);
+            var hint = PubUi.Label(stage, Loc.T("Drag to turn"), new Vector2(0f, -425f), new Vector2(400f, 30f), 18, Muted, TextAnchor.MiddleCenter);
             hint.font = _body;
 
             // The card on the left.
@@ -109,14 +110,14 @@ namespace BarOwner.UI
             card.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0f, -8f);
             card.gameObject.AddComponent<PopIn>().From = 0.94f;
 
-            var title = PubUi.Label(card.transform, "YOUR LANDLORD", new Vector2(0f, 395f), new Vector2(580f, 64f), 46, Cream, TextAnchor.MiddleCenter);
+            var title = PubUi.Label(card.transform, Loc.T("YOUR LANDLORD"), new Vector2(0f, 395f), new Vector2(580f, 64f), 46, Cream, TextAnchor.MiddleCenter);
             title.font = _display;
-            var sub = PubUi.Label(card.transform, "This is how you look in your pub and in your mates' pubs.", new Vector2(0f, 352f),
+            var sub = PubUi.Label(card.transform, Loc.T("This is how you look in your pub and in your mates' pubs."), new Vector2(0f, 352f),
                 new Vector2(580f, 28f), 18, Muted, TextAnchor.MiddleCenter);
             sub.font = _body;
 
             // Name.
-            Caption(card.transform, "Name", 300f);
+            Caption(card.transform, Loc.T("Name"), 300f);
             _nameField = Instantiate(fieldTemplate, card.transform);
             _nameField.name = "NameField";
             _nameField.onEndEdit.RemoveAllListeners();
@@ -126,40 +127,40 @@ namespace BarOwner.UI
             nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0.5f, 0.5f);
             nrt.anchoredPosition = new Vector2(70f, 300f);
             nrt.sizeDelta = new Vector2(400f, 46f);
-            if (_nameField.placeholder is Text ph) ph.text = "What do the regulars call you?";
+            if (_nameField.placeholder is Text ph) ph.text = Loc.T("What do the regulars call you?");
 
             // Options.
             _list = PubUi.Box("Options", card.transform, new Vector2(0f, -10f), new Vector2(600f, 560f));
             float y = 250f;
             const float step = 56f;
-            ChoiceRow("Body", y, () => _look.female ? "Woman" : "Man", d =>
+            ChoiceRow(Loc.T("Body"), y, () => _look.female ? Loc.T("Woman") : Loc.T("Man"), d =>
             {
                 _look.female = !_look.female;
                 _look.hair = 0;
                 _look = _look.Clamped();
             });
             y -= step;
-            SwatchRow("Skin", y, NpcModel.SkinTones, () => _look.skin, i => _look.skin = (byte)i);
+            SwatchRow(Loc.T("Skin"), y, NpcModel.SkinTones, () => _look.skin, i => _look.skin = (byte)i);
             y -= step;
-            ChoiceRow("Hair", y, () => CharacterLook.Label(_look.HairStyle), d =>
+            ChoiceRow(Loc.T("Hair"), y, () => CharacterLook.Label(_look.HairStyle), d =>
                 _look.hair = (byte)Cycle(_look.hair, d, CharacterLook.HairStyles(_look.female).Length));
             y -= step;
-            SwatchRow("Hair colour", y, CharacterLook.HairColours, () => _look.hairColour, i => _look.hairColour = (byte)i);
+            SwatchRow(Loc.T("Hair colour"), y, CharacterLook.HairColours, () => _look.hairColour, i => _look.hairColour = (byte)i);
             y -= step;
-            _facialRow = ChoiceRow("Facial hair", y, () => CharacterLook.Label(_look.FacialStyle), d =>
+            _facialRow = ChoiceRow(Loc.T("Facial hair"), y, () => CharacterLook.Label(_look.FacialStyle), d =>
                 _look.facial = (byte)Cycle(_look.facial, d, CharacterLook.FacialStyles.Length));
             y -= step;
-            ChoiceRow("Glasses", y, () => CharacterLook.Label(_look.GlassesStyle), d =>
+            ChoiceRow(Loc.T("Glasses"), y, () => CharacterLook.Label(_look.GlassesStyle), d =>
                 _look.glasses = (byte)Cycle(_look.glasses, d, CharacterLook.GlassesStyles.Length));
             y -= step;
-            ChoiceRow("Hat", y, () => CharacterLook.Label(_look.HatStyle), d =>
+            ChoiceRow(Loc.T("Hat"), y, () => CharacterLook.Label(_look.HatStyle), d =>
                 _look.hat = (byte)Cycle(_look.hat, d, CharacterLook.HatStyles.Length));
             y -= step;
-            SwatchRow("Tee & hat", y, CharacterLook.ShirtColours, () => _look.shirt, i => { _look.shirt = (byte)i; _look.hatColour = (byte)i; });
+            SwatchRow(Loc.T("Tee & hat"), y, CharacterLook.ShirtColours, () => _look.shirt, i => { _look.shirt = (byte)i; _look.hatColour = (byte)i; });
             y -= step;
 
             // Build.
-            Row("Build", y, out var buildArea);
+            Row(Loc.T("Build"), y, out var buildArea);
             _build = Instantiate(sliderTemplate, buildArea);
             _build.name = "BuildSlider";
             _build.onValueChanged.RemoveAllListeners();
@@ -174,12 +175,12 @@ namespace BarOwner.UI
             _refresh.Add(() => _build.SetValueWithoutNotify(_look.build));
 
             // Buttons.
-            MakeButton(card.transform, "Surprise me", new Vector2(-150f, -385f), new Vector2(250f, 64f), () =>
+            MakeButton(card.transform, Loc.T("Surprise me"), new Vector2(-150f, -385f), new Vector2(250f, 64f), () =>
             {
                 _look = CharacterLook.Random(new System.Random());
                 RefreshAll();
             }, "RandomButton");
-            MakeButton(card.transform, "Done", new Vector2(150f, -385f), new Vector2(250f, 64f), Close, "DoneButton");
+            MakeButton(card.transform, Loc.T("Done"), new Vector2(150f, -385f), new Vector2(250f, 64f), Close, "DoneButton");
         }
 
         private void Caption(Transform parent, string text, float y)

@@ -6,6 +6,7 @@ using BarOwner.Staff;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -71,7 +72,7 @@ namespace BarOwner.UI
                 var logo = PubUi.Label(_root, "<color=#ff5a5f>pintr</color>", new Vector2(-110f, 308f), new Vector2(160f, 50f), 34, Ink, TextAnchor.MiddleLeft, FontStyle.Bold);
                 logo.font = UiArt.Display;
             }
-            PubUi.Label(_root, "swipe right to hire", new Vector2(80f, 306f), new Vector2(200f, 30f), 15, Muted, TextAnchor.MiddleRight, FontStyle.Italic);
+            PubUi.Label(_root, Loc.T("swipe right to hire"), new Vector2(80f, 306f), new Vector2(200f, 30f), 15, Muted, TextAnchor.MiddleRight, FontStyle.Italic);
 
             // Job filter chips.
             _chips = new Image[Filters.Length];
@@ -87,11 +88,11 @@ namespace BarOwner.UI
             _cardSlot = PubUi.Box("CardSlot", _root, new Vector2(0f, 20f), new Vector2(360f, 450f));
 
             // NOPE / HIRE buttons.
-            PubUi.Btn(_root, "NOPE", new Vector2(-95f, -246f), new Vector2(120f, 54f), Bad, Color.white, 20, () => _card?.Fling(-1), sprite: PubUi.Rounded);
-            PubUi.Btn(_root, "HIRE", new Vector2(95f, -246f), new Vector2(120f, 54f), Good, Color.white, 20, () => _card?.Fling(1), sprite: PubUi.Rounded);
+            PubUi.Btn(_root, Loc.T("NOPE"), new Vector2(-95f, -246f), new Vector2(120f, 54f), Bad, Color.white, 20, () => _card?.Fling(-1), sprite: PubUi.Rounded);
+            PubUi.Btn(_root, Loc.T("HIRE"), new Vector2(95f, -246f), new Vector2(120f, 54f), Good, Color.white, 20, () => _card?.Fling(1), sprite: PubUi.Rounded);
 
             _footer = PubUi.Label(_root, "", new Vector2(0f, -292f), new Vector2(370f, 24f), 13, Muted, TextAnchor.MiddleCenter);
-            _jobAd = PubUi.Btn(_root, "Post a job ad", new Vector2(0f, -320f), new Vector2(330f, 30f), PubUi.Hex("#3b3b47"), Color.white, 13, PostJobAd);
+            _jobAd = PubUi.Btn(_root, Loc.T("Post a job ad"), new Vector2(0f, -320f), new Vector2(330f, 30f), PubUi.Hex("#3b3b47"), Color.white, 13, PostJobAd);
 
             _overlay = PubUi.Fill("Hired", _root);
             _overlay.gameObject.SetActive(false);
@@ -155,8 +156,8 @@ namespace BarOwner.UI
             var list = Visible(m);
             int role = Filters[_filter].role;
             string roleName = role < 0 ? "staff" : StaffNames.RoleName((StaffRole)role).ToLowerInvariant();
-            _footer.text = m == null ? "" : $"{list.Count} {(list.Count == 1 ? "applicant" : "applicants")} · your team: {m.Hired.Count}";
-            _jobAd.GetComponentInChildren<Text>().text = $"Post a job ad for {(role < 0 ? "bar staff" : roleName)}  ({Money.Format(StaffManager.JobAdPence)})";
+            _footer.text = m == null ? "" : Loc.F("{0} {1} · your team: {2}", list.Count, (list.Count == 1 ? Loc.T("applicant") : Loc.T("applicants")), m.Hired.Count);
+            _jobAd.GetComponentInChildren<Text>().text = Loc.F("Post a job ad for {0}  ({1})", (role < 0 ? Loc.T("bar staff") : roleName), Money.Format(StaffManager.JobAdPence));
 
             if (_matchId >= 0) { ShowMatch(m); return; }
             _overlay.gameObject.SetActive(false);
@@ -184,7 +185,7 @@ namespace BarOwner.UI
             PubUi.Clear(_cardSlot);
             _card = null; _hireStamp = _nopeStamp = null; _shownId = -1;
             var bg = PubUi.FillImg(_cardSlot, "Empty", new Color(1f, 1f, 1f, 0.7f), PubUi.Rounded);
-            PubUi.Label(bg.transform, $"<b>No more {roleName} looking right now.</b>\n\nNew people apply every morning, or post a job ad below and they'll be in by the end of the day... well, straight away.",
+            PubUi.Label(bg.transform, Loc.F("<b>No more {0} looking right now.</b>\n\nNew people apply every morning, or post a job ad below and they'll be in by the end of the day... well, straight away.", roleName),
                 Vector2.zero, new Vector2(300f, 220f), 17, Ink, TextAnchor.MiddleCenter);
         }
 
@@ -224,10 +225,10 @@ namespace BarOwner.UI
 
             string off = "";
             for (int d = 0; d < 7; d++) if (a.PrefersOff(d)) off += (off.Length > 0 ? ", " : "") + StaffNames.Weekdays[d];
-            PubUi.Label(card, $"<b>{Money.Format(a.WagePence)}</b> a shift · up to {traits.MaxShifts} shifts a week", new Vector2(0f, -176f), new Vector2(320f, 20f), 14, Ink);
-            PubUi.Label(card, off.Length > 0 ? $"Rather not work: {off}" : "Happy to work any day", new Vector2(0f, -196f), new Vector2(320f, 20f), 13, Muted);
+            PubUi.Label(card, Loc.F("<b>{0}</b> a shift · up to {1} shifts a week", Money.Format(a.WagePence), traits.MaxShifts), new Vector2(0f, -176f), new Vector2(320f, 20f), 14, Ink);
+            PubUi.Label(card, off.Length > 0 ? Loc.F("Rather not work: {0}", off) : Loc.T("Happy to work any day"), new Vector2(0f, -196f), new Vector2(320f, 20f), 13, Muted);
             if (teamFull)
-                PubUi.Label(card, "<color=#ef4b4b>Your team's full: let someone go first</color>", new Vector2(0f, -214f), new Vector2(320f, 18f), 12, Bad, TextAnchor.MiddleCenter);
+                PubUi.Label(card, Loc.T("<color=#ef4b4b>Your team's full: let someone go first</color>"), new Vector2(0f, -214f), new Vector2(320f, 18f), 12, Bad, TextAnchor.MiddleCenter);
 
             // Stamps.
             var art = UiArt.Current;
@@ -281,7 +282,7 @@ namespace BarOwner.UI
             {
                 if (m.Hired.Count >= StaffManager.MaxStaff)
                 {
-                    PlayerHUD.ShowLocalMessage($"Your team's full ({StaffManager.MaxStaff}). Let someone go first.", 3f);
+                    PlayerHUD.ShowLocalMessage(Loc.F("Your team's full ({0}). Let someone go first.", StaffManager.MaxStaff), 3f);
                     _shownId = -1;
                     _signature = null;
                     return;
@@ -305,16 +306,16 @@ namespace BarOwner.UI
             if (m != null) foreach (var s in m.Hired) if (s.Id == _matchId) hired = s;
 
             PubUi.FillImg(_overlay, "Dim", new Color(0.13f, 0.1f, 0.12f, 0.93f), PubUi.Rounded, raycast: true);
-            PubUi.Label(_overlay, "<color=#2fbf71>HIRED!</color>", new Vector2(0f, 200f), new Vector2(360f, 60f), 46, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            PubUi.Label(_overlay, Loc.T("<color=#2fbf71>HIRED!</color>"), new Vector2(0f, 200f), new Vector2(360f, 60f), 46, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (hired == null)
             {
-                PubUi.Label(_overlay, "Sending the contract...", new Vector2(0f, 120f), new Vector2(360f, 30f), 16, Color.white, TextAnchor.MiddleCenter);
-                PubUi.Btn(_overlay, "Done", new Vector2(0f, -250f), new Vector2(200f, 46f), Brand, Color.white, 18, CloseMatch, sprite: PubUi.Rounded);
+                PubUi.Label(_overlay, Loc.T("Sending the contract..."), new Vector2(0f, 120f), new Vector2(360f, 30f), 16, Color.white, TextAnchor.MiddleCenter);
+                PubUi.Btn(_overlay, Loc.T("Done"), new Vector2(0f, -250f), new Vector2(200f, 46f), Brand, Color.white, 18, CloseMatch, sprite: PubUi.Rounded);
                 return;
             }
             var h = hired.Value;
-            PubUi.Label(_overlay, $"<b>{h.Name}</b> starts next shift.", new Vector2(0f, 140f), new Vector2(360f, 30f), 18, Color.white, TextAnchor.MiddleCenter);
-            PubUi.Label(_overlay, "Their rota (tap a day). <color=#ffb347>Orange</color> = a day they'd rather have off.", new Vector2(0f, 90f), new Vector2(340f, 44f), 14, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
+            PubUi.Label(_overlay, Loc.F("<b>{0}</b> starts next shift.", h.Name), new Vector2(0f, 140f), new Vector2(360f, 30f), 18, Color.white, TextAnchor.MiddleCenter);
+            PubUi.Label(_overlay, Loc.T("Their rota (tap a day). <color=#ffb347>Orange</color> = a day they'd rather have off."), new Vector2(0f, 90f), new Vector2(340f, 44f), 14, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
             for (int d = 0; d < 7; d++)
             {
                 int day = d, id = h.Id;
@@ -324,8 +325,8 @@ namespace BarOwner.UI
                     () => StaffManager.Instance?.RequestToggleRotaRpc(id, day));
             }
             var traits = StaffPersonalities.Of(h.Kind);
-            PubUi.Label(_overlay, $"On {h.RotaCount} days · they want up to {traits.MaxShifts} a week", new Vector2(0f, -20f), new Vector2(340f, 24f), 14, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
-            PubUi.Btn(_overlay, "Back to swiping", new Vector2(0f, -250f), new Vector2(220f, 46f), Brand, Color.white, 18, CloseMatch, sprite: PubUi.Rounded);
+            PubUi.Label(_overlay, Loc.F("On {0} days · they want up to {1} a week", h.RotaCount, traits.MaxShifts), new Vector2(0f, -20f), new Vector2(340f, 24f), 14, new Color(0.85f, 0.85f, 0.85f), TextAnchor.MiddleCenter);
+            PubUi.Btn(_overlay, Loc.T("Back to swiping"), new Vector2(0f, -250f), new Vector2(220f, 46f), Brand, Color.white, 18, CloseMatch, sprite: PubUi.Rounded);
         }
 
         private void CloseMatch()
@@ -362,7 +363,7 @@ namespace BarOwner.UI
 
             private Profile(int age, string town, string bio, bool female, int look) { Age = age; Town = town; Bio = bio; Female = female; Look = look; }
 
-            private static readonly string[] Towns = { "Walsall", "Dudley", "Wolverhampton", "Bilston", "Tipton", "Wednesbury", "Brierley Hill", "Oldbury", "Smethwick", "Halesowen" };
+            private static readonly string[] Towns = { "Walsall", "Dudley", "Wolverhampton", "Bilston", "Tipton", "Wednesbury", Loc.T("Brierley Hill"), "Oldbury", "Smethwick", "Halesowen" };
             private static readonly string[] FemaleNames = { "Sharon", "Tracy", "Bev", "Shaz", "Jo", "Kerry", "Mandy", "Leanne", "Stacey", "Gemma", "Paula", "Priya" };
 
             public static Profile Of(StaffData a)
@@ -385,20 +386,20 @@ namespace BarOwner.UI
             {
                 switch (a.Kind)
                 {
-                    case StaffPersonality.Student: return new[] { "Doing a degree in something. Need beer money.", "Can work around lectures. Mostly.", "Fast learner, slow mornings." };
-                    case StaffPersonality.Grafter: return new[] { "I'll do any shift going. Seriously, any.", "Never missed a day in my life.", "Put me on doubles, I love it." };
-                    case StaffPersonality.PartyAnimal: return new[] { "Weekends are for going OUT, sorry.", "Great with customers, greater at lock-ins.", "Life and soul. Ask anyone." };
-                    case StaffPersonality.OldHand: return new[] { "Been pulling pints since decimalisation.", "Seen it all. Twice.", "Not Sundays. Sundays are for the allotment." };
-                    case StaffPersonality.Moody: return new[] { "Good at the job. Don't talk to me before noon.", "Depends on the day, honestly.", "I'm fine. Why?" };
+                    case StaffPersonality.Student: return new[] { Loc.T("Doing a degree in something. Need beer money."), Loc.T("Can work around lectures. Mostly."), Loc.T("Fast learner, slow mornings.") };
+                    case StaffPersonality.Grafter: return new[] { Loc.T("I'll do any shift going. Seriously, any."), Loc.T("Never missed a day in my life."), Loc.T("Put me on doubles, I love it.") };
+                    case StaffPersonality.PartyAnimal: return new[] { Loc.T("Weekends are for going OUT, sorry."), Loc.T("Great with customers, greater at lock-ins."), Loc.T("Life and soul. Ask anyone.") };
+                    case StaffPersonality.OldHand: return new[] { Loc.T("Been pulling pints since decimalisation."), Loc.T("Seen it all. Twice."), Loc.T("Not Sundays. Sundays are for the allotment.") };
+                    case StaffPersonality.Moody: return new[] { Loc.T("Good at the job. Don't talk to me before noon."), Loc.T("Depends on the day, honestly."), Loc.T("I'm fine. Why?") };
                 }
                 return a.JobRole switch
                 {
-                    StaffRole.Chef => new[] { "Two years on the fryer at a chippy. I can do a mean pie.", "Can cook anything with chips." },
-                    StaffRole.Bouncer => new[] { "Nobody gets past me without ID.", "Calm, big, and I've done my SIA badge." },
-                    StaffRole.Cleaner => new[] { "I've seen worse toilets. Probably.", "Spotless or your money back." },
-                    StaffRole.Waiter => new[] { "Can carry four plates. Five on a good day.", "Friendly face, quick feet." },
-                    StaffRole.Porter => new[] { "Strong back, don't mind the cellar.", "Kegs, glasses, whatever needs shifting." },
-                    _ => new[] { "Turn up, pull pints, go home. Sorted.", "Reliable. My mum says so.", "Pour a lovely pint, me." },
+                    StaffRole.Chef => new[] { Loc.T("Two years on the fryer at a chippy. I can do a mean pie."), Loc.T("Can cook anything with chips.") },
+                    StaffRole.Bouncer => new[] { Loc.T("Nobody gets past me without ID."), Loc.T("Calm, big, and I've done my SIA badge.") },
+                    StaffRole.Cleaner => new[] { Loc.T("I've seen worse toilets. Probably."), Loc.T("Spotless or your money back.") },
+                    StaffRole.Waiter => new[] { Loc.T("Can carry four plates. Five on a good day."), Loc.T("Friendly face, quick feet.") },
+                    StaffRole.Porter => new[] { Loc.T("Strong back, don't mind the cellar."), Loc.T("Kegs, glasses, whatever needs shifting.") },
+                    _ => new[] { Loc.T("Turn up, pull pints, go home. Sorted."), Loc.T("Reliable. My mum says so."), Loc.T("Pour a lovely pint, me.") },
                 };
             }
         }

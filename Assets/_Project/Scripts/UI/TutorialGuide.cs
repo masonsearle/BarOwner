@@ -10,6 +10,7 @@ using BarOwner.Staff;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -127,104 +128,104 @@ namespace BarOwner.UI
             {
                 new()
                 {
-                    Title = "Build the bar",
+                    Title = Loc.T("Build the bar"),
                     Body = () => BuildMode.IsActive
-                        ? "Open the <b>Bar</b> tab and pick <b>Bar counter</b>. Click and drag to lay a run of at least <b>3</b>. Customers order at the front; you work behind it. [Q] / [R] turn it."
-                        : "Your pub's an empty room. Press [B] to go into build mode (only while you're closed).",
+                        ? Loc.T("Open the <b>Bar</b> tab and pick <b>Bar counter</b>. Click and drag to lay a run of at least <b>3</b>. Customers order at the front; you work behind it. [Q] / [R] turn it.")
+                        : Loc.T("Your pub's an empty room. Press [B] to go into build mode (only while you're closed)."),
                     Done = () => Placeable.Count(FurnitureType.BarCounter) >= 3,
                     Tab = "Bar", Items = counters, BeforeOpening = true,
                 },
                 new()
                 {
-                    Title = "Add a back bar",
-                    Body = () => "Every counter or back bar holds <b>one</b> thing on top. You'll need four spaces (tap, till, glass rack, sink), so put a <b>back bar</b> behind the counter, facing it.",
+                    Title = Loc.T("Add a back bar"),
+                    Body = () => Loc.T("Every counter or back bar holds <b>one</b> thing on top. You'll need four spaces (tap, till, glass rack, sink), so put a <b>back bar</b> behind the counter, facing it."),
                     Done = () => Placeable.Count(FurnitureType.BarCounter) + Placeable.Count(FurnitureType.BackBar) >= 4,
                     Tab = "Bar", Items = backBar, BeforeOpening = true,
                 },
                 new()
                 {
-                    Title = "Fit out the bar",
-                    Body = () => "Click each one, then click a bar counter or back bar to put it on top.",
+                    Title = Loc.T("Fit out the bar"),
+                    Body = () => Loc.T("Click each one, then click a bar counter or back bar to put it on top."),
                     Done = () => Placeable.Any(FurnitureType.TapLager) && Placeable.Any(FurnitureType.Till)
                                  && Placeable.Any(FurnitureType.GlassRack) && Placeable.Any(FurnitureType.GlassSink),
                     Tab = "Bar", Items = fittings, BeforeOpening = true,
                     Checks = new[]
                     {
-                        new Check { Label = "Lager tap (on a counter)", Done = () => Placeable.Any(FurnitureType.TapLager) },
-                        new Check { Label = "Till (on a counter)", Done = () => Placeable.Any(FurnitureType.Till) },
-                        new Check { Label = "Glass rack", Done = () => Placeable.Any(FurnitureType.GlassRack) },
-                        new Check { Label = "Glass-washing sink", Done = () => Placeable.Any(FurnitureType.GlassSink) },
+                        new Check { Label = Loc.T("Lager tap (on a counter)"), Done = () => Placeable.Any(FurnitureType.TapLager) },
+                        new Check { Label = Loc.T("Till (on a counter)"), Done = () => Placeable.Any(FurnitureType.Till) },
+                        new Check { Label = Loc.T("Glass rack"), Done = () => Placeable.Any(FurnitureType.GlassRack) },
+                        new Check { Label = Loc.T("Glass-washing sink"), Done = () => Placeable.Any(FurnitureType.GlassSink) },
                     },
                 },
                 new()
                 {
-                    Title = "Somewhere to sit",
-                    Body = () => "Plenty of people want a seat with their pint. In the <b>Furniture</b> tab put down a <b>table</b> with a couple of <b>chairs</b> or <b>stools</b> facing it.",
+                    Title = Loc.T("Somewhere to sit"),
+                    Body = () => Loc.T("Plenty of people want a seat with their pint. In the <b>Furniture</b> tab put down a <b>table</b> with a couple of <b>chairs</b> or <b>stools</b> facing it."),
                     Done = () => Placeable.Count(FurnitureType.Table) + Placeable.Count(FurnitureType.HighTable) >= 1
                                  && Placeable.Count(FurnitureType.Chair) + Placeable.Count(FurnitureType.Stool) >= 2,
                     Tab = "Furniture", Items = seating, BeforeOpening = true,
                     Checks = new[]
                     {
-                        new Check { Label = "A table", Done = () => Placeable.Count(FurnitureType.Table) + Placeable.Count(FurnitureType.HighTable) >= 1 },
-                        new Check { Label = "Two chairs or stools", Done = () => Placeable.Count(FurnitureType.Chair) + Placeable.Count(FurnitureType.Stool) >= 2 },
+                        new Check { Label = Loc.T("A table"), Done = () => Placeable.Count(FurnitureType.Table) + Placeable.Count(FurnitureType.HighTable) >= 1 },
+                        new Check { Label = Loc.T("Two chairs or stools"), Done = () => Placeable.Count(FurnitureType.Chair) + Placeable.Count(FurnitureType.Stool) >= 2 },
                     },
                 },
                 new()
                 {
-                    Title = "Back on your feet",
-                    Body = () => "That'll do for tonight: you can come back and build more whenever you're closed. Press [B] to leave build mode.",
+                    Title = Loc.T("Back on your feet"),
+                    Body = () => Loc.T("That'll do for tonight: you can come back and build more whenever you're closed. Press [B] to leave build mode."),
                     Done = () => !BuildMode.IsActive,
                     BeforeOpening = true,
                 },
                 new()
                 {
-                    Title = "Check the cellar",
-                    Body = () => "Your beer's in the cellar, through the staff door and down the stairs. The kegs are already plugged in: go and have a look at the lager line.",
+                    Title = Loc.T("Check the cellar"),
+                    Body = () => Loc.T("Your beer's in the cellar, through the staff door and down the stairs. The kegs are already plugged in: go and have a look at the lager line."),
                     Done = () => Reached(Milestone.CellarVisited),
                     Target = () => Pos(_lagerSocket),
                     BeforeOpening = true,
                 },
                 new()
                 {
-                    Title = "Meet the laptop",
-                    Body = () => "The laptop on the office desk runs the pub: order kegs and glasses, set your prices, and later hire staff. Look at it and press [E]. ([Tab] closes it.)",
+                    Title = Loc.T("Meet the laptop"),
+                    Body = () => Loc.T("The laptop on the office desk runs the pub: order kegs and glasses, set your prices, and later hire staff. Look at it and press [E]. ([Tab] closes it.)"),
                     Done = () => Reached(Milestone.LaptopOpened),
                     Target = () => Pos(_laptop),
                     BeforeOpening = true,
                 },
                 new()
                 {
-                    Title = "Open up!",
-                    Body = () => "Ready? Flip the sign by the front door [E] to open. Customers start drifting in.",
+                    Title = Loc.T("Open up!"),
+                    Body = () => Loc.T("Ready? Flip the sign by the front door [E] to open. Customers start drifting in."),
                     Done = () => Reached(Milestone.Opened) || (DayClock.Instance != null && DayClock.Instance.Phase != PubPhase.Closed),
                     Target = () => Pos(_sign),
                 },
                 new()
                 {
-                    Title = "Serve your first customer",
+                    Title = Loc.T("Serve your first customer"),
                     Body = ServeBody,
                     Done = () => Reached(Milestone.FirstServe),
                     Target = ServeTarget,
                 },
                 new()
                 {
-                    Title = "Ring it up",
-                    Body = () => "They've paid: the cash is in your hand, not the till. Take it to the till and press [E] to ring it up.",
+                    Title = Loc.T("Ring it up"),
+                    Body = () => Loc.T("They've paid: the cash is in your hand, not the till. Take it to the till and press [E] to ring it up."),
                     Done = () => Reached(Milestone.FirstRingUp) || TillRegister.All.Count == 0,
                     Target = () => Pos(_till),
                 },
                 new()
                 {
-                    Title = "Clear the empties",
+                    Title = Loc.T("Clear the empties"),
                     Body = EmptiesBody,
                     Done = () => Reached(Milestone.FirstWash) || SinkFixture.All.Count == 0,
                     Target = EmptiesTarget,
                 },
                 new()
                 {
-                    Title = "See out the night",
-                    Body = () => "You've got it. Keep everyone served until closing: the bars over their heads show who's getting fed up. " +
-                                 "Last orders ring at 22:45; when the last one's gone you'll get the day's figures. [I] shows the pub at a glance.",
+                    Title = Loc.T("See out the night"),
+                    Body = () => Loc.T("You've got it. Keep everyone served until closing: the bars over their heads show who's getting fed up. ") +
+                                 Loc.T("Last orders ring at 22:45; when the last one's gone you'll get the day's figures. [I] shows the pub at a glance."),
                     Done = () => Progression.Day >= 2,
                 },
             };
@@ -233,43 +234,43 @@ namespace BarOwner.UI
             {
                 [2] = new[]
                 {
-                    new Check { Label = "Build a toilet cubicle", Done = () => Placeable.Any(FurnitureType.ToiletCubicle), Tab = "FitOut", Items = t => t == FurnitureType.ToiletCubicle },
-                    new Check { Label = "And a hand basin", Done = () => Placeable.Any(FurnitureType.HandBasin), Tab = "FitOut", Items = t => t == FurnitureType.HandBasin },
-                    new Check { Label = "Add a bitter or cider tap", Done = () => Placeable.Any(FurnitureType.TapBitter) || Placeable.Any(FurnitureType.TapCider), Tab = "Bar", Items = t => t == FurnitureType.TapBitter || t == FurnitureType.TapCider },
-                    new Check { Label = "Make it cosy: a bit of decor", Done = AnyDecorOut, Tab = "Decor", Items = FurnitureCatalog.IsWallDecor },
+                    new Check { Label = Loc.T("Build a toilet cubicle"), Done = () => Placeable.Any(FurnitureType.ToiletCubicle), Tab = "FitOut", Items = t => t == FurnitureType.ToiletCubicle },
+                    new Check { Label = Loc.T("And a hand basin"), Done = () => Placeable.Any(FurnitureType.HandBasin), Tab = "FitOut", Items = t => t == FurnitureType.HandBasin },
+                    new Check { Label = Loc.T("Add a bitter or cider tap"), Done = () => Placeable.Any(FurnitureType.TapBitter) || Placeable.Any(FurnitureType.TapCider), Tab = "Bar", Items = t => t == FurnitureType.TapBitter || t == FurnitureType.TapCider },
+                    new Check { Label = Loc.T("Make it cosy: a bit of decor"), Done = AnyDecorOut, Tab = "Decor", Items = FurnitureCatalog.IsWallDecor },
                 },
                 [3] = new[]
                 {
-                    new Check { Label = "Hire someone on pintr (laptop, or phone [P])", Done = () => HiredAny(null) },
-                    new Check { Label = "Put a mic stand up (Decor tab)", Done = () => DecorOut(DecorType.MicStand), Tab = "Decor" },
-                    new Check { Label = "Book a quiz night (laptop: Theme nights)", Done = () => Events.EventSchedule.Instance != null && Events.EventSchedule.Instance.Booked(Events.ThemeNight.Quiz) },
-                    new Check { Label = "A porter too: they change kegs and wash up", Done = () => HiredAny(StaffRole.Porter) },
+                    new Check { Label = Loc.T("Hire someone on pintr (laptop, or phone [P])"), Done = () => HiredAny(null) },
+                    new Check { Label = Loc.T("Put a mic stand up (Decor tab)"), Done = () => DecorOut(DecorType.MicStand), Tab = "Decor" },
+                    new Check { Label = Loc.T("Book a quiz night (laptop: Theme nights)"), Done = () => Events.EventSchedule.Instance != null && Events.EventSchedule.Instance.Booked(Events.ThemeNight.Quiz) },
+                    new Check { Label = Loc.T("A porter too: they change kegs and wash up"), Done = () => HiredAny(StaffRole.Porter) },
                 },
                 [4] = new[]
                 {
-                    new Check { Label = "Put in a game: dartboard, pool table or fruit machine", Done = () => Placeable.Any(FurnitureType.Dartboard) || Placeable.Any(FurnitureType.PoolTable) || DecorOut(DecorType.FruitMachine),
+                    new Check { Label = Loc.T("Put in a game: dartboard, pool table or fruit machine"), Done = () => Placeable.Any(FurnitureType.Dartboard) || Placeable.Any(FurnitureType.PoolTable) || DecorOut(DecorType.FruitMachine),
                         Tab = "Furniture", Items = t => t == FurnitureType.Dartboard || t == FurnitureType.PoolTable },
                 },
                 [5] = new[]
                 {
-                    new Check { Label = "Book karaoke, live music or the match (laptop: Theme nights)", Done = () => Events.EventSchedule.Instance != null
+                    new Check { Label = Loc.T("Book karaoke, live music or the match (laptop: Theme nights)"), Done = () => Events.EventSchedule.Instance != null
                         && (Events.EventSchedule.Instance.Booked(Events.ThemeNight.Karaoke) || Events.EventSchedule.Instance.Booked(Events.ThemeNight.LiveMusic) || Events.EventSchedule.Instance.Booked(Events.ThemeNight.Sports)) },
-                    new Check { Label = "Get its kit: an amp for the band, a telly for the match (Decor tab)", Done = () => DecorOut(DecorType.Television) || DecorOut(DecorType.Amplifier), Tab = "Decor" },
-                    new Check { Label = "Buy an upgrade (laptop: Upgrades)", Done = () => ExpansionManager.IsUnlocked(ExpansionId.Trays) || ExpansionManager.IsUnlocked(ExpansionId.NightCleaner) },
+                    new Check { Label = Loc.T("Get its kit: an amp for the band, a telly for the match (Decor tab)"), Done = () => DecorOut(DecorType.Television) || DecorOut(DecorType.Amplifier), Tab = "Decor" },
+                    new Check { Label = Loc.T("Buy an upgrade (laptop: Upgrades)"), Done = () => ExpansionManager.IsUnlocked(ExpansionId.Trays) || ExpansionManager.IsUnlocked(ExpansionId.NightCleaner) },
                 },
                 [6] = new[]
                 {
-                    new Check { Label = "A kitchen fridge", Done = () => Placeable.Any(FurnitureType.KitchenFridge), Tab = "Kitchen", Items = t => t == FurnitureType.KitchenFridge },
-                    new Check { Label = "Something to cook on: fryer, grill or oven", Done = () => Placeable.Any(FurnitureType.Fryer) || Placeable.Any(FurnitureType.Grill) || Placeable.Any(FurnitureType.Oven),
+                    new Check { Label = Loc.T("A kitchen fridge"), Done = () => Placeable.Any(FurnitureType.KitchenFridge), Tab = "Kitchen", Items = t => t == FurnitureType.KitchenFridge },
+                    new Check { Label = Loc.T("Something to cook on: fryer, grill or oven"), Done = () => Placeable.Any(FurnitureType.Fryer) || Placeable.Any(FurnitureType.Grill) || Placeable.Any(FurnitureType.Oven),
                         Tab = "Kitchen", Items = t => t == FurnitureType.Fryer || t == FurnitureType.Grill || t == FurnitureType.Oven },
-                    new Check { Label = "A kitchen pass for the orders", Done = () => Placeable.Any(FurnitureType.KitchenPass), Tab = "Kitchen", Items = t => t == FurnitureType.KitchenPass },
-                    new Check { Label = "Order some food in (laptop: Orders)", Done = FoodOrdered },
-                    new Check { Label = "Hire a chef", Done = () => HiredAny(StaffRole.Chef) },
+                    new Check { Label = Loc.T("A kitchen pass for the orders"), Done = () => Placeable.Any(FurnitureType.KitchenPass), Tab = "Kitchen", Items = t => t == FurnitureType.KitchenPass },
+                    new Check { Label = Loc.T("Order some food in (laptop: Orders)"), Done = FoodOrdered },
+                    new Check { Label = Loc.T("Hire a chef"), Done = () => HiredAny(StaffRole.Chef) },
                 },
                 [7] = new[]
                 {
-                    new Check { Label = "Close in some of your land with walls: a new room", Done = RoomBuilder.AnyRoom, Tab = "Walls", Items = t => t == FurnitureType.Wall },
-                    new Check { Label = "Cut a doorway through to it", Done = () => Placeable.Any(FurnitureType.Doorway), Tab = "Walls", Items = t => t == FurnitureType.Doorway },
+                    new Check { Label = Loc.T("Close in some of your land with walls: a new room"), Done = RoomBuilder.AnyRoom, Tab = "Walls", Items = t => t == FurnitureType.Wall },
+                    new Check { Label = Loc.T("Cut a doorway through to it"), Done = () => Placeable.Any(FurnitureType.Doorway), Tab = "Walls", Items = t => t == FurnitureType.Doorway },
                 },
             };
         }
@@ -296,13 +297,13 @@ namespace BarOwner.UI
             var c = Waiting();
             var glass = HeldGlass();
             if (c == null && glass == null)
-                return "Get behind the bar. Customers queue at the front and wait to be served: the first one won't be long.";
-            string who = c != null ? c.DisplayName.Split(' ')[0] : "They";
+                return Loc.T("Get behind the bar. Customers queue at the front and wait to be served: the first one won't be long.");
+            string who = c != null ? c.DisplayName.Split(' ')[0] : Loc.T("They");
             string drink = c != null ? Drinks.Name(c.WantsDrink).ToLowerInvariant() : "pint";
-            if (glass == null) return $"{who} wants a {drink}. Grab a clean glass from the glass rack [E].";
-            if (glass.IsDirty) return "That glass is dirty. Put it in the sink [E] and take a clean one from the rack.";
-            if (glass.Fill < 0.85f) return $"Hold [E] at the {(c != null ? Drinks.Name(c.WantsDrink).ToLowerInvariant() : "lager")} tap to pour. Let go when it's near the top: a short pint gets sent back.";
-            return $"Lovely. Take it to {who} and press [E] to hand it over.";
+            if (glass == null) return Loc.F("{0} wants a {1}. Grab a clean glass from the glass rack [E].", who, drink);
+            if (glass.IsDirty) return Loc.T("That glass is dirty. Put it in the sink [E] and take a clean one from the rack.");
+            if (glass.Fill < 0.85f) return Loc.F("Hold [E] at the {0} tap to pour. Let go when it's near the top: a short pint gets sent back.", (c != null ? Drinks.Name(c.WantsDrink).ToLowerInvariant() : Loc.T("lager")));
+            return Loc.F("Lovely. Take it to {0} and press [E] to hand it over.", who);
         }
 
         private Vector3? ServeTarget()
@@ -338,10 +339,10 @@ namespace BarOwner.UI
         private string EmptiesBody()
         {
             var glass = HeldGlass();
-            if (glass != null && glass.IsDirty) return "Drop it in the sink [E], then hold [E] at the sink to wash it. Clean glasses go back on the rack by themselves.";
-            if (GlassSink.Instance != null && GlassSink.Instance.Dirty > 0) return "There's a dirty glass in the sink: hold [E] at the sink to wash it.";
-            if (NearestEmpty() != null) return "Someone's finished and left their empty. Pick it up [E] and take it to the sink: you've only got so many glasses.";
-            return "Keep serving. When someone finishes, they leave an empty glass behind: you'll want to wash it, you've only got so many.";
+            if (glass != null && glass.IsDirty) return Loc.T("Drop it in the sink [E], then hold [E] at the sink to wash it. Clean glasses go back on the rack by themselves.");
+            if (GlassSink.Instance != null && GlassSink.Instance.Dirty > 0) return Loc.T("There's a dirty glass in the sink: hold [E] at the sink to wash it.");
+            if (NearestEmpty() != null) return Loc.T("Someone's finished and left their empty. Pick it up [E] and take it to the sink: you've only got so many glasses.");
+            return Loc.T("Keep serving. When someone finishes, they leave an empty glass behind: you'll want to wash it, you've only got so many.");
         }
 
         private Vector3? EmptiesTarget()
@@ -479,11 +480,11 @@ namespace BarOwner.UI
                 if (firstWeek && day == 1 && !Reached(Milestone.Opened) && !_introShown)
                 {
                     _introShown = true;
-                    _modals.Enqueue(("Welcome to your pub",
-                        "It's yours: an empty room, a cellar full of beer and £2,000 in the till. Tonight's your opening night.\n\n" +
-                        "This first week the pub opens up a bit more every morning: bitter and cider, toilets, staff, games, theme nights, food and more. " +
-                        "Tonight it's just you, a bar and some lager. The guide on the left takes you through it.\n\n" +
-                        "<size=19><color=#c9b9a0>[F1] hides the guide · Settings turns it off</color></size>", "Let's go"));
+                    _modals.Enqueue((Loc.T("Welcome to your pub"),
+                        Loc.T("It's yours: an empty room, a cellar full of beer and £2,000 in the till. Tonight's your opening night.\n\n") +
+                        Loc.T("This first week the pub opens up a bit more every morning: bitter and cider, toilets, staff, games, theme nights, food and more. ") +
+                        Loc.T("Tonight it's just you, a bar and some lager. The guide on the left takes you through it.\n\n") +
+                        Loc.T("<size=19><color=#c9b9a0>[F1] hides the guide · Settings turns it off</color></size>"), Loc.T("Let's go")));
                 }
                 else if (firstWeek && day >= 2 && day <= Progression.LastUnlockDay && !GoalsDone(day))
                     QueueUnlockCard(day, reminder: true);
@@ -496,14 +497,14 @@ namespace BarOwner.UI
             _hideCardAt = -1f;
             if (!firstWeek) return;
             if (previous == 1 && day == 2)
-                _modals.Enqueue(("Opening night: done!",
-                    "You built a bar, poured your first pints and saw the night out. Not bad for a first go.\n\n" +
-                    "From here the guide sets you a few goals each morning; they're optional, so play it your way. Here's what's new today...", "Next"));
+                _modals.Enqueue((Loc.T("Opening night: done!"),
+                    Loc.T("You built a bar, poured your first pints and saw the night out. Not bad for a first go.\n\n") +
+                    Loc.T("From here the guide sets you a few goals each morning; they're optional, so play it your way. Here's what's new today..."), "Next"));
             if (day <= Progression.LastUnlockDay) QueueUnlockCard(day, reminder: false);
             else if (day == Progression.LastUnlockDay + 1)
-                _modals.Enqueue(("The pub's all yours",
-                    "That's the whole pub open: every room, every role, every night. No more goals from here on; the tips still pop up now and then.\n\n" +
-                    "<size=19><color=#c9b9a0>Settings → Tutorial and tips turns those off</color></size>", "Cheers"));
+                _modals.Enqueue((Loc.T("The pub's all yours"),
+                    Loc.T("That's the whole pub open: every room, every role, every night. No more goals from here on; the tips still pop up now and then.\n\n") +
+                    Loc.T("<size=19><color=#c9b9a0>Settings → Tutorial and tips turns those off</color></size>"), "Cheers"));
         }
 
         private void QueueUnlockCard(int day, bool reminder)
@@ -518,8 +519,8 @@ namespace BarOwner.UI
                 else sb.Append($"<color=#ffcf5a><b>{Progression.Name(f)}</b></color>\n");
                 sb.Append(HudKit.KeyCaps(Progression.Blurb(f))).Append("\n\n");
             }
-            sb.Append($"<size=19><color=#c9b9a0>Today's goals are on the left. {(day < Progression.LastUnlockDay ? $"More opens up tomorrow." : "That's the last of it!")}</color></size>");
-            _modals.Enqueue(($"Day {day}: {(reminder ? "today's new bits" : "new today")}", sb.ToString(), "Got it"));
+            sb.Append(Loc.F("<size=19><color=#c9b9a0>Today's goals are on the left. {0}</color></size>", (day < Progression.LastUnlockDay ? Loc.T("More opens up tomorrow.") : Loc.T("That's the last of it!"))));
+            _modals.Enqueue((Loc.F("Day {0}: {1}", day, (reminder ? Loc.T("today's new bits") : Loc.T("new today"))), sb.ToString(), Loc.T("Got it")));
         }
 
         private bool GoalsDone(int day)
@@ -554,7 +555,7 @@ namespace BarOwner.UI
             var step = _dayOne[index];
             BuildMode.SetRecommendation(step.Tab, step.Items);
             _target = step.Target?.Invoke();
-            string header = $"OPENING NIGHT  ·  STEP {index + 1} OF {_dayOne.Count}";
+            string header = Loc.F("OPENING NIGHT  ·  STEP {0} OF {1}", index + 1, _dayOne.Count);
             Show(step.Title, header, HudKit.KeyCaps(step.Body()), step.Checks, (index + 1f) / _dayOne.Count);
         }
 
@@ -570,10 +571,10 @@ namespace BarOwner.UI
             BuildMode.SetRecommendation(next?.Tab, next?.Items);
             var features = Progression.NewOn(day);
             string news = features.Count > 0 ? Progression.Name(features[0]).ToUpperInvariant() : "";
-            string header = $"DAY {day}  ·  NEW: {news}";
+            string header = Loc.F("DAY {0}  ·  NEW: {1}", day, news);
             if (next == null)
             {
-                Show("All done for today", header, "That's today's goals ticked off. The rest of the day's yours.", goals, 1f);
+                Show(Loc.T("All done for today"), header, Loc.T("That's today's goals ticked off. The rest of the day's yours."), goals, 1f);
                 if (!_goalsDoneAnnounced)
                 {
                     _goalsDoneAnnounced = true;
@@ -582,7 +583,7 @@ namespace BarOwner.UI
                 }
                 return;
             }
-            Show("Today's goals", header, "<size=18><color=#c9b9a0>Optional: do them whenever suits.</color></size>", goals, done / (float)goals.Length);
+            Show(Loc.T("Today's goals"), header, Loc.T("<size=18><color=#c9b9a0>Optional: do them whenever suits.</color></size>"), goals, done / (float)goals.Length);
         }
 
         // ---------------------------------------------------------------- a line's run dry (any day of the first week)
@@ -605,13 +606,13 @@ namespace BarOwner.UI
             if (dry.IsConnected)
             {
                 body = held == null
-                    ? $"Nobody gets a {drink} till it's changed. Go down to the cellar and unplug the empty {drink} keg [E]."
-                    : $"Put down what you're carrying, then unplug the empty {drink} keg in the cellar [E].";
+                    ? Loc.F("Nobody gets a {0} till it's changed. Go down to the cellar and unplug the empty {1} keg [E].", drink, drink)
+                    : Loc.F("Put down what you're carrying, then unplug the empty {0} keg in the cellar [E].", drink);
                 _target = Pos(dry.transform);
             }
             else if (heldKeg != null && heldKeg.Drink == dry.Line && !heldKeg.IsEmpty)
             {
-                body = $"Now plug it into the {drink} line [E]. Put the empty in the empties cage: you get the deposit back.";
+                body = Loc.F("Now plug it into the {0} line [E]. Put the empty in the empties cage: you get the deposit back.", drink);
                 _target = Pos(dry.transform);
             }
             else
@@ -627,17 +628,17 @@ namespace BarOwner.UI
                 }
                 if (spare != null)
                 {
-                    body = $"Grab a full {drink} keg [E] (spares live in the cellar, deliveries are left out front). It's heavy: you'll walk slower, and if you drop it on the stairs it'll roll.";
+                    body = Loc.F("Grab a full {0} keg [E] (spares live in the cellar, deliveries are left out front). It's heavy: you'll walk slower, and if you drop it on the stairs it'll roll.", drink);
                     _target = spare.transform.position + Vector3.up * 0.7f;
                 }
                 else
                 {
-                    body = $"No spare {drink} kegs left. Order one on the office laptop (Orders): it's left out front for you to carry down.";
+                    body = Loc.F("No spare {0} kegs left. Order one on the office laptop (Orders): it's left out front for you to carry down.", drink);
                     _target = Pos(_laptop);
                 }
             }
             BuildMode.SetRecommendation(null, null);
-            Show("Change the keg", $"THE {drink.ToUpperInvariant()} HAS RUN DRY", HudKit.KeyCaps(body));
+            Show(Loc.T("Change the keg"), Loc.F("THE {0} HAS RUN DRY", drink.ToUpperInvariant()), HudKit.KeyCaps(body));
             return true;
         }
 
@@ -776,22 +777,22 @@ namespace BarOwner.UI
             {
                 if (s == null || !s.IsSpawned || !s.IsConnected) continue;
                 if (s.Pints < 12f && s.Pints > 0.01f)
-                    Tip("kegLow", "Running low", $"The {Drinks.Name(s.Line).ToLowerInvariant()} keg's nearly out. Order another on the laptop (Orders): it's left out front. Carry it down to the cellar, unplug the old one [E] and plug the new one in [E]. Empties go in the cage for your deposit back.");
+                    Tip("kegLow", Loc.T("Running low"), Loc.F("The {0} keg's nearly out. Order another on the laptop (Orders): it's left out front. Carry it down to the cellar, unplug the old one [E] and plug the new one in [E]. Empties go in the cage for your deposit back.", Drinks.Name(s.Line).ToLowerInvariant()));
                 else if (s.Pints <= 0.01f)
-                    Tip("kegEmpty", "A keg's run dry", $"The {Drinks.Name(s.Line).ToLowerInvariant()} line's empty: nobody gets one till you change the keg. Spares are ordered on the laptop and left out front.");
+                    Tip("kegEmpty", Loc.T("A keg's run dry"), Loc.F("The {0} line's empty: nobody gets one till you change the keg. Spares are ordered on the laptop and left out front.", Drinks.Name(s.Line).ToLowerInvariant()));
             }
             var sink = GlassSink.Instance;
             if (serving && sink != null && sink.IsSpawned && sink.Clean == 0 && sink.Owned > 0)
-                Tip("noGlasses", "Out of clean glasses", "Nothing left on the rack! Collect the empties and wash them at the sink, or buy another box on the laptop (Orders).");
-            if (Spill.All.Count > 0) Tip("spill", "Beer on the floor", "Someone's spilt their pint. Look at the puddle and hold [E] to mop it: mess puts people off.");
-            if (ToiletCubicle.DirtyCount > 0) Tip("loo", "The loos are grim", "Look at a cubicle and hold [E] to give it a clean. A cleaner (staff) or the night cleaner (upgrade) can do it for you.");
+                Tip("noGlasses", Loc.T("Out of clean glasses"), Loc.T("Nothing left on the rack! Collect the empties and wash them at the sink, or buy another box on the laptop (Orders)."));
+            if (Spill.All.Count > 0) Tip("spill", Loc.T("Beer on the floor"), Loc.T("Someone's spilt their pint. Look at the puddle and hold [E] to mop it: mess puts people off."));
+            if (ToiletCubicle.DirtyCount > 0) Tip("loo", Loc.T("The loos are grim"), Loc.T("Look at a cubicle and hold [E] to give it a clean. A cleaner (staff) or the night cleaner (upgrade) can do it for you."));
             foreach (var c in Customer.All)
-                if (c != null && c.IsSpawned && c.IsTroublemaker) { Tip("trouble", "Trouble!", "Someone's kicking off. Look at them and press [E] to chuck them out before the room turns on you. Bouncers do it for you later."); break; }
-            if (MessagesApp.Unread() > 0) Tip("text", "A text on the pub phone", "One of your staff has texted. Press [P] for your phone (or use Messages on the laptop).");
+                if (c != null && c.IsSpawned && c.IsTroublemaker) { Tip("trouble", Loc.T("Trouble!"), Loc.T("Someone's kicking off. Look at them and press [E] to chuck them out before the room turns on you. Bouncers do it for you later.")); break; }
+            if (MessagesApp.Unread() > 0) Tip("text", Loc.T("A text on the pub phone"), Loc.T("One of your staff has texted. Press [P] for your phone (or use Messages on the laptop)."));
             if (serving && Progression.Day >= 2 && Progression.Has(Feature.Toilets))
                 foreach (var c in Customer.All)
-                    if (c != null && c.IsSpawned && c.State == CustomerState.UsingToilet) { Tip("looQueue", "Nature calls", "From today your customers need the loo. Too few toilets and they queue, moan and leave early: about one cubicle for every 20 people."); break; }
-            if (LocalCash() > 0) Tip("cash", "Cash in hand", "Customers pay whoever served them. Ring it up at the till [E] when you can: it's banked at closing anyway, but you can't spend it till then.");
+                    if (c != null && c.IsSpawned && c.State == CustomerState.UsingToilet) { Tip("looQueue", Loc.T("Nature calls"), Loc.T("From today your customers need the loo. Too few toilets and they queue, moan and leave early: about one cubicle for every 20 people.")); break; }
+            if (LocalCash() > 0) Tip("cash", Loc.T("Cash in hand"), Loc.T("Customers pay whoever served them. Ring it up at the till [E] when you can: it's banked at closing anyway, but you can't spend it till then."));
         }
 
         private void UpdateTip(bool covered)
@@ -924,11 +925,11 @@ namespace BarOwner.UI
             _bodyText = Label(_card, "", 20, Cream);
             _bodyText.lineSpacing = 1.05f;
             _checkRoot = Column("Checks", _card, 4, new RectOffset(4, 0, 2, 2));
-            _footer = Label(_card, "[F1] hide the guide", 14, Dim);
-            _footer.text = HudKit.KeyCaps("[F1] hide the guide");
+            _footer = Label(_card, Loc.T("[F1] hide the guide"), 14, Dim);
+            _footer.text = HudKit.KeyCaps(Loc.T("[F1] hide the guide"));
 
             // Collapsed: a little pill.
-            var pillText = Label(transform, HudKit.KeyCaps("[F1] Guide"), 16, Cream);
+            var pillText = Label(transform, HudKit.KeyCaps(Loc.T("[F1] Guide")), 16, Cream);
             pillText.rectTransform.anchorMin = pillText.rectTransform.anchorMax = new Vector2(0f, 0.5f);
             pillText.rectTransform.pivot = new Vector2(0f, 1f);
             pillText.rectTransform.anchoredPosition = new Vector2(24f, 70f);
@@ -984,8 +985,8 @@ namespace BarOwner.UI
             Panel(_tip, Card);
             _tipGroup = _tip.gameObject.AddComponent<CanvasGroup>();
             _tipGroup.blocksRaycasts = false;
-            var tipHead = Label(_tip, "TIP", 14, Gold, FontStyle.Bold);
-            tipHead.text = "TIP";
+            var tipHead = Label(_tip, Loc.T("TIP"), 14, Gold, FontStyle.Bold);
+            tipHead.text = Loc.T("TIP");
             _tipTitle = Label(_tip, "", 24, Cream, FontStyle.Normal, _display);
             _tipBody = Label(_tip, "", 18, Cream);
             _tip.gameObject.SetActive(false);

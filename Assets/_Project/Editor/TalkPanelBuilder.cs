@@ -2,6 +2,7 @@ using BarOwner.UI;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.EditorTools
 {
@@ -42,7 +43,7 @@ namespace BarOwner.EditorTools
             SetRef(licence, "font", font);
 
             MakeText("Hint", root, new Vector2(-330f, -24f), new Vector2(600f, 26f), 16, new Color(1f, 0.9f, 0.8f, 0.8f), TextAnchor.MiddleCenter)
-                .text = "Check: date of birth (3) · expiry (4b) · spelling · hologram · does the photo look like them?";
+                .text = Loc.Key("Check: date of birth (3) · expiry (4b) · spelling · hologram · does the photo look like them?");
 
             // ---- notes about them
             var notesBg = UiElement<Image>("NotesBg", root, new Vector2(0.5f, 0.5f), new Vector2(320f, 170f), new Vector2(620f, 350f));
@@ -86,8 +87,8 @@ namespace BarOwner.EditorTools
             var options = new Button[3];
             for (int i = 0; i < 3; i++)
                 options[i] = MakeButton($"Option{i + 1}", new Vector2(-150f, -322f - i * 52f), new Vector2(940f, 46f), new Color(0.98f, 0.86f, 0.6f), TextAnchor.MiddleLeft);
-            var leave = MakeButton("Ask them to leave", new Vector2(480f, -322f), new Vector2(280f, 46f), new Color(0.9f, 0.5f, 0.4f), TextAnchor.MiddleCenter);
-            var close = MakeButton("Bye  [F / Esc]", new Vector2(480f, -374f), new Vector2(280f, 46f), new Color(0.85f, 0.8f, 0.72f), TextAnchor.MiddleCenter);
+            var leave = MakeButton(Loc.Key("Ask them to leave"), new Vector2(480f, -322f), new Vector2(280f, 46f), new Color(0.9f, 0.5f, 0.4f), TextAnchor.MiddleCenter);
+            var close = MakeButton(Loc.Key("Bye  [F / Esc]"), new Vector2(480f, -374f), new Vector2(280f, 46f), new Color(0.85f, 0.8f, 0.72f), TextAnchor.MiddleCenter);
 
             var panel = canvas.gameObject.AddComponent<CustomerPanel>();
             SetRef(panel, "root", dim.gameObject);

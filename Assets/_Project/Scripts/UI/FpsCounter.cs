@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -62,7 +63,7 @@ namespace BarOwner.UI
                 float avgMs = _sum / _frames * 1000f;
                 float fps = 1000f / Mathf.Max(0.01f, avgMs);
                 string colour = fps >= 59f ? HudKit.GreenHex : fps >= 30f ? HudKit.AmberHex : HudKit.RedHex;
-                _text.text = $"<color={colour}><b>{fps:0}</b> fps</color>  <color={HudKit.DimHex}>{avgMs:0.0} ms · worst {_worst * 1000f:0}</color>";
+                _text.text = Loc.F("<color={0}><b>{1:0}</b> fps</color>  <color={2}>{3:0.0} ms · worst {4:0}</color>", colour, fps, HudKit.DimHex, avgMs, _worst * 1000f);
             }
             _sum = 0f;
             _frames = 0;

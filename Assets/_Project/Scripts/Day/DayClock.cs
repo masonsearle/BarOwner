@@ -6,6 +6,7 @@ using BarOwner.Events;
 using BarOwner.Staff;
 using Unity.Netcode;
 using UnityEngine;
+using BarOwner.Localization;
 
 namespace BarOwner.Day
 {
@@ -78,12 +79,12 @@ namespace BarOwner.Day
                     if (_phase.Value == PubPhase.Open && _minutes.Value >= LastOrdersAt)
                     {
                         _phase.Value = PubPhase.LastOrders;
-                        AnnounceRpc("*DING DING* Last orders!", 3f);
+                        AnnounceRpc(Loc.T("*DING DING* Last orders!"), 3f);
                     }
                     else if (_minutes.Value >= closeHour * 60f)
                     {
                         _phase.Value = PubPhase.ClosingUp;
-                        AnnounceRpc("Time, please! Drink up.", 3f);
+                        AnnounceRpc(Loc.T("Time, please! Drink up."), 3f);
                     }
                     break;
 
@@ -101,12 +102,12 @@ namespace BarOwner.Day
         {
             if (_phase.Value != PubPhase.Closed) return;
             // Nothing to serve from? Then there's no point opening the doors.
-            string missing = !Building.Placeable.AnyTap() ? "a tap on a bar counter"
-                : FindAnyObjectByType<GlassRack>() == null ? "a glass rack"
+            string missing = !Building.Placeable.AnyTap() ? Loc.T("a tap on a bar counter")
+                : FindAnyObjectByType<GlassRack>() == null ? Loc.T("a glass rack")
                 : null;
             if (missing != null)
             {
-                AnnounceRpc($"You can't open yet: you need {missing} to serve from. Press [B] to build.", 5f);
+                AnnounceRpc(Loc.F("You can't open yet: you need {0} to serve from. Press [B] to build.", missing), 5f);
                 return;
             }
             Saving.SaveSystem.Instance?.ServerSnapshotOpening(); // (a mid-shift save goes back to this)
@@ -116,7 +117,7 @@ namespace BarOwner.Day
             EventSchedule.Instance?.ServerOnDayStarted(_day.Value);
             _phase.Value = PubPhase.Open;
             StaffManager.Instance?.ServerOnDayStarted(_day.Value);
-            AnnounceRpc($"Day {_day.Value}: the pub is open!", 3f);
+            AnnounceRpc(Loc.F("Day {0}: the pub is open!", _day.Value), 3f);
         }
 
         [Rpc(SendTo.Server)]

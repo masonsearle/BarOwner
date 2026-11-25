@@ -6,6 +6,7 @@ using BarOwner.Staff;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -98,9 +99,9 @@ namespace BarOwner.UI
 
             // Back to home: the bar along the bottom, and a "< Home" pill when you're in an app.
             PubUi.Btn(screen, "", new Vector2(0f, -400f), new Vector2(150f, 8f), new Color(1f, 1f, 1f, 0.85f), Color.white, 10, () => Show(App.Home), sprite: PubUi.RoundedSmall);
-            var back = PubUi.Btn(screen, "<  Home", new Vector2(-140f, 370f), new Vector2(110f, 30f), new Color(0f, 0f, 0f, 0.35f), Color.white, 14, () => Show(App.Home), sprite: PubUi.Rounded);
+            var back = PubUi.Btn(screen, Loc.T("<  Home"), new Vector2(-140f, 370f), new Vector2(110f, 30f), new Color(0f, 0f, 0f, 0.35f), Color.white, 14, () => Show(App.Home), sprite: PubUi.Rounded);
             _back = (RectTransform)back.transform;
-            PubUi.Label(_root, "P / Esc to put it away", new Vector2(0f, -452f), new Vector2(300f, 20f), 13, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter);
+            PubUi.Label(_root, Loc.T("P / Esc to put it away"), new Vector2(0f, -452f), new Vector2(300f, 20f), 13, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter);
             // The handset art over the screen's edges (its screen area is see-through).
             if (artFrame) PubUi.FillImg(_root, "FrameArt", Color.white, art.phoneFrame);
 
@@ -127,21 +128,21 @@ namespace BarOwner.UI
 
             // Widget: the till and how many staff are in.
             var widget = PubUi.Img(_home, "Widget", new Vector2(0f, 120f), new Vector2(360f, 96f), new Color(1f, 1f, 1f, 0.18f), PubUi.Rounded);
-            PubUi.Label(widget.transform, "TILL", new Vector2(-90f, 22f), new Vector2(150f, 20f), 12, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            PubUi.Label(widget.transform, Loc.T("TILL"), new Vector2(-90f, 22f), new Vector2(150f, 20f), 12, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter, FontStyle.Bold);
             _till = PubUi.Label(widget.transform, "", new Vector2(-90f, -10f), new Vector2(170f, 40f), 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             PubUi.Img(widget.transform, "Divider", Vector2.zero, new Vector2(2f, 62f), new Color(1f, 1f, 1f, 0.25f));
-            PubUi.Label(widget.transform, "STAFF IN", new Vector2(90f, 22f), new Vector2(150f, 20f), 12, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            PubUi.Label(widget.transform, Loc.T("STAFF IN"), new Vector2(90f, 22f), new Vector2(150f, 20f), 12, new Color(1f, 1f, 1f, 0.7f), TextAnchor.MiddleCenter, FontStyle.Bold);
             _inToday = PubUi.Label(widget.transform, "", new Vector2(90f, -10f), new Vector2(170f, 40f), 26, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             // Apps.
             var art = UiArt.Current;
-            Icon(_home, "Messages", "M", PubUi.Hex("#34c759"), new Vector2(-120f, -40f), () => Show(App.Messages), true, art != null ? art.iconMessages : null);
+            Icon(_home, Loc.T("Messages"), "M", PubUi.Hex("#34c759"), new Vector2(-120f, -40f), () => Show(App.Messages), true, art != null ? art.iconMessages : null);
             Icon(_home, "pintr", "p", PubUi.Hex("#ff5a5f"), new Vector2(0f, -40f), () => Show(App.Hire), false, art != null ? art.iconPintr : null);
-            Icon(_home, "Today", "T", PubUi.Hex("#0a84ff"), new Vector2(120f, -40f), () => Show(App.Today), false, art != null ? art.iconToday : null);
+            Icon(_home, Loc.T("Today"), "T", PubUi.Hex("#0a84ff"), new Vector2(120f, -40f), () => Show(App.Today), false, art != null ? art.iconToday : null);
 
             // The dock, with a tip.
             var dock = PubUi.Img(_home, "Dock", new Vector2(0f, -300f), new Vector2(370f, 96f), new Color(1f, 1f, 1f, 0.2f), PubUi.Rounded);
-            PubUi.Label(dock.transform, "Swipe right on <b>pintr</b> to hire  ·  answer texts in <b>Messages</b>", Vector2.zero, new Vector2(340f, 80f), 14,
+            PubUi.Label(dock.transform, Loc.T("Swipe right on <b>pintr</b> to hire  ·  answer texts in <b>Messages</b>"), Vector2.zero, new Vector2(340f, 80f), 14,
                 Color.white, TextAnchor.MiddleCenter);
         }
 
@@ -167,7 +168,7 @@ namespace BarOwner.UI
         {
             _todayView = PubUi.Box("Today", parent, Vector2.zero, new Vector2(HireApp.Width, HireApp.Height));
             PubUi.FillImg(_todayView, "Background", PubUi.Hex("#f2f2f7"), PubUi.Rounded);
-            PubUi.Label(_todayView, "<b>Today</b>", new Vector2(0f, 312f), new Vector2(360f, 40f), 26, Ink);
+            PubUi.Label(_todayView, Loc.T("<b>Today</b>"), new Vector2(0f, 312f), new Vector2(360f, 40f), 26, Ink);
             _todayText = PubUi.Label(_todayView, "", new Vector2(0f, -20f), new Vector2(360f, 600f), 16, Ink, TextAnchor.UpperLeft);
         }
 
@@ -241,7 +242,7 @@ namespace BarOwner.UI
             string time = clock != null ? clock.ClockText : "";
             _statusClock.text = time;
             _bigClock.text = time;
-            if (clock != null) _date.text = $"{FullDay(StaffNames.WeekdayOf(clock.Day))} · day {clock.Day}";
+            if (clock != null) _date.text = Loc.F("{0} · day {1}", FullDay(StaffNames.WeekdayOf(clock.Day)), clock.Day);
             _till.text = BarTill.Instance != null ? Money.Format(BarTill.Instance.Pence) : "-";
             _inToday.text = StaffInToday();
             int unread = MessagesApp.Unread();
@@ -274,7 +275,7 @@ namespace BarOwner.UI
             string body = last.Body.ToString();
             if (body.Length > 90) body = body.Substring(0, 87) + "...";
             string from = last.From.ToString();
-            _bannerFrom.text = $"<b>{from}</b>  <size=13><color=#9a9aa3>now · press P</color></size>";
+            _bannerFrom.text = Loc.F("<b>{0}</b>  <size=13><color=#9a9aa3>now · press P</color></size>", from);
             _bannerBody.text = body;
             _bannerInitial.text = from.Length > 0 ? from.Substring(0, 1) : "?";
             _bannerAvatar.color = Color.HSVToRGB((Mathf.Abs(from.GetHashCode()) % 360) / 360f, 0.45f, 0.85f);
@@ -326,16 +327,16 @@ namespace BarOwner.UI
             if (m == null || clock == null) return "";
             int weekday = StaffNames.WeekdayOf(clock.Day);
             var sb = new System.Text.StringBuilder();
-            sb.Append($"<b>{FullDay(weekday)}, day {clock.Day}</b>\n\n");
+            sb.Append(Loc.F("<b>{0}, day {1}</b>\n\n", FullDay(weekday), clock.Day));
             foreach (var s in m.Hired)
             {
                 string status;
-                if (s.SickDays > 0) status = "<color=#ef4b4b>off sick</color>";
-                else if (!s.WorksOn(weekday)) status = "<color=#8e8e93>day off</color>";
-                else status = StaffWorker.IsOnShift(s.Name) ? "<color=#2fbf71>in</color>" : "<color=#ff9f1c>not in (yet)</color>";
+                if (s.SickDays > 0) status = Loc.T("<color=#ef4b4b>off sick</color>");
+                else if (!s.WorksOn(weekday)) status = Loc.T("<color=#8e8e93>day off</color>");
+                else status = StaffWorker.IsOnShift(s.Name) ? "<color=#2fbf71>in</color>" : Loc.T("<color=#ff9f1c>not in (yet)</color>");
                 sb.Append($"<b>{s.Name}</b>  <size=13>{StaffNames.RoleName(s.JobRole)}</size>\n    {status}\n");
             }
-            if (m.Hired.Count == 0) sb.Append("<i>No staff yet. Hire some on pintr.</i>");
+            if (m.Hired.Count == 0) sb.Append(Loc.T("<i>No staff yet. Hire some on pintr.</i>"));
             return sb.ToString();
         }
     }

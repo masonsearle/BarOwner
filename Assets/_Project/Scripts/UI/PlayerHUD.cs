@@ -6,6 +6,7 @@ using BarOwner.Economy;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -228,7 +229,7 @@ namespace BarOwner.UI
                 outline.effectColor = new Color(0f, 0f, 0f, 0.4f);
                 outline.effectDistance = new Vector2(0f, -6f);
                 if (reportText != null && body != null) reportText.font = body;
-                var hint = PubUi.Label(reportPanel.transform, "<color=#c9b9a0>Enter to close</color>", new Vector2(0f, 22f), new Vector2(400f, 24f), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(0.5f, 0f));
+                var hint = PubUi.Label(reportPanel.transform, Loc.T("<color=#c9b9a0>Enter to close</color>"), new Vector2(0f, 22f), new Vector2(400f, 24f), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(0.5f, 0f));
                 hint.font = body != null ? body : reportText != null ? reportText.font : hint.font;
                 _reportGroup = reportPanel.AddComponent<CanvasGroup>();
             }
@@ -272,20 +273,20 @@ namespace BarOwner.UI
                 // Chips: the day (dim), the time (big), whether you're open (coloured), tonight's theme, reputation, ambience.
                 string phase = clock.Phase switch
                 {
-                    PubPhase.Closed => $"<color={HudKit.DimHex}>● CLOSED</color>  <size=18><color={HudKit.DimHex}>flip the sign by the door to open</color></size>",
-                    PubPhase.Open => $"<color={HudKit.GreenHex}>● OPEN</color>",
-                    PubPhase.LastOrders => $"<color={HudKit.AmberHex}>● LAST ORDERS</color>",
-                    _ => $"<color={HudKit.RedHex}>● CLOSING</color>",
+                    PubPhase.Closed => Loc.F("<color={0}>● CLOSED</color>  <size=18><color={1}>flip the sign by the door to open</color></size>", HudKit.DimHex, HudKit.DimHex),
+                    PubPhase.Open => Loc.F("<color={0}>● OPEN</color>", HudKit.GreenHex),
+                    PubPhase.LastOrders => Loc.F("<color={0}>● LAST ORDERS</color>", HudKit.AmberHex),
+                    _ => Loc.F("<color={0}>● CLOSING</color>", HudKit.RedHex),
                 };
                 const string gap = "   <color=#6b5a48>|</color>   ";
-                string day = $"<color={HudKit.DimHex}>{Staff.StaffNames.Weekdays[Staff.StaffNames.WeekdayOf(clock.Day)]} · Day {clock.Day}</color>";
+                string day = Loc.F("<color={0}>{1} · Day {2}</color>", HudKit.DimHex, Staff.StaffNames.Weekdays[Staff.StaffNames.WeekdayOf(clock.Day)], clock.Day);
                 text = clock.Phase == PubPhase.Closed ? $"{day}{gap}{phase}" : $"{day}{gap}<size=28>{clock.ClockText}</size>{gap}{phase}";
                 if (EventSchedule.Instance != null && EventSchedule.Instance.Tonight != ThemeNight.None)
                     text += $"{gap}<color={HudKit.GoldHex}>{ThemeNights.Name(EventSchedule.Instance.Tonight).ToUpperInvariant()}</color>";
                 if (PubLedger.Instance != null && PubLedger.Instance.IsSpawned)
                     text += $"{gap}<color={HudKit.GoldHex}>★</color> {PubLedger.Instance.Reputation:0.0}";
                 if (Atmosphere.Instance != null && Atmosphere.Instance.IsSpawned)
-                    text += $"{gap}<color={HudKit.DimHex}>Ambience</color> {Atmosphere.Instance.Ambience:0}<color={HudKit.DimHex}>/{Atmosphere.Max:0}</color>";
+                    text += Loc.F("{0}<color={1}>Ambience</color> {2:0}<color={3}>/{4:0}</color>", gap, HudKit.DimHex, Atmosphere.Instance.Ambience, HudKit.DimHex, Atmosphere.Max);
             }
             if (text != _lastClock)
             {

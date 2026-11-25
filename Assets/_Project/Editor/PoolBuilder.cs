@@ -7,6 +7,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.EditorTools
 {
@@ -225,7 +226,7 @@ namespace BarOwner.EditorTools
             fill.rectTransform.pivot = new Vector2(0f, 0.5f);
             fill.color = new Color(0.4f, 0.9f, 0.4f);
             var meterLabel = MakeText("PowerLabel", powerBg.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, 28f), new Vector2(300f, 30f), 20, TextAnchor.MiddleCenter);
-            meterLabel.text = "POWER";
+            meterLabel.text = Loc.Key("POWER");
             powerBg.gameObject.SetActive(false);
 
             var hud = canvas.gameObject.AddComponent<MinigameHud>();

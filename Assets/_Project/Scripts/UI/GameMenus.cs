@@ -10,6 +10,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -72,6 +73,7 @@ namespace BarOwner.UI
         private bool _leaving;
         private Button _characterButton, _saveButton;
         private Toggle _skipTutorial, _tipsToggle;
+        private Button _languageButton;
         private CharacterCreator _creator;
         private Text _pauseNote;
         private float[] _deleteArmedUntil;
@@ -83,6 +85,8 @@ namespace BarOwner.UI
         {
             AddButtons();
             Restyle();
+            // Everything the scene builder baked in English (menus, HUD, boards, signs) into the player's language.
+            foreach (var root in gameObject.scene.GetRootGameObjects()) Loc.TranslateTree(root.transform);
             playButton.onClick.AddListener(OpenSlots);
             _deleteArmedUntil = new float[SaveSystem.SlotCount];
             for (int i = 0; i < SaveSystem.SlotCount && i < slotPlayButtons.Length; i++)
@@ -176,17 +180,17 @@ namespace BarOwner.UI
         /// </summary>
         private void AddButtons()
         {
-            _characterButton = CloneBelow(mainSettingsButton, "Your landlord", "CharacterButton",
+            _characterButton = CloneBelow(mainSettingsButton, Loc.T("Your landlord"), "CharacterButton",
                 new Component[] { mainSettingsButton, quitButton, mainStatus });
             _characterButton.onClick.AddListener(OpenCharacter);
 
-            _saveButton = CloneBelow(leaveButton, "Save game", "SaveButton", new Component[] { leaveButton, pauseQuitButton });
+            _saveButton = CloneBelow(leaveButton, Loc.T("Save game"), "SaveButton", new Component[] { leaveButton, pauseQuitButton });
             _saveButton.onClick.AddListener(() =>
             {
                 string said = SaveSystem.Instance != null ? SaveSystem.Instance.ServerSaveNow() : "";
                 if (_pauseNote != null && said.Length > 0) _pauseNote.text = said;
             });
-            leaveButton.GetComponentInChildren<Text>(true).text = "Save & leave";
+            leaveButton.GetComponentInChildren<Text>(true).text = Loc.T("Save & leave");
 
             // New pubs: skip the first-week tutorial (everything open from day 1) for people who know the ropes.
             _skipTutorial = Instantiate(lanToggle, slotsPanel.transform.Find("Card") ?? slotsPanel.transform);
@@ -197,18 +201,40 @@ namespace BarOwner.UI
             srt.anchoredPosition = new Vector2(-300f, -265f);
             srt.sizeDelta = new Vector2(330f, 30f);
             var skipLabel = _skipTutorial.GetComponentInChildren<Text>(true);
-            skipLabel.text = "New pub: skip the tutorial";
+            skipLabel.text = Loc.T("New pub: skip the tutorial");
             skipLabel.fontSize = 19;
 
             // Settings: turn the guide (objectives, unlock cards, tips) off and on.
             _tipsToggle = Instantiate(fullscreenToggle, fullscreenToggle.transform.parent);
             _tipsToggle.name = "TipsToggle";
             _tipsToggle.onValueChanged.RemoveAllListeners();
-            _tipsToggle.GetComponentInChildren<Text>(true).text = "Tutorial and tips";
+            _tipsToggle.GetComponentInChildren<Text>(true).text = Loc.T("Tutorial and tips");
             ((RectTransform)_tipsToggle.transform).anchoredPosition += new Vector2(0f, -42f);
             ((RectTransform)settingsBackButton.transform).anchoredPosition += new Vector2(0f, -30f);
             _tipsToggle.SetIsOnWithoutNotify(GameSettings.Tips);
             _tipsToggle.onValueChanged.AddListener(GameSettings.SetTips);
+
+            // Language (only once there's a translation to pick): click to step through them; the menu reloads.
+            var languages = Loc.Available();
+            if (languages.Count > 1)
+            {
+                var card = (RectTransform)settingsBackButton.transform.parent;
+                card.sizeDelta += new Vector2(0f, 70f);
+                ((RectTransform)settingsBackButton.transform).anchoredPosition += new Vector2(0f, -50f);
+                _languageButton = Instantiate(settingsBackButton, card);
+                _languageButton.name = "LanguageButton";
+                _languageButton.onClick.RemoveAllListeners();
+                ((RectTransform)_languageButton.transform).anchoredPosition += new Vector2(0f, 62f);
+                int current = Mathf.Max(0, languages.FindIndex(l => l.code == Loc.Language));
+                _languageButton.GetComponentInChildren<Text>(true).text = Loc.F("Language: {0}", languages[current].name);
+                _languageButton.onClick.AddListener(() =>
+                {
+                    if (Player.PlayerMotor.LocalPlayer != null) { PlayerHUD.ShowLocalMessage(Loc.T("Change the language from the main menu."), 2.5f); return; }
+                    var next = languages[(current + 1) % languages.Count];
+                    Loc.SetLanguage(next.code);
+                    UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.buildIndex);
+                });
+            }
             foreach (var t in pausePanel.GetComponentsInChildren<Text>(true))
                 if (t.text.StartsWith("The pub saves itself"))
                 {
@@ -267,23 +293,23 @@ namespace BarOwner.UI
             {
                 var info = SaveSystem.PeekSlot(i);
                 if (!slotNames[i].isFocused) slotNames[i].SetTextWithoutNotify(info.Exists ? info.Name : "");
-                slotNames[i].placeholder.GetComponent<Text>().text = info.Exists ? info.Name : $"Name your pub (Pub {i + 1})";
+                slotNames[i].placeholder.GetComponent<Text>().text = info.Exists ? info.Name : Loc.F("Name your pub (Pub {0})", i + 1);
 
-                if (!info.Exists) slotInfos[i].text = "<i>Empty slot</i>";
-                else if (!info.Readable) slotInfos[i].text = "<color=#ff8866>Unreadable save</color>";
+                if (!info.Exists) slotInfos[i].text = Loc.T("<i>Empty slot</i>");
+                else if (!info.Readable) slotInfos[i].text = Loc.T("<color=#ff8866>Unreadable save</color>");
                 else
                 {
-                    string last = info.LastPlayed.HasValue ? info.LastPlayed.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm") : "never";
+                    string last = info.LastPlayed.HasValue ? info.LastPlayed.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm") : Loc.T("never");
                     slotInfos[i].text = info.Fresh
-                        ? $"Day 1 · brand new\n<size=17>Last played {last}</size>"
-                        : $"Day {info.Day} · {Money.Format(info.TillPence)} · rep {info.Reputation:0.0}/5\n" +
-                          $"<size=17>Played {FormatPlayTime(info.PlaySeconds)} · last played {last}</size>";
+                        ? Loc.F("Day 1 · brand new\n<size=17>Last played {0}</size>", last)
+                        : Loc.F("Day {0} · {1} · rep {2:0.0}/5\n", info.Day, Money.Format(info.TillPence), info.Reputation) +
+                          Loc.F("<size=17>Played {0} · last played {1}</size>", FormatPlayTime(info.PlaySeconds), last);
                 }
 
-                slotPlayButtons[i].GetComponentInChildren<Text>().text = info.Exists ? "Play" : "New pub";
+                slotPlayButtons[i].GetComponentInChildren<Text>().text = info.Exists ? Loc.T("Play") : Loc.T("New pub");
                 bool armed = Time.unscaledTime < _deleteArmedUntil[i];
                 slotDeleteButtons[i].gameObject.SetActive(info.Exists);
-                slotDeleteButtons[i].GetComponentInChildren<Text>().text = armed ? "Sure?" : "Delete";
+                slotDeleteButtons[i].GetComponentInChildren<Text>().text = armed ? Loc.T("Sure?") : Loc.T("Delete");
             }
         }
 
@@ -293,12 +319,12 @@ namespace BarOwner.UI
             {
                 SaveSystem.DeleteSlot(slot);
                 _deleteArmedUntil[slot] = 0f;
-                SetSlotsStatus($"Slot {slot + 1} deleted.");
+                SetSlotsStatus(Loc.F("Slot {0} deleted.", slot + 1));
             }
             else
             {
                 _deleteArmedUntil[slot] = Time.unscaledTime + 3f;
-                SetSlotsStatus("Click Delete again to confirm (this can't be undone).");
+                SetSlotsStatus(Loc.T("Click Delete again to confirm (this can't be undone)."));
             }
             RefreshSlots();
         }
@@ -326,7 +352,7 @@ namespace BarOwner.UI
 
         private async Task StartGame()
         {
-            SetSlotsStatus(lanToggle.isOn ? "Starting..." : "Creating an online game...");
+            SetSlotsStatus(lanToggle.isOn ? Loc.T("Starting...") : Loc.T("Creating an online game..."));
             try
             {
                 if (lanToggle.isOn) SessionManager.Instance.HostLan();
@@ -334,14 +360,14 @@ namespace BarOwner.UI
             }
             catch (Exception e)
             {
-                SetSlotsStatus($"Couldn't start: {Friendly(e)}\nTip: tick \"LAN / direct IP\" on the main menu to play without online services.");
+                SetSlotsStatus(Loc.F("Couldn't start: {0}\nTip: tick \"LAN / direct IP\" on the main menu to play without online services.", Friendly(e)));
             }
         }
 
         private async Task Join()
         {
             string target = joinField.text;
-            SetMainStatus(lanToggle.isOn ? $"Connecting to {target}..." : "Joining...");
+            SetMainStatus(lanToggle.isOn ? Loc.F("Connecting to {0}...", target) : Loc.T("Joining..."));
             try
             {
                 if (lanToggle.isOn) SessionManager.Instance.JoinLan(target);
@@ -349,7 +375,7 @@ namespace BarOwner.UI
             }
             catch (Exception e)
             {
-                SetMainStatus($"Couldn't join: {Friendly(e)}");
+                SetMainStatus(Loc.F("Couldn't join: {0}", Friendly(e)));
             }
         }
 
@@ -359,7 +385,7 @@ namespace BarOwner.UI
             playButton.interactable = joinButton.interactable = !busy;
             foreach (var b in slotPlayButtons) b.interactable = !busy;
             foreach (var b in slotDeleteButtons) b.interactable = !busy;
-            joinField.placeholder.GetComponent<Text>().text = lanToggle.isOn ? "Host's IP (e.g. 192.168.1.20)" : "Join code";
+            joinField.placeholder.GetComponent<Text>().text = lanToggle.isOn ? Loc.T("Host's IP (e.g. 192.168.1.20)") : Loc.T("Join code");
 
             // Re-draw delete buttons when a "Sure?" times out.
             if (slotsPanel.activeSelf)
@@ -391,14 +417,14 @@ namespace BarOwner.UI
             if (_pauseNote != null)
                 _pauseNote.text = NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer
                     ? Day.DayClock.Instance != null && Day.DayClock.Instance.Phase != Day.PubPhase.Closed
-                        ? "Mid-shift: saving keeps the pub as it was when you opened today."
-                        : "Saves everything, building included. The pub also saves itself when each day ends."
-                    : "Only the host can save the pub.";
+                        ? Loc.T("Mid-shift: saving keeps the pub as it was when you opened today.")
+                        : Loc.T("Saves everything, building included. The pub also saves itself when each day ends.")
+                    : Loc.T("Only the host can save the pub.");
             settingsPanel.SetActive(false);
             string code = SessionManager.Instance != null ? SessionManager.Instance.JoinCode : null;
             inviteText.text = code != null
-                ? $"Invite code: <b>{code}</b>"
-                : NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer ? "Hosting on LAN" : "Connected";
+                ? Loc.F("Invite code: <b>{0}</b>", code)
+                : NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer ? Loc.T("Hosting on LAN") : Loc.T("Connected");
             copyCodeButton.gameObject.SetActive(code != null);
             UnlockCursor();
             AnyOpen = true;
@@ -424,7 +450,7 @@ namespace BarOwner.UI
             if (_leaving) return;
             _leaving = true;
             _ = SessionManager.Instance?.LeaveAsync(); // tidy up the session if the host went away
-            StartCoroutine(ReloadForMenu(wasHost ? "" : "Disconnected from the game."));
+            StartCoroutine(ReloadForMenu(wasHost ? "" : Loc.T("Disconnected from the game.")));
         }
 
         /// <summary>
@@ -603,7 +629,7 @@ namespace BarOwner.UI
                     }
                     else if (title)
                     {
-                        text.text = "Pint Pullers";
+                        text.text = Loc.T("Pint Pullers");
                         text.fontSize = 92;
                         text.color = Cream;
                         text.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -697,8 +723,8 @@ namespace BarOwner.UI
             {
                 string code = SessionManager.Instance != null ? SessionManager.Instance.JoinCode : null;
                 text = nm.IsServer
-                    ? $"Hosting · {nm.ConnectedClientsIds.Count}/{SessionManager.MaxPlayers}{(code != null ? $" · Invite code {code}" : "")} · Esc: menu"
-                    : "Connected · Esc: menu";
+                    ? Loc.F("Hosting · {0}/{1}{2} · Esc: menu", nm.ConnectedClientsIds.Count, SessionManager.MaxPlayers, (code != null ? Loc.F(" · Invite code {0}", code) : ""))
+                    : Loc.T("Connected · Esc: menu");
             }
             if (netStatus.text != text) netStatus.text = text;
         }
@@ -722,7 +748,7 @@ namespace BarOwner.UI
         {
             string msg = e.Message;
             if (msg.Contains("project") && msg.Contains("link", StringComparison.OrdinalIgnoreCase))
-                return "this project isn't linked to Unity Cloud yet (Edit > Project Settings > Services).";
+                return Loc.T("this project isn't linked to Unity Cloud yet (Edit > Project Settings > Services).");
             return msg.Length > 160 ? msg.Substring(0, 160) + "..." : msg;
         }
 

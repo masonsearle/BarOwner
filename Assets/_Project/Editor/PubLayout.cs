@@ -21,6 +21,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.EditorTools
 {
@@ -373,7 +374,7 @@ namespace BarOwner.EditorTools
             cageText.font = font;
             cageText.fontSize = 36;
             cageText.alignment = TextAnchor.MiddleCenter;
-            cageText.text = "EMPTY KEGS (£5 back)";
+            cageText.text = Loc.Key("EMPTY KEGS (£5 back)");
 
             // Brewery supplier.
             var supplierGo = new GameObject("KegSupplier");
@@ -475,7 +476,7 @@ namespace BarOwner.EditorTools
             // OPEN/CLOSED sign and the light switch, on the front wall by the door.
             var frontWall = new WallFrame(new Vector3(-6.3f, 0f, -5.89f), Vector3.forward);
             var signBoard = FrameButton(frontWall, null, "OpenSign", 0f, 1.6f, 0.55f, 0.26f, m.Ceiling);
-            var signLabel = FrameText(frontWall, signBoard.transform, "Label", 0f, 1.6f, new Vector2(260f, 120f), 70, "CLOSED", Color.white, bold: true, offset: 0.05f);
+            var signLabel = FrameText(frontWall, signBoard.transform, "Label", 0f, 1.6f, new Vector2(260f, 120f), 70, Loc.Key("CLOSED"), Color.white, bold: true, offset: 0.05f);
             var sign = signBoard.AddComponent<OpenSign>();
             SetRef(sign, "label", signLabel);
             SetRef(sign, "board", signBoard.GetComponent<Renderer>());
@@ -798,7 +799,7 @@ namespace BarOwner.EditorTools
             name.fontSize = 68;
             name.alignment = TextAnchor.MiddleCenter;
             name.color = new Color(0.95f, 0.78f, 0.38f);
-            name.text = "THE PINT PULLERS  ·  FREE HOUSE";
+            name.text = Loc.Key("THE PINT PULLERS  ·  FREE HOUSE");
             var shadow = name.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
             shadow.effectDistance = new Vector2(3f, -3f);

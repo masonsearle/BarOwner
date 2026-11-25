@@ -9,6 +9,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -192,7 +193,7 @@ namespace BarOwner.UI
 
             if (PlayerMotor.LocalPlayer == null || !BuildManager.BuildingAllowed)
             {
-                if (PlayerMotor.LocalPlayer != null) PlayerHUD.ShowLocalMessage("The pub's open: build mode closed", 2.5f);
+                if (PlayerMotor.LocalPlayer != null) PlayerHUD.ShowLocalMessage(Loc.T("The pub's open: build mode closed"), 2.5f);
                 Exit();
                 return;
             }
@@ -208,7 +209,7 @@ namespace BarOwner.UI
             else
             {
                 if (_catalogueDirty) { _catalogueDirty = false; SetTab(_tab); }
-                SetStatus("Pick something from the catalogue, or click something to move it.");
+                SetStatus(Loc.T("Pick something from the catalogue, or click something to move it."));
                 if (!overUi && mouse.leftButton.wasPressedThisFrame) TryPickUp(mouse);
             }
         }
@@ -217,7 +218,7 @@ namespace BarOwner.UI
         {
             if (!BuildManager.BuildingAllowed)
             {
-                PlayerHUD.ShowLocalMessage("Build mode is only while the pub is closed", 2.5f);
+                PlayerHUD.ShowLocalMessage(Loc.T("Build mode is only while the pub is closed"), 2.5f);
                 return;
             }
             if (BuildManager.Instance == null || buildCamera == null) return;
@@ -386,9 +387,9 @@ namespace BarOwner.UI
                         if (FurnitureCatalog.IsWallDecor(type)) AddFurniture(type);
                     break;
                 case Tab.Rooms:
-                    AddItem("<color=#1d6b3a><b>Customer area</b></color>\n<size=17>seats, decor, glasses</size>", () => _paintType = RoomType.Customer);
-                    AddItem("<color=#5b3a9c><b>Staff only</b></color>\n<size=17>customers keep out</size>", () => _paintType = RoomType.Staff);
-                    AddItem("Clear paint\n<size=17>back to default</size>", () => _paintType = RoomType.Default);
+                    AddItem(Loc.T("<color=#1d6b3a><b>Customer area</b></color>\n<size=17>seats, decor, glasses</size>"), () => _paintType = RoomType.Customer);
+                    AddItem(Loc.T("<color=#5b3a9c><b>Staff only</b></color>\n<size=17>customers keep out</size>"), () => _paintType = RoomType.Staff);
+                    AddItem(Loc.T("Clear paint\n<size=17>back to default</size>"), () => _paintType = RoomType.Default);
                     _paintType = RoomType.Customer;
                     break;
                 case Tab.Floors:
@@ -397,18 +398,18 @@ namespace BarOwner.UI
                         var finish = f;
                         if (FloorFinishes.IsOutdoor(finish) && !Progression.Has(Feature.Building))
                         {
-                            AddItem($"<b>{FloorFinishes.Name(finish)}</b>\n<size=17>outdoors · {Progression.LockedText(Feature.Building)}</size>",
-                                () => PlayerHUD.ShowLocalMessage($"Building on your land: {Progression.LockedText(Feature.Building).ToLowerInvariant()}", 2f), Locked);
+                            AddItem(Loc.F("<b>{0}</b>\n<size=17>outdoors · {1}</size>", FloorFinishes.Name(finish), Progression.LockedText(Feature.Building)),
+                                () => PlayerHUD.ShowLocalMessage(Loc.F("Building on your land: {0}", Progression.LockedText(Feature.Building).ToLowerInvariant()), 2f), Locked);
                             continue;
                         }
-                        string where = FloorFinishes.IsOutdoor(finish) ? "outdoors: makes a customer area" : "inside";
+                        string where = FloorFinishes.IsOutdoor(finish) ? Loc.T("outdoors: makes a customer area") : Loc.T("inside");
                         AddItem($"<b>{FloorFinishes.Name(finish)}</b>\n<size=17>{Money.Format(FloorFinishes.PricePerCell(finish) * 4)}/m² · {where}</size>", () => { _floorFinish = finish; _wallFinish = null; });
                     }
-                    AddItem("Take up floor\n<size=17>back to bare (no refund)</size>", () => { _floorFinish = FloorFinish.None; _wallFinish = null; });
+                    AddItem(Loc.T("Take up floor\n<size=17>back to bare (no refund)</size>"), () => { _floorFinish = FloorFinish.None; _wallFinish = null; });
                     foreach (var w in WallFinishes.All)
                     {
                         var wallFinish = w;
-                        AddItem($"<b>{WallFinishes.Name(wallFinish)}</b>\n<size=17>walls · {Money.Format(WallFinishes.PricePerPiece)}/m</size>", () => _wallFinish = wallFinish);
+                        AddItem(Loc.F("<b>{0}</b>\n<size=17>walls · {1}/m</size>", WallFinishes.Name(wallFinish), Money.Format(WallFinishes.PricePerPiece)), () => _wallFinish = wallFinish);
                     }
                     _floorFinish = Progression.Has(Feature.Building) ? FloorFinish.Patio : FloorFinishes.All[0];
                     _wallFinish = null;
@@ -428,7 +429,7 @@ namespace BarOwner.UI
                 return;
             }
             int price = BuildManager.CurrentPrice(t);
-            string cost = price == 0 ? "<color=#1d6b3a><b>FREE</b> (your first)</color>" : Money.Format(price);
+            string cost = price == 0 ? Loc.T("<color=#1d6b3a><b>FREE</b> (your first)</color>") : Money.Format(price);
             bool suggested = Recommend != null && Recommend(t);
             AddItem($"{(suggested ? "<b>> </b>" : "")}{FurnitureCatalog.Name(t)}\n<size=17>{cost}</size>", () => StartBuying(t, null), suggested ? Suggested : null);
         }
@@ -505,13 +506,13 @@ namespace BarOwner.UI
             }
             if (placeable == null || !placeable.IsSpawned) return;
             var grab = placeable.GetComponent<Interaction.Grabbable>();
-            if (grab != null && grab.IsHeld) { SetStatus("Someone's carrying that"); return; }
+            if (grab != null && grab.IsHeld) { SetStatus(Loc.T("Someone's carrying that")); return; }
 
             _moving = placeable;
             _placement = placeable.Placement;
             _structure = _placement == PlacementKind.Structure || _placement == PlacementKind.BarPiece;
             if (!placeable.IsDecor && FurnitureCatalog.CutsIntoWall(placeable.Furniture))
-                PlayerHUD.ShowLocalMessage("Doorways and windows stay put: press X to brick it back up into a wall", 2.5f);
+                PlayerHUD.ShowLocalMessage(Loc.T("Doorways and windows stay put: press X to brick it back up into a wall"), 2.5f);
             _footprint = placeable.Footprint;
             _yaw = placeable.transform.eulerAngles.y;
             MakeGhost(placeable.gameObject);
@@ -581,7 +582,7 @@ namespace BarOwner.UI
                 else
                 {
                     _ghostValid = false;
-                    reason = "Move it up to a wall to hang it";
+                    reason = Loc.T("Move it up to a wall to hang it");
                 }
             }
             else if (doorway)
@@ -596,15 +597,15 @@ namespace BarOwner.UI
                     _ghost.transform.SetPositionAndRotation(point, rotation);
                 }
                 _ghostValid = _moving == null && wall != null;
-                reason = _moving != null ? "Doorways and windows stay put: [X] to brick it back up" : "This goes into a wall: point at a wall piece";
+                reason = _moving != null ? Loc.T("Doorways and windows stay put: [X] to brick it back up") : Loc.T("This goes into a wall: point at a wall piece");
             }
             else _ghostValid = BuildRules.CanPlace(_footprint, point, rotation, _moving != null ? _moving.gameObject : null, out reason, _placement);
             SetGhostValid(_ghostValid);
 
-            string what = _moving != null ? $"Moving the {_moving.DisplayName.ToLowerInvariant()}  ·  [X] sell for {Money.Format(_moving.PricePence / 2)}"
+            string what = _moving != null ? Loc.F("Moving the {0}  ·  [X] sell for {1}", _moving.DisplayName.ToLowerInvariant(), Money.Format(_moving.PricePence / 2))
                 : _buyingFurniture.HasValue ? $"{FurnitureCatalog.Name(_buyingFurniture.Value)}  {(BuildManager.CurrentPrice(_buyingFurniture.Value) == 0 ? "FREE" : Money.Format(BuildManager.CurrentPrice(_buyingFurniture.Value)))}  ·  {FurnitureCatalog.Hint(_buyingFurniture.Value)}"
                 : $"{DecorCatalog.Name(_buyingDecor.Value)}  {Money.Format(DecorCatalog.PricePence(_buyingDecor.Value))}";
-            if (_dragStart.HasValue) what = $"{RunLength(_dragStart.Value, point)} m of wall  ·  " + what;
+            if (_dragStart.HasValue) what = Loc.F("{0} m of wall  ·  ", RunLength(_dragStart.Value, point)) + what;
             SetStatus(_ghostValid || _dragStart.HasValue ? what : $"<color=#ff8866>{reason}</color>  ·  {what}");
 
             var build = BuildManager.Instance;
@@ -658,7 +659,7 @@ namespace BarOwner.UI
             _ghost.SetActive(false); // the plan shows it instead
             int cost = 0;
             foreach (var p in pieces) if (BuildRules.CanPlace(_footprint, p, rotation, null, out _, _placement)) cost += FurnitureCatalog.PricePence(_buyingFurniture ?? FurnitureType.Wall);
-            SetStatus($"{pieces.Count} m of {FurnitureCatalog.Name(_buyingFurniture ?? FurnitureType.Wall).ToLowerInvariant()}  ·  {Money.Format(cost)}  ·  release to build, RMB to cancel");
+            SetStatus(Loc.F("{0} m of {1}  ·  {2}  ·  release to build, RMB to cancel", pieces.Count, FurnitureCatalog.Name(_buyingFurniture ?? FurnitureType.Wall).ToLowerInvariant(), Money.Format(cost)));
         }
 
         private void ClearRunPlan()
@@ -723,26 +724,26 @@ namespace BarOwner.UI
             if (floors && _wallFinish.HasValue) { UpdateWallPapering(mouse, overUi); return; }
             string name = _paintType switch
             {
-                RoomType.Customer => "customer area",
-                RoomType.Staff => "staff only",
-                _ => "clear paint",
+                RoomType.Customer => Loc.T("customer area"),
+                RoomType.Staff => Loc.T("staff only"),
+                _ => Loc.T("clear paint"),
             };
             if (floors)
             {
-                string what = _floorFinish == FloorFinish.None ? "take the floor up (back to bare)" : $"lay <b>{FloorFinishes.Name(_floorFinish).ToLowerInvariant()}</b>";
+                string what = _floorFinish == FloorFinish.None ? Loc.T("take the floor up (back to bare)") : Loc.F("lay <b>{0}</b>", FloorFinishes.Name(_floorFinish).ToLowerInvariant());
                 string rule = _floorFinish == FloorFinish.None ? "" : FloorFinishes.IsOutdoor(_floorFinish)
-                    ? " Outdoor surfaces go on open land (outside your rooms) and turn it into an outdoor customer area: picnic tables, a beer garden..."
-                    : " Indoor finishes go inside the pub or rooms you've built.";
+                    ? Loc.T(" Outdoor surfaces go on open land (outside your rooms) and turn it into an outdoor customer area: picnic tables, a beer garden...")
+                    : Loc.T(" Indoor finishes go inside the pub or rooms you've built.");
                 string cost = "";
                 if (_dragStart.HasValue && MouseOnFloor(mouse, out Vector3 now))
                 {
                     Vector3 s = SnapCellCorner(now), d = _dragStart.Value;
                     int cells = Mathf.RoundToInt(Mathf.Abs(s.x - d.x) / RoomPainter.Cell) * Mathf.RoundToInt(Mathf.Abs(s.z - d.z) / RoomPainter.Cell);
-                    cost = $"  ·  up to {Money.Format(cells * FloorFinishes.PricePerCell(_floorFinish))}";
+                    cost = Loc.F("  ·  up to {0}", Money.Format(cells * FloorFinishes.PricePerCell(_floorFinish)));
                 }
-                SetStatus($"Drag a rectangle to {what}.{rule}{cost}");
+                SetStatus(Loc.F("Drag a rectangle to {0}.{1}{2}", what, rule, cost));
             }
-            else SetStatus($"Drag a rectangle on the floor to paint it <b>{name}</b>. Green = customers, purple = staff, orange = behind the bar.");
+            else SetStatus(Loc.F("Drag a rectangle on the floor to paint it <b>{0}</b>. Green = customers, purple = staff, orange = behind the bar.", name));
 
             if (mouse.rightButton.wasPressedThisFrame) { CancelPaint(); return; }
             if (!MouseOnFloor(mouse, out Vector3 point)) return;
@@ -769,7 +770,7 @@ namespace BarOwner.UI
         /// <summary>Click (or drag across) wall pieces to paper/paint them.</summary>
         private void UpdateWallPapering(Mouse mouse, bool overUi)
         {
-            SetStatus($"Click or drag across walls to finish them in <b>{WallFinishes.Name(_wallFinish.Value).ToLowerInvariant()}</b> ({Money.Format(WallFinishes.PricePerPiece)} a metre). Works on the walls you've built, doorways and windows.");
+            SetStatus(Loc.F("Click or drag across walls to finish them in <b>{0}</b> ({1} a metre). Works on the walls you've built, doorways and windows.", WallFinishes.Name(_wallFinish.Value).ToLowerInvariant(), Money.Format(WallFinishes.PricePerPiece)));
             if (mouse.rightButton.wasPressedThisFrame) { _wallFinish = null; return; }
             if (!mouse.leftButton.isPressed) { _papered.Clear(); return; }
             if (overUi) return;

@@ -2,6 +2,7 @@ using BarOwner.Interaction;
 using BarOwner.Player;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.Day
 {
@@ -19,8 +20,8 @@ namespace BarOwner.Day
             if (clock == null || !clock.IsSpawned) return null;
             return clock.Phase switch
             {
-                PubPhase.Closed => "Flip the sign: open the pub",
-                PubPhase.Open => "Call last orders early",
+                PubPhase.Closed => Loc.T("Flip the sign: open the pub"),
+                PubPhase.Open => Loc.T("Call last orders early"),
                 _ => null,
             };
         }
@@ -41,7 +42,7 @@ namespace BarOwner.Day
             _shown = phase;
 
             bool open = phase == PubPhase.Open || phase == PubPhase.LastOrders;
-            if (label != null) label.text = open ? "OPEN" : "CLOSED";
+            if (label != null) label.text = open ? Loc.T("OPEN") : Loc.T("CLOSED");
             if (board != null)
             {
                 var props = new MaterialPropertyBlock();

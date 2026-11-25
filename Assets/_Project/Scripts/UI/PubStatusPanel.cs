@@ -9,6 +9,7 @@ using BarOwner.Staff;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -82,7 +83,7 @@ namespace BarOwner.UI
             _sb.Clear();
 
             // ---- Beer
-            _sb.Append("<b>ON TAP</b>\n");
+            _sb.Append(Loc.T("<b>ON TAP</b>\n"));
             bool anyLine = false;
             foreach (var s in KegSocket.All)
             {
@@ -90,17 +91,17 @@ namespace BarOwner.UI
                 anyLine = true;
                 float pints = s.IsConnected ? s.Pints : 0f;
                 string colour = pints <= 0.05f ? Bad : pints <= lowKegPints ? Warn : Good;
-                string amount = !s.IsConnected ? "no keg" : pints <= 0.05f ? "EMPTY" : $"{Mathf.FloorToInt(pints)} pints";
+                string amount = !s.IsConnected ? Loc.T("no keg") : pints <= 0.05f ? Loc.T("EMPTY") : Loc.F("{0} pints", Mathf.FloorToInt(pints));
                 _sb.Append($"  {Drinks.Name(s.Line)}: {C(colour, amount)}  {Meter(pints / Keg.Capacity)}\n");
                 CheckKeg(s, pints);
             }
-            if (!anyLine) _sb.Append(C(Dim, "  no beer lines yet\n"));
+            if (!anyLine) _sb.Append(C(Dim, Loc.T("  no beer lines yet\n")));
 
             var spares = new Dictionary<DrinkType, int>();
             foreach (var k in Keg.All)
                 if (k != null && k.IsSpawned && !k.IsEmpty) spares[k.Drink] = spares.TryGetValue(k.Drink, out int n) ? n + 1 : 1;
-            _sb.Append("  Spare kegs: ");
-            if (spares.Count == 0) _sb.Append(C(Warn, "none: order more on the laptop"));
+            _sb.Append(Loc.T("  Spare kegs: "));
+            if (spares.Count == 0) _sb.Append(C(Warn, Loc.T("none: order more on the laptop")));
             else
             {
                 bool first = true;
@@ -121,27 +122,27 @@ namespace BarOwner.UI
             }
             _sb.Append("\n<b>PUNTERS</b>\n");
             string fullColour = inside >= capacity ? Bad : inside >= capacity * 0.85f ? Warn : Good;
-            _sb.Append($"  In: {C(fullColour, $"{inside} / {capacity}")}  {C(Dim, $"({PubCapacity.Area:0} m² of floor)")}\n");
+            _sb.Append(Loc.F("  In: {0}  {1}\n", C(fullColour, $"{inside} / {capacity}"), C(Dim, Loc.F("({0:0} m² of floor)", PubCapacity.Area))));
             if (inside > 0)
             {
                 float mood = moodSum / inside;
-                string word = mood >= 0.7f ? "Loving it" : mood >= 0.5f ? "Content" : mood >= 0.35f ? "Grumbling" : "Fed up";
+                string word = mood >= 0.7f ? Loc.T("Loving it") : mood >= 0.5f ? Loc.T("Content") : mood >= 0.35f ? Loc.T("Grumbling") : Loc.T("Fed up");
                 _sb.Append($"  Mood: {C(mood >= 0.5f ? Good : mood >= 0.35f ? Warn : Bad, word)}  {Meter(mood)}");
                 if (unhappy > 0) _sb.Append(C(Bad, $"  {unhappy} unhappy"));
                 _sb.Append('\n');
-                Edge(ref _grumpy, open && mood < 0.4f, "The mood's turning sour: check queues, glasses, toilets and prices", AlertKind.Warning);
+                Edge(ref _grumpy, open && mood < 0.4f, Loc.T("The mood's turning sour: check queues, glasses, toilets and prices"), AlertKind.Warning);
             }
             float rep = PubLedger.Instance.Reputation;
-            _sb.Append($"  Reputation: {C(Warn, Stars(rep))} {C(Dim, $"({rep:0.0})")}\n");
-            Edge(ref _full, open && inside >= capacity, $"The pub's full ({capacity}): new punters are being turned away. Build more room!", AlertKind.Info);
+            _sb.Append(Loc.F("  Reputation: {0} {1}\n", C(Warn, Stars(rep)), C(Dim, $"({rep:0.0})")));
+            Edge(ref _full, open && inside >= capacity, Loc.F("The pub's full ({0}): new punters are being turned away. Build more room!", capacity), AlertKind.Info);
 
             // ---- Behind the bar
             _sb.Append("\n<b>BAR</b>\n");
             if (GlassSink.Instance != null && GlassSink.Instance.IsSpawned)
             {
                 int clean = GlassSink.Instance.Clean, dirty = GlassSink.Instance.Dirty;
-                _sb.Append($"  Glasses: {C(clean == 0 ? Bad : clean < 4 ? Warn : Good, $"{clean} clean")}, {C(dirty > 6 ? Warn : Dim, $"{dirty} dirty")}\n");
-                Edge(ref _outOfGlasses, open && clean == 0, "Out of clean glasses: wash up or buy a box", AlertKind.Danger);
+                _sb.Append(Loc.F("  Glasses: {0}, {1}\n", C(clean == 0 ? Bad : clean < 4 ? Warn : Good, $"{clean} clean"), C(dirty > 6 ? Warn : Dim, $"{dirty} dirty")));
+                Edge(ref _outOfGlasses, open && clean == 0, Loc.T("Out of clean glasses: wash up or buy a box"), AlertKind.Danger);
             }
             int bartenders = 0, otherStaff = 0;
             foreach (var w in StaffWorker.All)
@@ -149,12 +150,12 @@ namespace BarOwner.UI
                 if (w == null) continue;
                 if (w.Role == StaffRole.Bartender) bartenders++; else otherStaff++;
             }
-            _sb.Append($"  Staff on: {bartenders} behind the bar, {otherStaff} on the floor\n");
+            _sb.Append(Loc.F("  Staff on: {0} behind the bar, {1} on the floor\n", bartenders, otherStaff));
             int spills = 0;
             foreach (var s in Spill.All) if (s != null) spills++;
             int dirtyLoos = ToiletCubicle.DirtyCount;
             if (spills > 0 || dirtyLoos > 0)
-                _sb.Append("  ").Append(C(Warn, $"{spills} spill{(spills == 1 ? "" : "s")}, {dirtyLoos} dirty loo{(dirtyLoos == 1 ? "" : "s")}")).Append('\n');
+                _sb.Append("  ").Append(C(Warn, Loc.F("{0} spill{1}, {2} dirty loo{3}", spills, (spills == 1 ? "" : "s"), dirtyLoos, (dirtyLoos == 1 ? "" : "s")))).Append('\n');
 
             // ---- Kitchen
             var kitchen = Kitchen.Kitchen.Instance;
@@ -171,8 +172,8 @@ namespace BarOwner.UI
                 int late = 0;
                 foreach (var c in orders) if (c.FoodPatienceLeft < 0.4f) late++;
                 _sb.Append("\n<b>KITCHEN</b>\n");
-                _sb.Append($"  Orders: {C(orders.Count == 0 ? Dim : late > 0 ? Bad : Good, orders.Count.ToString())}{(late > 0 ? C(Bad, $" ({late} waiting ages)") : "")}  ·  cooking {cooking}{(burning > 0 ? C(Bad, $" · {burning} burning!") : "")}  ·  {(plates > 0 ? C(Warn, $"{plates} plate{(plates == 1 ? "" : "s")} to take out") : C(Dim, "no plates waiting"))}\n");
-                _sb.Append("  Fridge: ");
+                _sb.Append(Loc.F("  Orders: {0}{1}  ·  cooking {2}{3}  ·  {4}\n", C(orders.Count == 0 ? Dim : late > 0 ? Bad : Good, orders.Count.ToString()), (late > 0 ? C(Bad, Loc.F(" ({0} waiting ages)", late)) : ""), cooking, (burning > 0 ? C(Bad, Loc.F(" · {0} burning!", burning)) : ""), (plates > 0 ? C(Warn, Loc.F("{0} plate{1} to take out", plates, (plates == 1 ? "" : "s"))) : C(Dim, Loc.T("no plates waiting")))));
+                _sb.Append(Loc.T("  Fridge: "));
                 bool firstDish = true;
                 foreach (var d in Kitchen.Dishes.All)
                 {
@@ -181,7 +182,7 @@ namespace BarOwner.UI
                     firstDish = false;
                     bool outNow = n == 0;
                     bool? was = _outOf.TryGetValue(d, out bool w) ? w : null;
-                    if (was.HasValue && !was.Value && outNow) PubAlerts.Raise($"Out of {Kitchen.Dishes.Name(d).ToLowerInvariant()}! Order a box (menu board)", AlertKind.Warning);
+                    if (was.HasValue && !was.Value && outNow) PubAlerts.Raise(Loc.F("Out of {0}! Order a box (menu board)", Kitchen.Dishes.Name(d).ToLowerInvariant()), AlertKind.Warning);
                     _outOf[d] = outNow;
                 }
                 _sb.Append('\n');
@@ -194,13 +195,13 @@ namespace BarOwner.UI
             foreach (var t in ToiletCubicle.All) if (t != null && t.Usable) toilets++;
             int seatsWanted = PubCapacity.SeatsWanted, toiletsNeeded = PubCapacity.ToiletsNeeded;
             int barNeeded = PubCapacity.BarStaffFor(Mathf.Max(inside, open ? 0 : capacity));
-            _sb.Append($"\n<b>FOR {capacity} PEOPLE</b>\n");
-            _sb.Append($"  Seats: {C(seats >= seatsWanted ? Good : Warn, $"{seats} / {seatsWanted}")}  {C(Dim, "the rest stand")}\n");
-            if (Progression.Has(Feature.Toilets)) _sb.Append($"  Toilets: {C(toilets >= toiletsNeeded ? Good : Bad, $"{toilets} / {toiletsNeeded}")}\n");
-            if (Progression.Has(Feature.Staff)) _sb.Append($"  Bar staff: {C(bartenders + 1 >= barNeeded ? Good : Warn, $"{bartenders} + you / {barNeeded}")}\n");
+            _sb.Append(Loc.F("\n<b>FOR {0} PEOPLE</b>\n", capacity));
+            _sb.Append(Loc.F("  Seats: {0}  {1}\n", C(seats >= seatsWanted ? Good : Warn, $"{seats} / {seatsWanted}"), C(Dim, Loc.T("the rest stand"))));
+            if (Progression.Has(Feature.Toilets)) _sb.Append(Loc.F("  Toilets: {0}\n", C(toilets >= toiletsNeeded ? Good : Bad, $"{toilets} / {toiletsNeeded}")));
+            if (Progression.Has(Feature.Staff)) _sb.Append(Loc.F("  Bar staff: {0}\n", C(bartenders + 1 >= barNeeded ? Good : Warn, Loc.F("{0} + you / {1}", bartenders, barNeeded))));
 
 
-            _sb.Append(C(Dim, "\n[I] hide"));
+            _sb.Append(C(Dim, Loc.T("\n[I] hide")));
             return _sb.ToString();
         }
 
@@ -210,8 +211,8 @@ namespace BarOwner.UI
             _lastPints[s] = pints;
             if (!seen || !s.IsConnected) return;
             string name = Drinks.Name(s.Line);
-            if (before > 0.05f && pints <= 0.05f) PubAlerts.Raise($"The {name.ToLowerInvariant()} has run dry: change the keg in the cellar", AlertKind.Danger);
-            else if (before > lowKegPints && pints <= lowKegPints) PubAlerts.Raise($"{name} running low: {Mathf.FloorToInt(pints)} pints left", AlertKind.Warning);
+            if (before > 0.05f && pints <= 0.05f) PubAlerts.Raise(Loc.F("The {0} has run dry: change the keg in the cellar", name.ToLowerInvariant()), AlertKind.Danger);
+            else if (before > lowKegPints && pints <= lowKegPints) PubAlerts.Raise(Loc.F("{0} running low: {1} pints left", name, Mathf.FloorToInt(pints)), AlertKind.Warning);
         }
 
         /// <summary>Raise once when a condition becomes true (not on the first look, so joining doesn't spam).</summary>

@@ -23,6 +23,7 @@ using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.EditorTools
 {
@@ -369,7 +370,7 @@ namespace BarOwner.EditorTools
             display.fontStyle = FontStyle.Bold;
             display.alignment = TextAnchor.MiddleCenter;
             display.color = new Color(1f, 0.85f, 0.3f);
-            display.text = "£1 A GO";
+            display.text = Loc.Key("£1 A GO");
 
             var machine = root.AddComponent<FruitMachine>();
             SetRefs(machine, "reels", reels);
@@ -863,7 +864,7 @@ namespace BarOwner.EditorTools
             debugRt.sizeDelta = new Vector2(230f, 40f);
             debugGo.GetComponent<Image>().color = new Color(0.55f, 1f, 0.55f, 0.85f);
             var debugText = debugGo.GetComponentInChildren<Text>();
-            debugText.text = "+£500 (debug, F9)";
+            debugText.text = Loc.Key("+£500 (debug, F9)");
             debugText.font = font;
             debugText.fontSize = 20;
             SetRef(hud, "debugMoneyButton", debugGo.GetComponent<Button>());
@@ -874,7 +875,7 @@ namespace BarOwner.EditorTools
             var repRt = (RectTransform)repGo.transform;
             repRt.anchoredPosition = new Vector2(-24f, -170f);
             repGo.GetComponent<Image>().color = new Color(1f, 0.85f, 0.4f, 0.85f);
-            repGo.GetComponentInChildren<Text>().text = "+0.5 rep (debug, F10)";
+            repGo.GetComponentInChildren<Text>().text = Loc.Key("+0.5 rep (debug, F10)");
             SetRef(hud, "debugReputationButton", repGo.GetComponent<Button>());
         }
 
@@ -1045,21 +1046,21 @@ namespace BarOwner.EditorTools
             // --- Main menu.
             var main = MenuScreen("MainMenu");
             var mainCard = Card(main, new Vector2(560f, 660f));
-            Label(mainCard, "PINT PULLERS", 270f, 60, bold: true, height: 80f);
-            Label(mainCard, "Your own run-down local. Make it legendary.", 215f, 20);
-            var playButton = MenuButton(mainCard, "Play (choose a save)", 120f, 420f);
-            var joinField = MenuInput(mainCard, "Join code", 10f, 270f, -75f);
-            var joinButton = MenuButton(mainCard, "Join", 10f, 140f, 140f);
-            var lanToggle = MenuToggle(mainCard, "LAN / direct IP (no online services)", -50f);
-            var mainSettings = MenuButton(mainCard, "Settings", -115f, 420f);
-            var quit = MenuButton(mainCard, "Quit", -175f, 420f);
+            Label(mainCard, Loc.Key("PINT PULLERS"), 270f, 60, bold: true, height: 80f);
+            Label(mainCard, Loc.Key("Your own run-down local. Make it legendary."), 215f, 20);
+            var playButton = MenuButton(mainCard, Loc.Key("Play (choose a save)"), 120f, 420f);
+            var joinField = MenuInput(mainCard, Loc.Key("Join code"), 10f, 270f, -75f);
+            var joinButton = MenuButton(mainCard, Loc.Key("Join"), 10f, 140f, 140f);
+            var lanToggle = MenuToggle(mainCard, Loc.Key("LAN / direct IP (no online services)"), -50f);
+            var mainSettings = MenuButton(mainCard, Loc.Key("Settings"), -115f, 420f);
+            var quit = MenuButton(mainCard, Loc.Key("Quit"), -175f, 420f);
             var mainStatus = Label(mainCard, "", -262f, 20, width: 500f, height: 100f);
 
             // --- Save slots.
             var slots = MenuScreen("SlotsMenu");
             var slotsCard = Card(slots, new Vector2(1060f, 640f));
-            Label(slotsCard, "YOUR PUBS", 265f, 46, bold: true);
-            Label(slotsCard, "Pick a save slot. Click a name to rename it. Each pub is completely separate.", 220f, 20, width: 900f);
+            Label(slotsCard, Loc.Key("YOUR PUBS"), 265f, 46, bold: true);
+            Label(slotsCard, Loc.Key("Pick a save slot. Click a name to rename it. Each pub is completely separate."), 220f, 20, width: 900f);
             var slotNames = new InputField[SaveSystem.SlotCount];
             var slotInfos = new Text[SaveSystem.SlotCount];
             var slotPlays = new Button[SaveSystem.SlotCount];
@@ -1085,32 +1086,32 @@ namespace BarOwner.EditorTools
                 slotDeletes[i].GetComponent<Image>().color = new Color(0.9f, 0.45f, 0.4f);
                 slotDeletes[i].GetComponentInChildren<Text>().fontSize = 20;
             }
-            var slotsBack = MenuButton(slotsCard, "Back", -265f, 240f);
+            var slotsBack = MenuButton(slotsCard, Loc.Key("Back"), -265f, 240f);
             var slotsStatus = Label(slotsCard, "", -215f, 20, width: 940f, height: 40f);
             slots.gameObject.SetActive(false);
 
             // --- Pause menu.
             var pause = MenuScreen("PauseMenu");
             var pauseCard = Card(pause, new Vector2(480f, 560f));
-            Label(pauseCard, "PAUSED", 225f, 44, bold: true);
+            Label(pauseCard, Loc.Key("PAUSED"), 225f, 44, bold: true);
             var invite = Label(pauseCard, "", 165f, 26);
-            var copyCode = MenuButton(pauseCard, "Copy invite code", 110f);
-            var resume = MenuButton(pauseCard, "Resume", 40f);
-            var pauseSettings = MenuButton(pauseCard, "Settings", -20f);
-            var leave = MenuButton(pauseCard, "Leave to main menu", -80f);
-            var pauseQuit = MenuButton(pauseCard, "Quit game", -140f);
-            Label(pauseCard, "The pub saves itself when each day ends.", -215f, 18);
+            var copyCode = MenuButton(pauseCard, Loc.Key("Copy invite code"), 110f);
+            var resume = MenuButton(pauseCard, Loc.Key("Resume"), 40f);
+            var pauseSettings = MenuButton(pauseCard, Loc.Key("Settings"), -20f);
+            var leave = MenuButton(pauseCard, Loc.Key("Leave to main menu"), -80f);
+            var pauseQuit = MenuButton(pauseCard, Loc.Key("Quit game"), -140f);
+            Label(pauseCard, Loc.Key("The pub saves itself when each day ends."), -215f, 18);
             pause.gameObject.SetActive(false);
 
             // --- Settings.
             var settings = MenuScreen("SettingsMenu");
             var settingsCard = Card(settings, new Vector2(480f, 520f));
-            Label(settingsCard, "SETTINGS", 210f, 44, bold: true);
-            var sensitivity = MenuSlider(settingsCard, "Mouse sensitivity", 120f, 0.1f, 3f);
-            var fov = MenuSlider(settingsCard, "Field of view", 45f, 55f, 100f);
-            var volume = MenuSlider(settingsCard, "Volume", -30f, 0f, 1f);
-            var fullscreen = MenuToggle(settingsCard, "Fullscreen", -100f);
-            var back = MenuButton(settingsCard, "Back", -180f);
+            Label(settingsCard, Loc.Key("SETTINGS"), 210f, 44, bold: true);
+            var sensitivity = MenuSlider(settingsCard, Loc.Key("Mouse sensitivity"), 120f, 0.1f, 3f);
+            var fov = MenuSlider(settingsCard, Loc.Key("Field of view"), 45f, 55f, 100f);
+            var volume = MenuSlider(settingsCard, Loc.Key("Volume"), -30f, 0f, 1f);
+            var fullscreen = MenuToggle(settingsCard, Loc.Key("Fullscreen"), -100f);
+            var back = MenuButton(settingsCard, Loc.Key("Back"), -180f);
             settings.gameObject.SetActive(false);
 
             var menus = canvasGo.AddComponent<GameMenus>();

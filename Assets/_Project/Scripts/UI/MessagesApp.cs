@@ -2,6 +2,7 @@ using System.Text;
 using BarOwner.Staff;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -51,8 +52,8 @@ namespace BarOwner.UI
         {
             var root = (RectTransform)transform;
             PubUi.FillImg(root, "Background", PubUi.Hex("#f2f2f7"), PubUi.Rounded);
-            PubUi.Label(root, "<b>Messages</b>", new Vector2(0f, 312f), new Vector2(360f, 40f), 26, Ink);
-            PubUi.Label(root, "texts from your staff", new Vector2(0f, 288f), new Vector2(360f, 20f), 13, Muted);
+            PubUi.Label(root, Loc.T("<b>Messages</b>"), new Vector2(0f, 312f), new Vector2(360f, 40f), 26, Ink);
+            PubUi.Label(root, Loc.T("texts from your staff"), new Vector2(0f, 288f), new Vector2(360f, 20f), 13, Muted);
 
             // Scrolling list.
             var viewport = PubUi.Fill("Viewport", root, 8f, 10f, 8f, 104f);
@@ -91,7 +92,7 @@ namespace BarOwner.UI
             float y = -6f;
             if (m == null || m.Texts.Count == 0)
             {
-                PubUi.Label(_content, "<i>No texts yet. Your staff will message here when they're running late, off sick, after a day off or a pay rise.</i>",
+                PubUi.Label(_content, Loc.T("<i>No texts yet. Your staff will message here when they're running late, off sick, after a day off or a pay rise.</i>"),
                     new Vector2(0f, -60f), new Vector2(CardWidth - 20f, 100f), 15, Muted, TextAnchor.MiddleCenter, anchor: new Vector2(0.5f, 1f));
                 _content.sizeDelta = new Vector2(_content.sizeDelta.x, 140f);
                 return;
@@ -149,7 +150,7 @@ namespace BarOwner.UI
         private static string When(PhoneText t)
         {
             int h = t.Minute / 60, mm = t.Minute % 60;
-            string day = t.Day > 0 ? $"{StaffNames.Weekdays[StaffNames.WeekdayOf(t.Day)]} (day {t.Day})" : "";
+            string day = t.Day > 0 ? Loc.F("{0} (day {1})", StaffNames.Weekdays[StaffNames.WeekdayOf(t.Day)], t.Day) : "";
             return $"{day}  {h:00}:{mm:00}";
         }
     }

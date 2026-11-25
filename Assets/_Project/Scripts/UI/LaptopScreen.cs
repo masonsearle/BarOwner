@@ -9,6 +9,7 @@ using BarOwner.Staff;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.UI
 {
@@ -74,8 +75,8 @@ namespace BarOwner.UI
             buttonTemplate.gameObject.SetActive(false);
             textTemplate.gameObject.SetActive(false);
             _tabs.AddRange(tabButtons);
-            _tabs.Add(CloneTab("pintr (hiring)"));
-            _tabs.Add(CloneTab("Messages"));
+            _tabs.Add(CloneTab(Loc.T("pintr (hiring)")));
+            _tabs.Add(CloneTab(Loc.T("Messages")));
             _tabs.Add(CloneTab("Upgrades"));
             for (int i = 0; i < _tabs.Count; i++)
             {
@@ -183,7 +184,7 @@ namespace BarOwner.UI
             bar.rectTransform.anchorMax = new Vector2(1f, 1f);
             bar.rectTransform.sizeDelta = new Vector2(0f, 44f);
             bar.transform.SetAsFirstSibling();
-            PubUi.Label(bar.transform, "<b>PubOS</b>  <size=15>the landlord's laptop</size>", new Vector2(150f, 0f), new Vector2(280f, 40f), 20, Color.white, TextAnchor.MiddleLeft, anchor: new Vector2(0f, 0.5f));
+            PubUi.Label(bar.transform, Loc.T("<b>PubOS</b>  <size=15>the landlord's laptop</size>"), new Vector2(150f, 0f), new Vector2(280f, 40f), 20, Color.white, TextAnchor.MiddleLeft, anchor: new Vector2(0f, 0.5f));
             _barTill = PubUi.Label(bar.transform, "", new Vector2(-480f, 0f), new Vector2(260f, 40f), 18, PubUi.Hex("#ffd166"), TextAnchor.MiddleRight, FontStyle.Bold, new Vector2(1f, 0.5f));
             _barClock = PubUi.Label(bar.transform, "", new Vector2(-300f, 0f), new Vector2(120f, 40f), 18, Color.white, TextAnchor.MiddleRight, FontStyle.Bold, new Vector2(1f, 0.5f));
 
@@ -191,7 +192,7 @@ namespace BarOwner.UI
             close.anchorMin = close.anchorMax = new Vector2(1f, 1f);
             close.anchoredPosition = new Vector2(-112f, -22f);
             close.sizeDelta = new Vector2(196f, 34f);
-            close.GetComponentInChildren<Text>().text = "Close  [Tab]";
+            close.GetComponentInChildren<Text>().text = Loc.T("Close  [Tab]");
 
             // Title in the window's title bar; the page underneath.
             var titleRt = title.rectTransform;
@@ -204,12 +205,12 @@ namespace BarOwner.UI
 
             // The two apps shared with the phone live in their own hosts over the page area.
             _hireHost = PubUi.Box("PintrHost", screen, new Vector2(124f, -40f), new Vector2(1180f, 690f));
-            PubUi.Label(_hireHost, "<b>How hiring works</b>\n\nSwipe right (or press →) to hire, left (←) to pass.\n\nNew people apply every morning. Filter by job along the top of the app; if nobody's after the job you need, post a job ad.\n\nThey start on the days they don't mind working: change their rota on the card that pops up, or on Staff & rota.",
+            PubUi.Label(_hireHost, Loc.T("<b>How hiring works</b>\n\nSwipe right (or press →) to hire, left (←) to pass.\n\nNew people apply every morning. Filter by job along the top of the app; if nobody's after the job you need, post a job ad.\n\nThey start on the days they don't mind working: change their rota on the card that pops up, or on Staff & rota."),
                 new Vector2(-400f, 60f), new Vector2(330f, 420f), 18, new Color(0.85f, 0.86f, 0.9f), TextAnchor.UpperLeft);
             var hire = HireApp.Create(_hireHost, 0.98f, arrowKeys: true);
             ((RectTransform)hire.transform).anchoredPosition = new Vector2(80f, 0f);
             _messagesHost = PubUi.Box("MessagesHost", screen, new Vector2(124f, -40f), new Vector2(1180f, 690f));
-            PubUi.Label(_messagesHost, "<b>The pub phone</b>\n\nYour staff text here when they're running late, off sick, after a day off or wanting a pay rise. The same texts are on your phone (P).\n\nIf someone can't come in, \"Find someone to cover\" texts round whoever's free today.",
+            PubUi.Label(_messagesHost, Loc.T("<b>The pub phone</b>\n\nYour staff text here when they're running late, off sick, after a day off or wanting a pay rise. The same texts are on your phone (P).\n\nIf someone can't come in, \"Find someone to cover\" texts round whoever's free today."),
                 new Vector2(-400f, 60f), new Vector2(330f, 420f), 18, new Color(0.85f, 0.86f, 0.9f), TextAnchor.UpperLeft);
             var messages = MessagesApp.Create(_messagesHost, 1f);
             ((RectTransform)messages.transform).anchoredPosition = new Vector2(80f, 0f);
@@ -365,15 +366,15 @@ namespace BarOwner.UI
 
             switch (_tab)
             {
-                case Tab.Staff: title.text = "Staff & rota"; BuildStaff(); break;
-                case Tab.Prices: title.text = "Prices"; BuildPrices(); break;
-                case Tab.Orders: title.text = "Orders"; BuildOrders(); break;
-                case Tab.Events: title.text = "Theme nights"; BuildEvents(); break;
-                case Tab.Accounts: title.text = "Accounts"; BuildAccounts(); break;
-                case Tab.Reviews: title.text = "Reviews      <size=20>what people are saying online</size>"; BuildReviews(); break;
-                case Tab.Hire: title.text = "pintr      <size=20>swipe right to hire</size>"; break;
-                case Tab.Messages: title.text = "Messages      <size=20>texts from your staff</size>"; break;
-                case Tab.Upgrades: title.text = "Upgrades      <size=20>get the builders and the help in</size>"; BuildUpgrades(); break;
+                case Tab.Staff: title.text = Loc.T("Staff & rota"); BuildStaff(); break;
+                case Tab.Prices: title.text = Loc.T("Prices"); BuildPrices(); break;
+                case Tab.Orders: title.text = Loc.T("Orders"); BuildOrders(); break;
+                case Tab.Events: title.text = Loc.T("Theme nights"); BuildEvents(); break;
+                case Tab.Accounts: title.text = Loc.T("Accounts"); BuildAccounts(); break;
+                case Tab.Reviews: title.text = Loc.T("Reviews      <size=20>what people are saying online</size>"); BuildReviews(); break;
+                case Tab.Hire: title.text = Loc.T("pintr      <size=20>swipe right to hire</size>"); break;
+                case Tab.Messages: title.text = Loc.T("Messages      <size=20>texts from your staff</size>"); break;
+                case Tab.Upgrades: title.text = Loc.T("Upgrades      <size=20>get the builders and the help in</size>"); BuildUpgrades(); break;
             }
         }
 
@@ -384,14 +385,14 @@ namespace BarOwner.UI
             AddLabel(Row(60), $"<size=34><b>{Progression.LockedText(f)}</b></size>", 1200).alignment = TextAnchor.MiddleCenter;
             AddLabel(Row(90), $"<color=#c8ccd4>{Progression.Blurb(f)}</color>", 1200).alignment = TextAnchor.MiddleCenter;
             int left = Progression.UnlockDay(f) - Progression.Day;
-            AddLabel(Row(50), $"<size=19><color=#8a90a0>{(left == 1 ? "Tomorrow" : $"In {left} days")}. Your first week opens the pub up a bit at a time.</color></size>", 1200).alignment = TextAnchor.MiddleCenter;
+            AddLabel(Row(50), Loc.F("<size=19><color=#8a90a0>{0}. Your first week opens the pub up a bit at a time.</color></size>", (left == 1 ? Loc.T("Tomorrow") : Loc.F("In {0} days", left))), 1200).alignment = TextAnchor.MiddleCenter;
         }
 
         private void BuildUpgrades()
         {
             var m = Building.ExpansionManager.Instance;
             if (m == null) return;
-            AddLabel(Row(44), "One-off jobs that make the place run smoother. Paid from the till.", 1200);
+            AddLabel(Row(44), Loc.T("One-off jobs that make the place run smoother. Paid from the till."), 1200);
             foreach (var id in Building.Expansions.All)
             {
                 var row = Row(64);
@@ -399,16 +400,16 @@ namespace BarOwner.UI
                 string reason = done ? null : m.BlockReason(id);
                 AddLabel(row, $"<b>{Building.Expansions.Name(id)}</b>   {Money.Format(Building.Expansions.PricePence(id))}\n<size=18>{Building.Expansions.Blurb(id)}</size>", 860);
                 var expansion = id;
-                if (done) AddLabel(row, "<color=#7fe07f><b>Done</b></color>", 200);
+                if (done) AddLabel(row, Loc.T("<color=#7fe07f><b>Done</b></color>"), 200);
                 else if (reason != null) AddLabel(row, $"<color=#ffc15a>{reason}</color>", 300);
-                else AddButton(row, "Buy", 160, () => m.RequestBuyRpc(expansion), TabOn);
+                else AddButton(row, Loc.T("Buy"), 160, () => m.RequestBuyRpc(expansion), TabOn);
             }
         }
 
         /// <summary>The menu bar's clock and till, and the unread badge on Messages.</summary>
         private void UpdateBar()
         {
-            if (_barTill != null) _barTill.text = BarTill.Instance != null ? $"Till {Money.Format(BarTill.Instance.Pence)}" : "";
+            if (_barTill != null) _barTill.text = BarTill.Instance != null ? Loc.F("Till {0}", Money.Format(BarTill.Instance.Pence)) : "";
             if (_barClock != null) _barClock.text = DayClock.Instance != null ? DayClock.Instance.ClockText : "";
             if (_messagesBadge != null)
             {
@@ -424,17 +425,17 @@ namespace BarOwner.UI
             if (m == null) return;
 
             var header = Row(40);
-            AddLabel(header, $"<b>Your staff ({m.Hired.Count})</b>   <size=18>click a day to put them on/off the rota · orange = a day they asked to have off</size>", 1200);
+            AddLabel(header, Loc.F("<b>Your staff ({0})</b>   <size=18>click a day to put them on/off the rota · orange = a day they asked to have off</size>", m.Hired.Count), 1200);
 
             for (int i = 0; i < m.Hired.Count; i++)
             {
                 StaffData s = m.Hired[i];
                 var traits = StaffPersonalities.Of(s.Kind);
                 var row = Row(54);
-                string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : "<color=#ff6b5a>fed up</color>";
+                string mood = s.Morale >= 75 ? "<color=#7fe07f>happy</color>" : s.Morale >= 50 ? "ok" : s.Morale >= 30 ? "<color=#ffc15a>grumbling</color>" : Loc.T("<color=#ff6b5a>fed up</color>");
                 int toNext = StaffLevels.ShiftsToNext(s.Xp);
-                AddLabel(row, $"<b>{s.Name}</b>  <size=17>{StaffNames.RoleName(s.JobRole)} · Lv{s.Level} {StaffLevels.Name(s.Level)}{(toNext > 0 ? $" ({toNext} to go)" : "")} · {traits.Name} · {Money.Format(s.WagePence)} · {mood}{(s.SickDays > 0 ? " · <color=#ff6b5a>off sick</color>" : s.WantsRaise ? " · <color=#ffc15a>wants a raise</color>" : "")}\n" +
-                           $"Spd {s.Speed} Chm {s.Charm} Hon {s.Honesty} · wants {traits.MaxShifts} shifts · this week {s.WeekShifts}</size>", 560);
+                AddLabel(row, Loc.F("<b>{0}</b>  <size=17>{1} · Lv{2} {3}{4} · {5} · {6} · {7}{8}\n", s.Name, StaffNames.RoleName(s.JobRole), s.Level, StaffLevels.Name(s.Level), (toNext > 0 ? Loc.F(" ({0} to go)", toNext) : ""), traits.Name, Money.Format(s.WagePence), mood, (s.SickDays > 0 ? Loc.T(" · <color=#ff6b5a>off sick</color>") : s.WantsRaise ? Loc.T(" · <color=#ffc15a>wants a raise</color>") : "")) +
+                           Loc.F("Spd {0} Chm {1} Hon {2} · wants {3} shifts · this week {4}</size>", s.Speed, s.Charm, s.Honesty, traits.MaxShifts, s.WeekShifts), 560);
                 for (int d = 0; d < 7; d++)
                 {
                     int day = d, id = s.Id;
@@ -442,32 +443,32 @@ namespace BarOwner.UI
                     AddButton(row, StaffNames.Weekdays[d], 64, () => m.RequestToggleRotaRpc(id, day), c);
                 }
                 int fireId = s.Id;
-                if (s.WantsRaise) AddButton(row, $"Pay {Money.Format(s.WantsPence)}", 130, () => m.RequestPayRiseRpc(fireId), DayOn);
-                AddButton(row, "Fire", 90, () => m.RequestFireRpc(fireId), Danger);
+                if (s.WantsRaise) AddButton(row, Loc.F("Pay {0}", Money.Format(s.WantsPence)), 130, () => m.RequestPayRiseRpc(fireId), DayOn);
+                AddButton(row, Loc.T("Fire"), 90, () => m.RequestFireRpc(fireId), Danger);
             }
 
             // Hiring and texts have their own apps now.
             Row(16);
             var apps = Row(54);
-            AddLabel(apps, $"<b>{m.Applicants.Count}</b> people looking for work today", 420);
-            AddButton(apps, "Open pintr", 200, () => { _tab = Tab.Hire; _signature = null; }, PubUi.Hex("#ff5a5f"));
+            AddLabel(apps, Loc.F("<b>{0}</b> people looking for work today", m.Applicants.Count), 420);
+            AddButton(apps, Loc.T("Open pintr"), 200, () => { _tab = Tab.Hire; _signature = null; }, PubUi.Hex("#ff5a5f"));
             int waiting = MessagesApp.Unread();
-            AddLabel(apps, waiting > 0 ? $"   <b>{waiting}</b> text{(waiting == 1 ? "" : "s")} to read" : "   No new texts", 300);
-            AddButton(apps, "Messages", 200, () => { _tab = Tab.Messages; _signature = null; }, PubUi.Hex("#34c759"));
+            AddLabel(apps, waiting > 0 ? Loc.F("   <b>{0}</b> text{1} to read", waiting, (waiting == 1 ? "" : "s")) : Loc.T("   No new texts"), 300);
+            AddButton(apps, Loc.T("Messages"), 200, () => { _tab = Tab.Messages; _signature = null; }, PubUi.Hex("#34c759"));
         }
 
         private void BuildPrices()
         {
             var ledger = PubLedger.Instance;
             if (ledger == null) return;
-            AddLabel(Row(50), "Customers compare your prices to the going rate. Too dear and they walk; cheap pints bring tips and regulars.", 1200);
+            AddLabel(Row(50), Loc.T("Customers compare your prices to the going rate. Too dear and they walk; cheap pints bring tips and regulars."), 1200);
             foreach (var drink in new[] { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider })
             {
                 if (!Progression.Has(drink)) continue;
                 var row = Row(56);
                 int price = ledger.PricePence(drink), standard = Drinks.PricePence(drink);
                 int percent = Mathf.RoundToInt((price - standard) * 100f / standard);
-                string vs = percent == 0 ? "the going rate" : percent > 0 ? $"<color=#ffc15a>{percent}% over</color> the going rate" : $"<color=#7fe07f>{-percent}% under</color> the going rate";
+                string vs = percent == 0 ? Loc.T("the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color> the going rate", percent) : Loc.F("<color=#7fe07f>{0}% under</color> the going rate", -percent);
                 AddLabel(row, $"<b>{Drinks.Name(drink)}</b>   {Money.Format(price)}   <size=18>({vs}, {Money.Format(standard)})</size>", 640);
                 var d = drink;
                 AddButton(row, "-50p", 100, () => ledger.RequestPriceChangeRpc(d, -50));
@@ -479,13 +480,13 @@ namespace BarOwner.UI
             var kitchen = Kitchen.Kitchen.Instance;
             if (kitchen == null || !Progression.Has(Feature.Kitchen)) return;
             Row(10);
-            AddLabel(Row(40), "<b>Food</b>   <size=18>needs a kitchen (fridge + fryer / grill / oven) to sell</size>", 1200);
+            AddLabel(Row(40), Loc.T("<b>Food</b>   <size=18>needs a kitchen (fridge + fryer / grill / oven) to sell</size>"), 1200);
             foreach (var dish in Kitchen.Dishes.All)
             {
                 var row = Row(48);
                 int price = kitchen.Price(dish), standard = Kitchen.Dishes.StandardPrice(dish);
                 int percent = Mathf.RoundToInt((price - standard) * 100f / standard);
-                string vs = percent == 0 ? "the going rate" : percent > 0 ? $"<color=#ffc15a>{percent}% over</color>" : $"<color=#7fe07f>{-percent}% under</color>";
+                string vs = percent == 0 ? Loc.T("the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color>", percent) : Loc.F("<color=#7fe07f>{0}% under</color>", -percent);
                 AddLabel(row, $"<b>{Kitchen.Dishes.Name(dish)}</b>   {Money.Format(price)}   <size=18>({vs}, {Money.Format(standard)})</size>", 640);
                 var d = dish;
                 AddButton(row, "-50p", 100, () => kitchen.RequestPriceChangeRpc(d, -50));
@@ -500,13 +501,13 @@ namespace BarOwner.UI
             var supplier = KegSupplier.Instance;
             if (supplier != null)
             {
-                AddLabel(Row(44), $"<b>Brewery</b>   <size=18>{supplier.PendingDeliveries} keg(s) on the way · delivered to the back corridor · you can go up to {Money.Format(BarTill.Instance != null ? BarTill.Instance.OverdraftLimitPence : 0)} overdrawn for kegs</size>", 1200);
+                AddLabel(Row(44), Loc.F("<b>Brewery</b>   <size=18>{0} keg(s) on the way · delivered to the back corridor · you can go up to {1} overdrawn for kegs</size>", supplier.PendingDeliveries, Money.Format(BarTill.Instance != null ? BarTill.Instance.OverdraftLimitPence : 0)), 1200);
                 foreach (var drink in new[] { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider })
                 {
                     var row = Row(54);
                     AddLabel(row, $"{Drinks.Name(drink)} keg   {Money.Format(KegSupplier.KegPricePence(drink))}", 500);
                     var d = drink;
-                    if (Progression.Has(drink)) AddButton(row, "Order", 140, () => supplier.RequestOrderRpc(d), TabOn);
+                    if (Progression.Has(drink)) AddButton(row, Loc.T("Order"), 140, () => supplier.RequestOrderRpc(d), TabOn);
                     else AddLabel(row, $"<color=#8a90a0>{Progression.LockedText(Progression.For(drink))}</color>", 300);
                 }
             }
@@ -515,23 +516,23 @@ namespace BarOwner.UI
             if (sink != null)
             {
                 Row(16);
-                AddLabel(Row(44), $"<b>Glassware</b>   <size=18>you own {sink.Owned} · {sink.Clean} clean on the rack · {sink.Dirty} in the sink</size>", 1200);
+                AddLabel(Row(44), Loc.F("<b>Glassware</b>   <size=18>you own {0} · {1} clean on the rack · {2} in the sink</size>", sink.Owned, sink.Clean, sink.Dirty), 1200);
                 var row = Row(54);
-                AddLabel(row, $"Box of {sink.GlassBoxSize} pint glasses   {Money.Format(sink.GlassBoxPricePence)}", 500);
-                AddButton(row, "Buy", 140, () => sink.RequestBuyGlassesRpc(), TabOn);
+                AddLabel(row, Loc.F("Box of {0} pint glasses   {1}", sink.GlassBoxSize, Money.Format(sink.GlassBoxPricePence)), 500);
+                AddButton(row, Loc.T("Buy"), 140, () => sink.RequestBuyGlassesRpc(), TabOn);
             }
 
             var kitchen = Kitchen.Kitchen.Instance;
             if (kitchen != null && Progression.Has(Feature.Kitchen))
             {
                 Row(12);
-                AddLabel(Row(40), $"<b>Cash and carry</b>   <size=18>{kitchen.PendingDeliveries} box(es) on the way · left out front: carry them to the kitchen fridge</size>", 1200);
+                AddLabel(Row(40), Loc.F("<b>Cash and carry</b>   <size=18>{0} box(es) on the way · left out front: carry them to the kitchen fridge</size>", kitchen.PendingDeliveries), 1200);
                 foreach (var dish in Kitchen.Dishes.All)
                 {
                     var row = Row(48);
-                    AddLabel(row, $"Box of {Kitchen.Dishes.BoxSize(dish)} {Kitchen.Dishes.Name(dish).ToLowerInvariant()}   {Money.Format(Kitchen.Dishes.BoxPrice(dish))}   <size=18>({kitchen.Stock(dish)} in the fridge)</size>", 640);
+                    AddLabel(row, Loc.F("Box of {0} {1}   {2}   <size=18>({3} in the fridge)</size>", Kitchen.Dishes.BoxSize(dish), Kitchen.Dishes.Name(dish).ToLowerInvariant(), Money.Format(Kitchen.Dishes.BoxPrice(dish)), kitchen.Stock(dish)), 640);
                     var d = dish;
-                    AddButton(row, "Order", 140, () => kitchen.RequestOrderRpc(d), TabOn);
+                    AddButton(row, Loc.T("Order"), 140, () => kitchen.RequestOrderRpc(d), TabOn);
                 }
             }
         }
@@ -541,7 +542,7 @@ namespace BarOwner.UI
             var schedule = EventSchedule.Instance;
             if (schedule == null) return;
             int today = DayClock.Instance != null ? StaffNames.WeekdayOf(DayClock.Instance.Day) : -1;
-            AddLabel(Row(44), "Click to change a night. Costs are paid on the night; some need equipment (see the furniture catalogue).", 1200);
+            AddLabel(Row(44), Loc.T("Click to change a night. Costs are paid on the night; some need equipment (see the furniture catalogue)."), 1200);
             for (int d = 0; d < 7; d++)
             {
                 var night = schedule.ThemeFor(d);
@@ -549,7 +550,7 @@ namespace BarOwner.UI
                 string cost = ThemeNights.CostPence(night) > 0 ? $"  <size=18>({Money.Format(ThemeNights.CostPence(night))})</size>" : "";
                 AddLabel(row, $"{(d == today ? "<color=#ffd24d>> " : "")}<b>{StaffNames.Weekdays[d]}</b>{(d == today ? " (today)</color>" : "")}   {ThemeNights.Name(night)}{cost}", 640);
                 int day = d;
-                AddButton(row, "Change", 140, () => schedule.RequestCycleRpc(day), TabOn);
+                AddButton(row, Loc.T("Change"), 140, () => schedule.RequestCycleRpc(day), TabOn);
             }
         }
 
@@ -560,15 +561,15 @@ namespace BarOwner.UI
             var reviews = ledger.Reviews;
             if (reviews.Count == 0)
             {
-                AddLabel(Row(44), "<i>No reviews yet. Give people a night to remember (for the right reasons) and they'll write about it.</i>", 1200);
+                AddLabel(Row(44), Loc.T("<i>No reviews yet. Give people a night to remember (for the right reasons) and they'll write about it.</i>"), 1200);
                 return;
             }
-            AddLabel(Row(44), $"<b>Average {ledger.AverageStars:0.0} / 5</b> from the last {reviews.Count} reviews.  <size=18>Today's reviews nudge your reputation up or down.</size>", 1200);
+            AddLabel(Row(44), Loc.F("<b>Average {0:0.0} / 5</b> from the last {1} reviews.  <size=18>Today's reviews nudge your reputation up or down.</size>", ledger.AverageStars, reviews.Count), 1200);
             for (int i = reviews.Count - 1, shown = 0; i >= 0 && shown < 12; i--, shown++)
             {
                 var r = reviews[i];
                 string colour = r.Stars >= 4 ? "#7fe07f" : r.Stars <= 2 ? "#ff8866" : "#ffd24d";
-                AddLabel(Row(50), $"<color={colour}><b>{PubLedger.Stars(r.Stars)}</b></color>  <b>{r.Name}</b>  <size=17>day {r.Day}</size>\n<size=19><i>\"{r.Text}\"</i></size>", 1200);
+                AddLabel(Row(50), Loc.F("<color={0}><b>{1}</b></color>  <b>{2}</b>  <size=17>day {3}</size>\n<size=19><i>\"{4}\"</i></size>", colour, PubLedger.Stars(r.Stars), r.Name, r.Day, r.Text), 1200);
             }
         }
 
@@ -578,10 +579,10 @@ namespace BarOwner.UI
             if (ledger == null) return;
             var history = ledger.History;
             if (ledger.LoanPence > 0)
-                AddLabel(Row(44), $"<color=#ffc15a><b>Brewery loan</b>   {Money.Format(ledger.LoanPence)} still owed · a fifth of each night's takings goes back to them</color>", 1200);
+                AddLabel(Row(44), Loc.F("<color=#ffc15a><b>Brewery loan</b>   {0} still owed · a fifth of each night's takings goes back to them</color>", Money.Format(ledger.LoanPence)), 1200);
             if (history.Count == 0)
             {
-                AddLabel(Row(44), "<i>No days on the books yet. Finish a day and the figures show up here.</i>", 1200);
+                AddLabel(Row(44), Loc.T("<i>No days on the books yet. Finish a day and the figures show up here.</i>"), 1200);
                 return;
             }
 
@@ -592,8 +593,8 @@ namespace BarOwner.UI
                 income += history[i].Income; costs += history[i].Costs;
                 served += history[i].Served; walkouts += history[i].Walkouts;
             }
-            AddLabel(Row(44), $"<b>Last {days} days:</b>  income {Money.Format(income)} · costs {Money.Format(costs)} · " +
-                           $"profit <b>{ProfitText(income - costs)}</b> · {served} pints · {walkouts} walk-outs", 1200);
+            AddLabel(Row(44), Loc.F("<b>Last {0} days:</b>  income {1} · costs {2} · ", days, Money.Format(income), Money.Format(costs)) +
+                           Loc.F("profit <b>{0}</b> · {1} pints · {2} walk-outs", ProfitText(income - costs), served, walkouts), 1200);
 
             var head = Row(36);
             foreach (var (text, w) in Columns) AddLabel(head, $"<b>{text}</b>", w);
@@ -601,7 +602,7 @@ namespace BarOwner.UI
             {
                 var d = history[i];
                 var row = Row(34);
-                AddLabel(row, $"Day {d.Day}", Columns[0].width);
+                AddLabel(row, Loc.F("Day {0}", d.Day), Columns[0].width);
                 AddLabel(row, d.Customers.ToString(), Columns[1].width);
                 AddLabel(row, d.Served.ToString(), Columns[2].width);
                 AddLabel(row, d.Walkouts.ToString(), Columns[3].width);

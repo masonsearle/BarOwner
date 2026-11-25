@@ -8,6 +8,7 @@ using BarOwner.Staff;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.EditorTools
 {
@@ -60,9 +61,9 @@ namespace BarOwner.EditorTools
             var ink = BoardInk;
             FramePanel(f, board, "Cork", 0f, 1.68f, 3.6f, 1.45f, m.Crate, 0.01f);
             BoardArt(board, "Prop_Board_Staff", "Cork");
-            FrameText(f, board, "Title", 0f, 2.27f, new Vector2(1200f, 60f), 44, "STAFF NOTICEBOARD", ink, bold: true);
-            FrameText(f, board, "ApplicantsHeader", -0.95f, 2.12f, new Vector2(700f, 40f), 28, "WANTED: BAR STAFF (applicants today)", ink, align: TextAnchor.MiddleLeft);
-            FrameText(f, board, "StaffHeader", 0.75f, 2.12f, new Vector2(560f, 40f), 28, "YOUR STAFF & ROTA", ink, align: TextAnchor.MiddleLeft);
+            FrameText(f, board, "Title", 0f, 2.27f, new Vector2(1200f, 60f), 44, Loc.Key("STAFF NOTICEBOARD"), ink, bold: true);
+            FrameText(f, board, "ApplicantsHeader", -0.95f, 2.12f, new Vector2(700f, 40f), 28, Loc.Key("WANTED: BAR STAFF (applicants today)"), ink, align: TextAnchor.MiddleLeft);
+            FrameText(f, board, "StaffHeader", 0.75f, 2.12f, new Vector2(560f, 40f), 28, Loc.Key("YOUR STAFF & ROTA"), ink, align: TextAnchor.MiddleLeft);
 
             var applicantTexts = new Text[StaffManager.ApplicantsPerDay];
             var hireButtons = new GameObject[StaffManager.ApplicantsPerDay];
@@ -113,7 +114,7 @@ namespace BarOwner.EditorTools
             var ink = BoardInk;
             FramePanel(f, board, "Backing", 0f, 1.33f, 1.0f, 1.25f, m.WoodDark, 0.01f);
             BoardArt(board, "Prop_Board_Orders", "Backing");
-            FrameText(f, board, "Title", 0f, 1.85f, new Vector2(400f, 60f), 38, "BREWERY ORDERS", Color.white, bold: true);
+            FrameText(f, board, "Title", 0f, 1.85f, new Vector2(400f, 60f), 38, Loc.Key("BREWERY ORDERS"), Color.white, bold: true);
             DrinkType[] drinks = { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider };
             for (int i = 0; i < drinks.Length; i++)
             {
@@ -127,14 +128,14 @@ namespace BarOwner.EditorTools
             }
             var glasses = FrameButton(f, board, "Order_Glasses", 0f, 0.85f, 0.85f, 0.2f, m.Ceiling);
             glasses.AddComponent<GlassOrderButton>();
-            FrameText(f, board, "Label", 0f, 0.85f, new Vector2(380f, 80f), 30, "Box of 6 glasses  £9.00", ink, offset: 0.05f);
+            FrameText(f, board, "Label", 0f, 0.85f, new Vector2(380f, 80f), 30, Loc.Key("Box of 6 glasses  £9.00"), ink, offset: 0.05f);
         }
 
         private static void BuildEventsBoardOn(WallFrame f, Transform board, Palette m)
         {
             FramePanel(f, board, "Backing", 0f, 1.55f, 1.6f, 1.45f, m.Dark, 0.01f);
             BoardArt(board, "Prop_Board_Events", "Backing");
-            FrameText(f, board, "Title", 0f, 2.15f, new Vector2(700f, 60f), 36, "THEME NIGHTS (weekly)", Color.white, bold: true);
+            FrameText(f, board, "Title", 0f, 2.15f, new Vector2(700f, 60f), 36, Loc.Key("THEME NIGHTS (weekly)"), Color.white, bold: true);
             for (int d = 0; d < 7; d++)
             {
                 float v = 1.98f - d * 0.15f;
@@ -152,7 +153,7 @@ namespace BarOwner.EditorTools
             var ink = BoardInk;
             FramePanel(f, board, "Backing", 0f, 1.5f, 1.25f, 1.55f, m.Ceiling, 0.01f);
             BoardArt(board, "Prop_Board_Catalogue", "Backing");
-            FrameText(f, board, "Title", 0f, 2.18f, new Vector2(520f, 60f), 36, "FURNITURE CATALOGUE", ink, bold: true);
+            FrameText(f, board, "Title", 0f, 2.18f, new Vector2(520f, 60f), 36, Loc.Key("FURNITURE CATALOGUE"), ink, bold: true);
             for (int i = 0; i < DecorCatalog.All.Length; i++)
             {
                 var type = DecorCatalog.All[i];

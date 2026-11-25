@@ -10,6 +10,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
+using BarOwner.Localization;
 
 namespace BarOwner.EditorTools
 {
@@ -622,7 +623,7 @@ namespace BarOwner.EditorTools
             text.alignment = TextAnchor.MiddleCenter;
             text.color = new Color(0.95f, 0.95f, 0.9f);
             text.supportRichText = true;
-            text.text = "DARTS";
+            text.text = Loc.Key("DARTS");
 
             // The oche: a line on the floor 2.37 m out, facing the board.
             var oche = Child(root, "Oche", new Vector3(0.45f, 0f, 2.37f), Quaternion.Euler(0f, 180f, 0f));
@@ -839,19 +840,19 @@ namespace BarOwner.EditorTools
                 return go.GetComponent<Button>();
             }
 
-            MakeText("Title", new Vector2(-800f, 80f), new Vector2(280f, 44f), 30, TextAnchor.MiddleLeft).text = "<b>BUILD MODE</b>";
-            var furnitureTab = MakeButton("Furniture", panel.transform, new Vector2(-615f, 80f), new Vector2(110f, 40f), 20);
-            var wallsTab = MakeButton("Walls", panel.transform, new Vector2(-500f, 80f), new Vector2(110f, 40f), 20);
-            var barTab = MakeButton("Bar", panel.transform, new Vector2(-385f, 80f), new Vector2(110f, 40f), 20);
-            var fitOutTab = MakeButton("Fit-out", panel.transform, new Vector2(-270f, 80f), new Vector2(110f, 40f), 18);
-            var decorTab = MakeButton("Decor", panel.transform, new Vector2(-155f, 80f), new Vector2(110f, 40f), 20);
-            var roomsTab = MakeButton("Rooms", panel.transform, new Vector2(-40f, 80f), new Vector2(110f, 40f), 20);
-            var floorsTab = MakeButton("Floors/Walls", panel.transform, new Vector2(75f, 80f), new Vector2(110f, 40f), 17);
-            var kitchenTab = MakeButton("Kitchen", panel.transform, new Vector2(190f, 80f), new Vector2(110f, 40f), 20);
-            var close = MakeButton("Done  [B]", panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
+            MakeText("Title", new Vector2(-800f, 80f), new Vector2(280f, 44f), 30, TextAnchor.MiddleLeft).text = Loc.Key("<b>BUILD MODE</b>");
+            var furnitureTab = MakeButton(Loc.Key("Furniture"), panel.transform, new Vector2(-615f, 80f), new Vector2(110f, 40f), 20);
+            var wallsTab = MakeButton(Loc.Key("Walls"), panel.transform, new Vector2(-500f, 80f), new Vector2(110f, 40f), 20);
+            var barTab = MakeButton(Loc.Key("Bar"), panel.transform, new Vector2(-385f, 80f), new Vector2(110f, 40f), 20);
+            var fitOutTab = MakeButton(Loc.Key("Fit-out"), panel.transform, new Vector2(-270f, 80f), new Vector2(110f, 40f), 18);
+            var decorTab = MakeButton(Loc.Key("Decor"), panel.transform, new Vector2(-155f, 80f), new Vector2(110f, 40f), 20);
+            var roomsTab = MakeButton(Loc.Key("Rooms"), panel.transform, new Vector2(-40f, 80f), new Vector2(110f, 40f), 20);
+            var floorsTab = MakeButton(Loc.Key("Floors/Walls"), panel.transform, new Vector2(75f, 80f), new Vector2(110f, 40f), 17);
+            var kitchenTab = MakeButton(Loc.Key("Kitchen"), panel.transform, new Vector2(190f, 80f), new Vector2(110f, 40f), 20);
+            var close = MakeButton(Loc.Key("Done  [B]"), panel.transform, new Vector2(840f, 80f), new Vector2(180f, 40f), 22);
             close.GetComponent<Image>().color = new Color(0.55f, 0.85f, 0.5f);
-            MakeText("Help", new Vector2(450f, 80f), new Vector2(580f, 40f), 13, TextAnchor.MiddleRight).text =
-                "LMB place / pick up · drag walls & rooms · RMB cancel · Q/R rotate · Alt free · X sell · WASD/Scroll · Z/C or MMB turn view";
+            MakeText(Loc.Key("Help"), new Vector2(450f, 80f), new Vector2(580f, 40f), 13, TextAnchor.MiddleRight).text =
+                Loc.Key("LMB place / pick up · drag walls & rooms · RMB cancel · Q/R rotate · Alt free · X sell · WASD/Scroll · Z/C or MMB turn view");
             var status = MakeText("Status", new Vector2(0f, -88f), new Vector2(1860f, 34f), 20, TextAnchor.MiddleLeft);
 
             var contentGo = new GameObject("Catalogue", typeof(RectTransform), typeof(HorizontalLayoutGroup));
