@@ -16,7 +16,8 @@ namespace BarOwner.Economy
         {
             var ledger = PubLedger.Instance;
             if (ledger == null || !ledger.IsSpawned) return null;
-            return Loc.F("~{0} {1} (going rate {2}): change prices on the office laptop", Drinks.Name(drink), Money.Format(ledger.PricePence(drink)), Money.Format(Drinks.PricePence(drink)));
+            var d = Drinks.OnLine(drink);
+            return Loc.F("~{0} {1} (going rate {2}): change prices on the office laptop", Drinks.Name(d), Money.Format(ledger.PricePence(d)), Money.Format(Drinks.PricePence(d)));
         }
 
         // (Display only: the price list shows what you charge; the laptop sets it.)

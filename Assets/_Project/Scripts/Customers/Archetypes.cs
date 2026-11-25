@@ -102,21 +102,14 @@ namespace BarOwner.Customers
             return CustomerType.Local;
         }
 
-        /// <summary>This type's drink preferences, blended with tonight's theme.</summary>
-        public static DrinkType PickDrink(CustomerType t, ThemeNight night)
+        /// <summary>
+        /// How much this type fancies a drink of this style tonight: their lager / ale / cider weights (bitter, pale
+        /// ale, IPA and stout all count as ale) blended with the theme night's.
+        /// </summary>
+        public static float StyleWeight(CustomerType t, ThemeNight night, DrinkStyle style)
         {
-            var mine = Traits(t).DrinkWeights;
-            var tonight = ThemeNights.DrinkWeights(night);
-            float total = 0f;
-            var w = new float[Drinks.OnTap.Length];
-            for (int i = 0; i < w.Length; i++) total += w[i] = mine[i] * tonight[i] * 3f;
-            float roll = Random.value * total;
-            for (int i = 0; i < w.Length; i++)
-            {
-                roll -= w[i];
-                if (roll <= 0f) return Drinks.OnTap[i];
-            }
-            return Drinks.OnTap[0];
+            int family = style == DrinkStyle.Lager ? 0 : style == DrinkStyle.Cider ? 2 : 1;
+            return Traits(t).DrinkWeights[family] * ThemeNights.DrinkWeights(night)[family];
         }
     }
 }

@@ -198,9 +198,10 @@ namespace BarOwner.Building
             FurnitureType.HalfWall => Loc.T("Half wall (1 m)"),
             FurnitureType.BarCounter => Loc.T("Bar counter (1 m)"),
             FurnitureType.BackBar => Loc.T("Back bar (1 m)"),
-            FurnitureType.TapLager => Loc.T("Lager tap"),
-            FurnitureType.TapBitter => Loc.T("Bitter tap"),
-            FurnitureType.TapCider => Loc.T("Cider tap"),
+            // A tap pours whatever's on its cellar line (GDD M27); the three look different.
+            FurnitureType.TapLager => Loc.T("Line 1 tap (lager font)"),
+            FurnitureType.TapBitter => Loc.T("Line 2 tap (hand pull)"),
+            FurnitureType.TapCider => Loc.T("Line 3 tap (cider font)"),
             FurnitureType.Till => Loc.T("Till"),
             FurnitureType.GlassRack => Loc.T("Glass rack"),
             FurnitureType.GlassSink => Loc.T("Glass-washing sink"),

@@ -16,8 +16,10 @@ namespace BarOwner.Economy
             for (int i = 0; i < drinks.Length && i < labels.Length; i++)
             {
                 if (labels[i] == null) continue;
-                int price = ledger != null && ledger.IsSpawned ? ledger.PricePence(drinks[i]) : Drinks.PricePence(drinks[i]);
-                string text = $"{Drinks.Name(drinks[i]).ToUpperInvariant()}  {Money.Format(price)}";
+                // Each row is a cellar line: it shows whatever's on that line now.
+                var d = Drinks.OnLine(drinks[i]);
+                int price = ledger != null && ledger.IsSpawned ? ledger.PricePence(d) : Drinks.PricePence(d);
+                string text = $"{Drinks.Name(d).ToUpperInvariant()}  {Money.Format(price)}";
                 if (labels[i].text != text) labels[i].text = text;
             }
         }

@@ -13,7 +13,8 @@ namespace BarOwner.Bar
     /// </summary>
     public class KegSocket : NetworkBehaviour, IInteractable
     {
-        [SerializeField, Tooltip("The drink this line is plumbed for.")] private DrinkType line = DrinkType.Lager;
+        [SerializeField, Tooltip("Which line this is (Lager = 1, Bitter = 2, Cider = 3: lines are numbered like the starting drinks). Any drink can go on it.")]
+        private DrinkType line = DrinkType.Lager;
         [SerializeField] private NetworkObject kegPrefab;
         [SerializeField] private GameObject connectedVisual;
         [SerializeField] private Renderer connectedBand;
@@ -26,10 +27,16 @@ namespace BarOwner.Bar
 
         private readonly NetworkVariable<bool> _connected = new(false);
         private readonly NetworkVariable<float> _pints = new(0f);
+        /// <summary>What's on this line: the keg plugged in, or the last one that was (GDD M27: any drink, any line).</summary>
+        private readonly NetworkVariable<DrinkType> _drink = new(DrinkType.None);
 
         private MaterialPropertyBlock _props;
 
+        /// <summary>The line's number as an id (1–3; the tap with the same number pours from it).</summary>
         public DrinkType Line => line;
+        public int LineNumber => (int)line;
+        /// <summary>The drink on this line.</summary>
+        public DrinkType Drink => _drink.Value != DrinkType.None ? _drink.Value : line;
         public bool IsConnected => _connected.Value;
         public float Pints => _pints.Value;
         public bool HasBeer => _connected.Value && _pints.Value > 0.01f;
@@ -40,6 +47,8 @@ namespace BarOwner.Bar
         {
             All.Add(this);
             _connected.OnValueChanged += OnConnectedChanged;
+            _drink.OnValueChanged += OnDrinkChanged;
+            if (IsServer && _drink.Value == DrinkType.None) _drink.Value = line;
             if (IsServer && startConnectedAndFull)
             {
                 _connected.Value = true;
@@ -52,12 +61,16 @@ namespace BarOwner.Bar
         {
             All.Remove(this);
             _connected.OnValueChanged -= OnConnectedChanged;
+            _drink.OnValueChanged -= OnDrinkChanged;
         }
 
+        private void OnDrinkChanged(DrinkType previous, DrinkType current) => Refresh();
+
         /// <summary>SERVER (loading a save): set what's plugged in.</summary>
-        public void ServerSetState(bool connected, float pints)
+        public void ServerSetState(bool connected, float pints, DrinkType drink = DrinkType.None)
         {
             if (!IsServer) return;
+            if (drink != DrinkType.None) _drink.Value = drink;
             _connected.Value = connected;
             _pints.Value = connected ? Mathf.Clamp(pints, 0f, Keg.Capacity) : 0f;
         }
@@ -76,18 +89,19 @@ namespace BarOwner.Bar
         public string GetPrompt(PlayerInteractor interactor)
         {
             if (!IsSpawned) return null;
-            string name = Drinks.Name(line);
+            string lineName = Drinks.LineName(line);
+            string name = Drinks.Name(Drink);
             var heldKeg = interactor.Held != null ? interactor.Held.GetComponent<Keg>() : null;
 
             if (_connected.Value)
             {
                 string status = HasBeer ? Loc.F("{0}/{1:0} pints", Mathf.FloorToInt(_pints.Value), Keg.Capacity) : Loc.T("EMPTY");
-                return interactor.Held == null ? Loc.F("Unplug {0} keg ({1})", name, status) : Loc.F("~{0} line: {1}", name, status);
+                return interactor.Held == null ? Loc.F("Unplug {0} keg ({1})", name, status) : Loc.F("~{0}: {1}, {2}", lineName, name, status);
             }
 
-            if (heldKeg == null) return Loc.F("~{0} line: no keg plugged in", name);
-            if (heldKeg.Drink != line) return Loc.F("~This line is for {0}, not {1}", name, Drinks.Name(heldKeg.Drink));
-            return Loc.F("Plug in {0}", heldKeg.Describe());
+            if (heldKeg == null) return Loc.F("~{0}: no keg plugged in", lineName);
+            return heldKeg.Drink == Drink ? Loc.F("Plug in {0}", heldKeg.Describe())
+                : Loc.F("Plug in {0}: {1} pours it", heldKeg.Describe(), lineName);
         }
 
         public void Interact(PlayerInteractor interactor)
@@ -104,11 +118,12 @@ namespace BarOwner.Bar
         {
             if (_connected.Value || !kegRef.TryGet(out NetworkObject kegObject)) return;
             var keg = kegObject.GetComponent<Keg>();
-            if (keg == null || keg.Drink != line) return;
+            if (keg == null || keg.Drink == DrinkType.None) return;
             if (keg.Grabbable.HolderId != rpcParams.Receive.SenderClientId) return;
             if (Vector3.Distance(keg.transform.position, transform.position) > connectRange) return;
 
             _pints.Value = keg.Pints;
+            _drink.Value = keg.Drink;
             _connected.Value = true;
             kegObject.Despawn();
         }
@@ -117,11 +132,12 @@ namespace BarOwner.Bar
         /// SERVER (a porter changing the keg): whatever's plugged in pops out at the pop-out point as a loose keg
         /// (returned so they can take the empty to the cage), and the keg they brought is plugged in.
         /// </summary>
-        public Keg ServerSwapIn(float pints)
+        public Keg ServerSwapIn(DrinkType drink, float pints)
         {
             if (!IsServer) return null;
             Keg old = null;
-            if (_connected.Value) old = ServerSpawnKeg(line, _pints.Value, popOutPoint != null ? popOutPoint.position : transform.position);
+            if (_connected.Value) old = ServerSpawnKeg(Drink, _pints.Value, popOutPoint != null ? popOutPoint.position : transform.position);
+            if (drink != DrinkType.None) _drink.Value = drink;
             _pints.Value = Mathf.Clamp(pints, 0f, Keg.Capacity);
             _connected.Value = true;
             return old;
@@ -149,7 +165,7 @@ namespace BarOwner.Bar
             NetworkObject kegObject = Instantiate(kegPrefab, at.position, at.rotation);
             kegObject.DontDestroyWithOwner = true;
             kegObject.Spawn();
-            kegObject.GetComponent<Keg>().ServerSetContents(line, _pints.Value);
+            kegObject.GetComponent<Keg>().ServerSetContents(Drink, _pints.Value);
             kegObject.GetComponent<Grabbable>().ServerGrantTo(sender); // straight into their arms
 
             _connected.Value = false;
@@ -167,7 +183,7 @@ namespace BarOwner.Bar
         private void Refresh()
         {
             if (connectedVisual != null) connectedVisual.SetActive(_connected.Value);
-            KegVisuals.Paint(connectedBand, line, _props);
+            KegVisuals.Paint(connectedBand, Drink, _props);
         }
     }
 }

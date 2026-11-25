@@ -119,7 +119,7 @@ namespace BarOwner.Customers
             Ask.Opinion => Loc.T("What do you make of the place?"),
             Ask.Job => c.Student ? Loc.T("What are you studying?") : c.Retired ? Loc.T("What did you do before you retired?") : Loc.T("What do you do for a living?"),
             Ask.Town => Loc.T("Where are you from?"),
-            Ask.Drink => Loc.F("How's the {0}?", Drinks.Name(c.Drink).ToLowerInvariant()),
+            Ask.Drink => Loc.F("How's the {0}?", Drinks.NameInText(c.Drink)),
             Ask.WithWho => c.Group == GroupKind.Couple ? Loc.T("Is this your other half?") : Loc.T("Who are you in with tonight?"),
             Ask.Weekend => Loc.T("Got anything planned this weekend?"),
             Ask.Regular => c.Regular ? Loc.T("Good to see you again! How've you been?") : Loc.T("First time in here?"),
@@ -206,7 +206,7 @@ namespace BarOwner.Customers
 
         private static string Fill(string line, in TalkContext c) => line
             .Replace("{first}", c.First).Replace("{town}", c.Id.Town).Replace("{job}", c.Id.Job.ToLowerInvariant())
-            .Replace("{drink}", Drinks.Name(c.Drink).ToLowerInvariant()).Replace("{fav}", Drinks.Name(c.Id.Favourite).ToLowerInvariant())
+            .Replace("{drink}", Drinks.NameInText(c.Drink)).Replace("{fav}", Drinks.StyleName(c.Id.Favourite).ToLowerInvariant())
             .Replace("{team}", c.Team).Replace("{partner}", c.Partner ?? "the other half")
             .Replace("{mate}", c.Mates != null && c.Mates.Length > 0 ? c.Mates[0] : "my mate");
 
@@ -303,7 +303,7 @@ namespace BarOwner.Customers
 
         private static string DrinkLine(in TalkContext c)
         {
-            bool favourite = c.Drink == c.Id.Favourite;
+            bool favourite = Drinks.StyleOf(c.Drink) == c.Id.Favourite;
             if (c.DrinksHad == 0) return Loc.T("Haven't got one yet! That's sort of your department.");
             if (c.PriceRatio > 1.3f) return Pick(new[] { Loc.T("It's good. For what I paid, it should be liquid gold."), Loc.T("Nice pint. Pricey, mind.") });
             if (c.Sloshed) return Loc.T("Bes' {drink} I've ever had. Probably. I can't feel my face.");
@@ -655,7 +655,7 @@ namespace BarOwner.Customers
         {
             TheirAsk.HowLong => new[] { Loc.T("Not long. Still finding my feet, honestly."), Loc.T("Since the dinosaurs. I was the barman."), Loc.T("Long enough.") },
             TheirAsk.Trouble => new[] { Loc.T("Not really. It's a friendly crowd."), Loc.T("Only on quiz night. People take it seriously."), Loc.T("Not with me behind the bar.") },
-            TheirAsk.BestPint => new[] { Loc.F("The {0}'s lovely at the minute.", Drinks.Name(c.Id.Favourite).ToLowerInvariant()), Loc.T("Whatever's most expensive."), Loc.T("It's all the same, mate. It's beer.") },
+            TheirAsk.BestPint => new[] { Loc.F("The {0}'s lovely at the minute.", Drinks.Name(c.Drink != DrinkType.None ? c.Drink : DrinkType.Lager)), Loc.T("Whatever's most expensive."), Loc.T("It's all the same, mate. It's beer.") },
             TheirAsk.Food => c.HasKitchen ? new[] { Loc.T("We do! Fish and chips is the one."), Loc.T("Crisps count, right? ...And a proper menu."), Loc.T("Menu's on the board.") } : new[] { Loc.T("Not yet, but it's coming. Promise."), Loc.T("Pork scratchings. Five-star cuisine."), "No." },
             TheirAsk.WhatsOn => new[] { Loc.F("We've got {0}. You should come!", c.WhatsOn), Loc.T("Me, behind the bar, every night. Unmissable."), Loc.T("It's on the board.") },
             TheirAsk.Busy => new[] { Loc.T("Depends on the night. Fridays are mad."), Loc.T("Only when you're in."), Loc.T("Can't you tell?") },
@@ -674,7 +674,7 @@ namespace BarOwner.Customers
             },
             TheirAsk.Wifi => new[] { Loc.T("It's on the card by the till."), Loc.T("TalkToEachOther. All one word."), Loc.T("There isn't one.") },
             TheirAsk.Ghost => new[] { Loc.T("So they say. An old landlord, apparently. Friendly."), Loc.T("Only the barmaid on a Monday morning."), "No." },
-            TheirAsk.Recommend => new[] { Loc.F("A {0}. You look like a {1} person.", Drinks.Name(c.Id.Favourite).ToLowerInvariant(), Drinks.Name(c.Id.Favourite).ToLowerInvariant()), Loc.T("A taxi, by the look of you."), Loc.T("Whatever you're paying for.") },
+            TheirAsk.Recommend => new[] { Loc.F("A {0}. You look like a {1} person.", Drinks.StyleName(c.Id.Favourite).ToLowerInvariant(), Drinks.StyleName(c.Id.Favourite).ToLowerInvariant()), Loc.T("A taxi, by the look of you."), Loc.T("Whatever you're paying for.") },
             _ => new[] { "Yeah.", "Ha!", "No." },
         };
 

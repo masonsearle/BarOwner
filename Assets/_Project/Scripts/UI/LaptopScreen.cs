@@ -92,6 +92,9 @@ namespace BarOwner.UI
                 if (t.transform.IsChildOf(content.parent)) t.font = PubUi.Font;
             textTemplate.font = PubUi.Font;
             title.font = UiArt.Display;
+            MakeScrollable();
+            var pricesLabel = _tabs[(int)Tab.Prices].GetComponentInChildren<Text>();
+            if (pricesLabel != null) pricesLabel.text = Loc.T("Drinks & prices");
             Restyle();
             PhoneScreen.Create(transform, PubUi.Font);
         }
@@ -271,7 +274,7 @@ namespace BarOwner.UI
         {
             if (!root.activeSelf) return;
             var kb = Keyboard.current;
-            if (kb != null && kb.tabKey.wasPressedThisFrame) { Close(); return; }
+            if (kb != null && kb.tabKey.wasPressedThisFrame && !Typing()) { Close(); return; }
             if (PlayerMotor.LocalPlayer == null) { Close(); return; }
 
             if (Time.unscaledTime < _nextCheck) return;
@@ -305,11 +308,15 @@ namespace BarOwner.UI
                 case Tab.Prices:
                     var ledger = PubLedger.Instance;
                     if (ledger != null)
-                        sb.Append(ledger.PricePence(DrinkType.Lager)).Append(ledger.PricePence(DrinkType.Bitter)).Append(ledger.PricePence(DrinkType.Cider));
+                        foreach (var r in ledger.DrinkList) sb.Append(r.Id).Append(r.Name.ToString()).Append(r.PricePence).Append(r.Retired ? 'r' : '-').Append(',');
+                    foreach (var socket in KegSocket.All)
+                        if (socket != null) sb.Append((int)socket.Drink).Append(socket.IsConnected ? 'c' : '-').Append(Mathf.FloorToInt(socket.Pints)).Append(';');
+                    sb.Append('|').Append((int)_renaming).Append(_editStyle).Append(_editAbv).Append(Progression.Has(Feature.MoreDrinks));
                     if (Kitchen.Kitchen.Instance != null) foreach (var d in Kitchen.Dishes.All) sb.Append(',').Append(Kitchen.Kitchen.Instance.Price(d));
                     break;
                 case Tab.Orders:
                     if (KegSupplier.Instance != null) sb.Append(KegSupplier.Instance.PendingDeliveries).Append('|');
+                    if (PubLedger.Instance != null) foreach (var r in PubLedger.Instance.DrinkList) sb.Append(r.Id).Append(r.Name.ToString()).Append(r.Retired ? 'r' : '-');
                     var sink = GlassSink.Instance;
                     if (sink != null) sb.Append(sink.Owned).Append(sink.Clean).Append(sink.Dirty);
                     var kitchenSig = Kitchen.Kitchen.Instance;
@@ -341,9 +348,46 @@ namespace BarOwner.UI
 
         // ---------------------------------------------------------------- pages
 
+        private Tab _builtTab = (Tab)(-1);
+
+        /// <summary>
+        /// The page scrolls (a pub can have two dozen drinks): the content sits in a masked viewport, grows to fit
+        /// its rows, and the wheel (or a pad's triggers) scrolls it. Back to the top when you switch app.
+        /// </summary>
+        private void MakeScrollable()
+        {
+            if (content.parent != null && content.parent.GetComponent<ScrollRect>() != null) return;
+            var viewport = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image), typeof(ScrollRect));
+            var vrt = (RectTransform)viewport.transform;
+            vrt.SetParent(content.parent, false);
+            vrt.SetSiblingIndex(content.GetSiblingIndex());
+            vrt.anchorMin = content.anchorMin;
+            vrt.anchorMax = content.anchorMax;
+            vrt.offsetMin = content.offsetMin;
+            vrt.offsetMax = content.offsetMax;
+            viewport.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0f); // catches the wheel
+            content.SetParent(vrt, false);
+            content.anchorMin = new Vector2(0f, 1f);
+            content.anchorMax = new Vector2(1f, 1f);
+            content.pivot = new Vector2(0.5f, 1f);
+            content.offsetMin = content.offsetMax = Vector2.zero;
+            if (!content.TryGetComponent(out ContentSizeFitter fitter)) fitter = content.gameObject.AddComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            var scroll = viewport.GetComponent<ScrollRect>();
+            scroll.content = content;
+            scroll.viewport = vrt;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 45f;
+            scroll.inertia = false;
+        }
+
         private void Rebuild()
         {
             for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
+            if (_builtTab != _tab) { _builtTab = _tab; content.anchoredPosition = Vector2.zero; }
             for (int i = 0; i < _tabs.Count; i++)
             {
                 bool on = i == (int)_tab;
@@ -368,7 +412,7 @@ namespace BarOwner.UI
             switch (_tab)
             {
                 case Tab.Staff: title.text = Loc.T("Staff & rota"); BuildStaff(); break;
-                case Tab.Prices: title.text = Loc.T("Prices"); BuildPrices(); break;
+                case Tab.Prices: title.text = Loc.T("Drinks & prices      <size=20>brew your own, name them, price them</size>"); BuildPrices(); break;
                 case Tab.Orders: title.text = Loc.T("Orders"); BuildOrders(); break;
                 case Tab.Events: title.text = Loc.T("Theme nights"); BuildEvents(); break;
                 case Tab.Accounts: title.text = Loc.T("Accounts"); BuildAccounts(); break;
@@ -462,18 +506,7 @@ namespace BarOwner.UI
         {
             var ledger = PubLedger.Instance;
             if (ledger == null) return;
-            AddLabel(Row(50), Loc.T("Customers compare your prices to the going rate. Too dear and they walk; cheap pints bring tips and regulars."), 1200);
-            foreach (var drink in new[] { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider })
-            {
-                if (!Progression.Has(drink)) continue;
-                var row = Row(64);
-                int price = ledger.PricePence(drink), standard = Drinks.PricePence(drink);
-                int percent = Mathf.RoundToInt((price - standard) * 100f / standard);
-                string vs = percent == 0 ? Loc.T("At the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color> the going rate", percent) : Loc.F("<color=#7fe07f>{0}% under</color> the going rate", -percent);
-                PriceLabel(row, Drinks.Name(drink), price, vs, standard);
-                var d = drink;
-                PriceButtons(row, delta => ledger.RequestPriceChangeRpc(d, delta));
-            }
+            BuildDrinks(ledger);
 
             var kitchen = Kitchen.Kitchen.Instance;
             if (kitchen == null || !Progression.Has(Feature.Kitchen)) return;
@@ -489,6 +522,183 @@ namespace BarOwner.UI
                 var d = dish;
                 PriceButtons(row, delta => kitchen.RequestPriceChangeRpc(d, delta));
             }
+        }
+
+        // ---------------------------------------------------------------- your drinks (GDD M27)
+
+        private string _editName = "";
+        private DrinkStyle _editStyle = DrinkStyle.PaleAle;
+        private int _editAbv = 42;
+        private DrinkType _renaming = DrinkType.None;
+
+        /// <summary>
+        /// The drinks: what's on each cellar line, every drink on the menu (style, strength, keg cost, price against
+        /// its going rate, ±p, rename, retire), drinks off the menu (bring back), and the brewing form: a name, a
+        /// style and a strength, with what the keg will cost and what punters will expect to pay.
+        /// </summary>
+        private void BuildDrinks(PubLedger ledger)
+        {
+            AddLabel(Row(46), Loc.T("<size=19>Each drink's going rate comes from its style and strength. Too dear and they walk; cheap brings tips and regulars. Put a drink on a line by plugging its keg into that line in the cellar.</size>"), 1200);
+
+            var lines = new StringBuilder("<size=18><color=#aab0bc>");
+            foreach (var socket in KegSocket.All)
+            {
+                if (socket == null || !socket.IsSpawned) continue;
+                string state = !socket.IsConnected ? Loc.T("no keg") : socket.HasBeer ? Loc.F("{0} pints", Mathf.FloorToInt(socket.Pints)) : Loc.T("empty");
+                lines.Append(Loc.F("Line {0}: <b><color=#e8ecf2>{1}</color></b> ({2})", socket.LineNumber, Drinks.Name(socket.Drink), state)).Append("      ");
+            }
+            lines.Append("</color></size>");
+            AddLabel(Row(34), lines.ToString(), 1200);
+
+            int active = ledger.ActiveDrinkCount;
+            var retired = new System.Collections.Generic.List<DrinkRecipe>();
+            foreach (var r in ledger.DrinkList)
+            {
+                if (r.Retired) { retired.Add(r); continue; }
+                var drink = r.Type;
+                if (!Progression.Has(drink) && !Progression.Has(Feature.MoreDrinks)) continue;
+                var row = Row(64);
+                int price = r.PricePence, standard = Drinks.GoingRatePence(drink);
+                int percent = standard > 0 ? Mathf.RoundToInt((price - standard) * 100f / standard) : 0;
+                string vs = percent == 0 ? Loc.T("at the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color>", percent) : Loc.F("<color=#7fe07f>{0}% under</color>", -percent);
+                string details = Loc.F("{0} {1:0.0}% · keg {2} · {3}", Drinks.StyleName(r.Style), r.Abv, Money.Format(Drinks.KegPricePence(drink)), vs);
+                PriceLabel(row, Drinks.Name(drink), price, details, standard);
+                PriceButtons(row, delta => ledger.RequestPriceChangeRpc(drink, delta));
+                if (Progression.Has(Feature.MoreDrinks))
+                {
+                    AddButton(row, Loc.T("Rename"), 110, () => { _renaming = drink; _editName = Drinks.Name(drink); _signature = null; });
+                    bool onLine = false;
+                    foreach (var socket in KegSocket.All) if (socket != null && socket.Drink == drink && socket.IsConnected) onLine = true;
+                    if (active > 1 && !onLine) AddButton(row, Loc.T("Retire"), 100, () => ledger.RequestRetireDrinkRpc(drink, true));
+                    else AddLabel(row, onLine ? Loc.T("<size=16><color=#8a90a0>on a line</color></size>") : "", 100);
+                }
+            }
+
+            if (retired.Count > 0)
+            {
+                AddLabel(Row(34), Loc.T("<size=18><color=#8a90a0>Off the menu (no kegs can be ordered; customers stop asking):</color></size>"), 1200);
+                var row = Row(46);
+                int shown = 0;
+                foreach (var r in retired)
+                {
+                    if (shown++ >= 6) break;
+                    var drink = r.Type;
+                    AddButton(row, Loc.F("Bring back {0}", Drinks.Name(drink)), 260, () => ledger.RequestRetireDrinkRpc(drink, false));
+                }
+            }
+
+            Row(12);
+            if (!Progression.Has(Feature.MoreDrinks))
+            {
+                AddLabel(Row(40), Loc.F("<color=#8a90a0>Brewing your own drinks: {0}.</color>", Progression.LockedText(Feature.MoreDrinks).ToLowerInvariant()), 1200);
+                return;
+            }
+
+            if (_renaming != DrinkType.None)
+            {
+                AddLabel(Row(40), Loc.F("<b>Rename {0}</b>   <size=18>the pump clip, the menu and the customers all follow</size>", Drinks.Name(_renaming)), 1200);
+                var row = Row(52);
+                AddField(row, _editName, 420, v => _editName = v);
+                var target = _renaming;
+                AddButton(row, Loc.T("Save"), 140, () =>
+                {
+                    string clean = Drinks.Clean(_editName);
+                    if (clean.Length > 0) ledger.RequestRenameDrinkRpc(target, new Unity.Collections.FixedString32Bytes(clean));
+                    _renaming = DrinkType.None;
+                    _editName = "";
+                    _signature = null;
+                }, TabOn);
+                AddButton(row, Loc.T("Cancel"), 140, () => { _renaming = DrinkType.None; _editName = ""; _signature = null; });
+                return;
+            }
+
+            AddLabel(Row(40), Loc.T("<b>Brew a new drink</b>   <size=18>name it, pick a style and a strength: they set what a keg costs and what punters will pay</size>"), 1200);
+            var nameRow = Row(52);
+            AddLabel(nameRow, Loc.T("Name"), 110);
+            AddField(nameRow, _editName, 420, v => _editName = v);
+            AddButton(nameRow, Loc.T("Think of one"), 170, () => { _editName = Drinks.RandomName(_editStyle); _signature = null; });
+
+            var styleRow = Row(52);
+            AddLabel(styleRow, Loc.T("Style"), 110);
+            AddButton(styleRow, "<", 48, () => CycleStyle(-1));
+            AddLabel(styleRow, $"<b>{Drinks.StyleName(_editStyle)}</b>", 150).alignment = TextAnchor.MiddleCenter;
+            AddButton(styleRow, ">", 48, () => CycleStyle(1));
+            AddLabel(styleRow, "", 40);
+            AddLabel(styleRow, Loc.T("Strength"), 120);
+            foreach (int step in new[] { -5, -1 }) { int d = step; AddButton(styleRow, d == -5 ? "-0.5" : "-0.1", 70, () => NudgeAbv(d)); }
+            AddLabel(styleRow, $"<b>{_editAbv / 10f:0.0}%</b>", 90).alignment = TextAnchor.MiddleCenter;
+            foreach (int step in new[] { 1, 5 }) { int d = step; AddButton(styleRow, d == 5 ? "+0.5" : "+0.1", 70, () => NudgeAbv(d)); }
+
+            var (min, max) = Drinks.AbvRange(_editStyle);
+            int keg = Drinks.KegPricePence(_editStyle, _editAbv), rate = Drinks.GoingRatePence(_editStyle, _editAbv);
+            AddLabel(Row(40), Loc.F("<size=19><color=#aab0bc>{0} from {1:0.0}% to {2:0.0}% · a keg costs <b><color=#e8ecf2>{3}</color></b> ({4} a pint) · punters expect about <b><color=#e8ecf2>{5}</color></b> a pint · stronger gets them drunk quicker</color></size>",
+                Drinks.StyleName(_editStyle), min / 10f, max / 10f, Money.Format(keg), Money.Format(Drinks.PintCostPence(_editStyle, _editAbv)), Money.Format(rate)), 1200);
+
+            var brewRow = Row(56);
+            AddButton(brewRow, Loc.T("Brew it"), 200, () =>
+            {
+                string clean = Drinks.Clean(_editName);
+                if (clean.Length == 0) { PlayerHUD.ShowLocalMessage(Loc.T("Give it a name first."), 2f); return; }
+                ledger.RequestCreateDrinkRpc(new Unity.Collections.FixedString32Bytes(clean), _editStyle, (byte)_editAbv, 0);
+                _editName = "";
+                _signature = null;
+            }, TabOn);
+            AddLabel(brewRow, Loc.F("<size=18><color=#8a90a0>{0} of {1} drinks on the menu</color></size>", active, Drinks.MaxDrinks), 300);
+        }
+
+        private void CycleStyle(int dir)
+        {
+            int n = Drinks.Styles.Length;
+            int i = Array.IndexOf(Drinks.Styles, _editStyle);
+            _editStyle = Drinks.Styles[((i + dir) % n + n) % n];
+            _editAbv = Drinks.TypicalAbv(_editStyle);
+            _signature = null;
+        }
+
+        private void NudgeAbv(int tenths)
+        {
+            var (min, max) = Drinks.AbvRange(_editStyle);
+            _editAbv = Mathf.Clamp(_editAbv + tenths, min, max);
+            _signature = null;
+        }
+
+        /// <summary>A text box on a row (the laptop's look: light field, dark text).</summary>
+        private InputField AddField(RectTransform row, string text, float width, Action<string> changed)
+        {
+            var go = DefaultControls.CreateInputField(new DefaultControls.Resources());
+            go.transform.SetParent(row, false);
+            var img = go.GetComponent<Image>();
+            img.sprite = PubUi.RoundedSmall;
+            img.type = Image.Type.Sliced;
+            img.color = new Color(0.95f, 0.96f, 0.98f, 1f);
+            var field = go.GetComponent<InputField>();
+            foreach (var t in go.GetComponentsInChildren<Text>(true))
+            {
+                t.font = PubUi.Font;
+                t.fontSize = 22;
+                t.alignment = TextAnchor.MiddleLeft;
+                t.color = new Color(0.12f, 0.12f, 0.15f);
+            }
+            if (field.placeholder is Text placeholder)
+            {
+                placeholder.text = Loc.T("Name your drink…");
+                placeholder.color = new Color(0.12f, 0.12f, 0.15f, 0.45f);
+                placeholder.fontStyle = FontStyle.Italic;
+            }
+            field.characterLimit = Drinks.MaxNameLength;
+            field.SetTextWithoutNotify(text);
+            field.onValueChanged.AddListener(v => changed(v));
+            var le = go.AddComponent<LayoutElement>();
+            le.preferredWidth = width;
+            le.flexibleWidth = 0f;
+            return field;
+        }
+
+        /// <summary>Is someone typing in a box on the laptop (so its keys don't close it)?</summary>
+        private static bool Typing()
+        {
+            var selected = UnityEngine.EventSystems.EventSystem.current != null ? UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject : null;
+            return selected != null && selected.TryGetComponent(out InputField f) && f.isFocused;
         }
 
         /// <summary>Name and price large, how it compares underneath; takes whatever width the buttons leave.</summary>
@@ -518,12 +728,13 @@ namespace BarOwner.UI
             if (supplier != null)
             {
                 AddLabel(Row(44), Loc.F("<b>Brewery</b>   <size=18>{0} keg(s) on the way · delivered to the back corridor · you can go up to {1} overdrawn for kegs</size>", supplier.PendingDeliveries, Money.Format(BarTill.Instance != null ? BarTill.Instance.OverdraftLimitPence : 0)), 1200);
-                foreach (var drink in new[] { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider })
+                foreach (var r in Drinks.All)
                 {
+                    if (r.Retired) continue;
+                    var drink = r.Type;
                     var row = Row(54);
-                    AddLabel(row, $"{Drinks.Name(drink)} keg   {Money.Format(KegSupplier.KegPricePence(drink))}", 500);
-                    var d = drink;
-                    if (Progression.Has(drink)) AddButton(row, Loc.T("Order"), 140, () => supplier.RequestOrderRpc(d), TabOn);
+                    AddLabel(row, Loc.F("{0} keg   {1}   <size=18><color=#aab0bc>{2} {3:0.0}%</color></size>", Drinks.Name(drink), Money.Format(KegSupplier.KegPricePence(drink)), Drinks.StyleName(r.Style), r.Abv), 620);
+                    if (Progression.Has(drink)) AddButton(row, Loc.T("Order"), 140, () => supplier.RequestOrderRpc(drink), TabOn);
                     else AddLabel(row, $"<color=#8a90a0>{Progression.LockedText(Progression.For(drink))}</color>", 300);
                 }
             }

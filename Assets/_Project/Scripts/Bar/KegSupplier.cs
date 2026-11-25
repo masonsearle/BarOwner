@@ -28,14 +28,8 @@ namespace BarOwner.Bar
         public int PendingDeliveries => _pendingCount.Value;
         public int EmptyKegDepositPence => emptyKegDepositPence;
 
-        /// <summary>Price of a full keg in pence (≈60% of what its 20 pints sell for).</summary>
-        public static int KegPricePence(DrinkType drink) => drink switch
-        {
-            DrinkType.Lager => 5500,
-            DrinkType.Bitter => 5000,
-            DrinkType.Cider => 6000,
-            _ => 0,
-        };
+        /// <summary>Price of a full keg in pence: set by the drink's style and strength (Drinks.KegPricePence).</summary>
+        public static int KegPricePence(DrinkType drink) => Drinks.KegPricePence(drink);
 
         public override void OnNetworkSpawn() => Instance = this;
 
@@ -49,6 +43,11 @@ namespace BarOwner.Bar
         {
             int price = KegPricePence(drink);
             if (price <= 0 || BarTill.Instance == null) return;
+            if (!Drinks.TryGet(drink, out var recipe) || recipe.Retired)
+            {
+                DayClock.Instance?.ServerAnnounce(Loc.F("{0} is off the menu: bring it back on the laptop to order it.", Drinks.Name(drink)), 3f);
+                return;
+            }
             if (!Day.Progression.Has(drink))
             {
                 DayClock.Instance?.ServerAnnounce($"{Drinks.Name(drink)}: {Day.Progression.LockedText(Day.Progression.For(drink)).ToLowerInvariant()}", 2.5f);

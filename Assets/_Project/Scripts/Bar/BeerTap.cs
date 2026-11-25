@@ -57,7 +57,8 @@ namespace BarOwner.Bar
         public Vector3 TrayPoint => trayGlass != null ? trayGlass.transform.position
             : (spout != null ? spout.position : transform.position) + Vector3.down * 0.3f;
 
-        [SerializeField] private DrinkType drink = DrinkType.Lager;
+        [SerializeField, Tooltip("Which cellar line feeds this tap (Lager = line 1, Bitter = 2, Cider = 3). It pours whatever keg is on that line.")]
+        private DrinkType drink = DrinkType.Lager;
         [SerializeField] private Transform spout;
         [SerializeField] private Transform handle;
         [SerializeField] private GameObject stream;
@@ -96,7 +97,10 @@ namespace BarOwner.Bar
         private StaffWorker _staffPourer;
         private float _spilt; // server-side running total; becomes "waste" in the M5 end-of-day report
 
-        public DrinkType Drink => drink;
+        /// <summary>What it pours: the drink on its cellar line (GDD M27).</summary>
+        public DrinkType Drink => keg != null ? keg.Drink : drink;
+        /// <summary>Its cellar line (1–3, as an id).</summary>
+        public DrinkType Line => drink;
         public bool IsPouring => _pourer.Value != Nobody;
         public bool HasBeer => keg == null || keg.HasBeer;
 
@@ -123,12 +127,12 @@ namespace BarOwner.Bar
         public string GetPrompt(PlayerInteractor interactor)
         {
             if (!IsSpawned) return null;
-            string name = Drinks.Name(drink);
+            string name = Drinks.Name(Drink);
             if (keg != null && !keg.IsConnected) return Loc.F("~{0}: no keg connected. Plug one in down in the cellar", name);
             if (keg != null && !keg.HasBeer) return Loc.F("~{0}: *sputter* The keg's empty. Change it in the cellar", name);
             if (_pourer.Value == StaffPourer) return Loc.F("~{0} (staff are pouring)", name);
             if (IsPouring && _pourer.Value != NetworkManager.LocalClientId) return Loc.F("~{0} (someone's pouring)", name);
-            string price = Economy.PubLedger.Instance != null ? Money.Format(Economy.PubLedger.Instance.PricePence(drink)) : "";
+            string price = Economy.PubLedger.Instance != null ? Money.Format(Economy.PubLedger.Instance.PricePence(Drink)) : "";
             string left = keg != null ? Loc.F("   ({0} · {1} pints left)", price, Mathf.FloorToInt(keg.Pints)) : "";
             return Loc.F("to pour {0}{1}", name, left);
         }
@@ -181,6 +185,7 @@ namespace BarOwner.Bar
 
         private void Update()
         {
+            UpdateClipLabel();
             if (!IsServer || !IsPouring) return;
 
             if (Time.time - _pourStartedAt > maxPourSeconds)
@@ -215,13 +220,13 @@ namespace BarOwner.Bar
 
             if (staffPour)
             {
-                _staffPourer.ServerAddToGlass(drink, amount);
+                _staffPourer.ServerAddToGlass(Drink, amount);
                 _trayFill.Value = _staffPourer.GlassFill;
                 return;
             }
 
             PintGlass target = FindTarget(_pourer.Value);
-            if (target != null) _spilt += target.ServerAddDrink(drink, amount);
+            if (target != null) _spilt += target.ServerAddDrink(Drink, amount);
             else _spilt += amount;
         }
 
@@ -261,10 +266,90 @@ namespace BarOwner.Bar
         private AudioSource _pourLoop;
         private bool _soundPouring;
 
+        // ---------------------------------------------------------------- the pump clip (everyone)
+
+        private UnityEngine.UI.Text _clipLabel;
+        private DrinkType _clipShows;
+        private int _clipVersion = -1;
+        private static int _drinksVersion;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetVersion()
+        {
+            _drinksVersion = 0;
+            Economy.PubLedger.DrinksChanged -= BumpVersion;
+            Economy.PubLedger.DrinksChanged += BumpVersion;
+        }
+
+        private static void BumpVersion() => _drinksVersion++;
+
+        /// <summary>
+        /// The drink's own name on the tap, facing the customers (it's yours: you named it). A small printed card
+        /// over the pump clip that rocks with the handle; updates when the keg on its line or the name changes.
+        /// </summary>
+        private void UpdateClipLabel()
+        {
+            if (!IsSpawned) return;
+            if (_clipLabel == null)
+            {
+                Transform parent = handle != null ? handle : transform;
+                var go = new GameObject("ClipName", typeof(RectTransform), typeof(Canvas));
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(parent, false);
+                // In front of the clip, customers' side (+Z), turned to face them.
+                Vector3 up = parent.InverseTransformVector(Vector3.up * 0.17f);
+                rt.localPosition = (handle != null ? up : new Vector3(0f, 0.55f, 0f)) + parent.InverseTransformVector(transform.forward * 0.05f);
+                rt.rotation = Quaternion.LookRotation(-transform.forward, Vector3.up);
+                rt.sizeDelta = new Vector2(130f, 44f);
+                Vector3 ls = parent.lossyScale;
+                rt.localScale = new Vector3(0.001f / Mathf.Max(0.0001f, ls.x), 0.001f / Mathf.Max(0.0001f, ls.y), 0.001f / Mathf.Max(0.0001f, ls.z));
+                go.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+
+                var bg = new GameObject("Card", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Image));
+                var brt = (RectTransform)bg.transform;
+                brt.SetParent(rt, false);
+                brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = brt.offsetMax = Vector2.zero;
+                bg.GetComponent<UnityEngine.UI.Image>().color = new Color(0.1f, 0.06f, 0.04f, 0.92f);
+
+                var tgo = new GameObject("Name", typeof(RectTransform), typeof(CanvasRenderer), typeof(UnityEngine.UI.Text));
+                var trt = (RectTransform)tgo.transform;
+                trt.SetParent(rt, false);
+                trt.anchorMin = Vector2.zero; trt.anchorMax = Vector2.one; trt.offsetMin = new Vector2(5f, 2f); trt.offsetMax = new Vector2(-5f, -2f);
+                _clipLabel = tgo.GetComponent<UnityEngine.UI.Text>();
+                var art = UI.UiArt.Current;
+                _clipLabel.font = art != null && art.sign != null ? art.sign : art != null && art.display != null ? art.display : UI.PubUi.Font;
+                _clipLabel.alignment = TextAnchor.MiddleCenter;
+                _clipLabel.color = new Color(1f, 0.85f, 0.45f);
+                _clipLabel.resizeTextForBestFit = true;
+                _clipLabel.resizeTextMinSize = 8;
+                _clipLabel.resizeTextMaxSize = 22;
+                _clipLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+                _clipLabel.verticalOverflow = VerticalWrapMode.Truncate;
+                _clipLabel.raycastTarget = false;
+            }
+            var d = Drink;
+            if (d == _clipShows && _clipVersion == _drinksVersion) return;
+            _clipShows = d;
+            _clipVersion = _drinksVersion;
+            _clipLabel.text = Drinks.Name(d);
+        }
+
         private void ApplyVisuals()
         {
             bool pouring = IsPouring;
-            if (stream != null) stream.SetActive(pouring);
+            if (stream != null)
+            {
+                stream.SetActive(pouring);
+                // The stream is the colour of what's on the line (a stout runs black from any tap).
+                if (pouring && stream.TryGetComponent(out Renderer streamRenderer))
+                {
+                    _props ??= new MaterialPropertyBlock();
+                    streamRenderer.GetPropertyBlock(_props);
+                    var c = Drinks.LiquidColour(Drink);
+                    _props.SetColor("_BaseColor", new Color(c.r, c.g, c.b, streamRenderer.sharedMaterial != null && streamRenderer.sharedMaterial.HasProperty("_BaseColor") ? streamRenderer.sharedMaterial.GetColor("_BaseColor").a : c.a));
+                    streamRenderer.SetPropertyBlock(_props);
+                }
+            }
             // The handle clunks and the beer runs.
             if (pouring != _soundPouring)
             {
@@ -291,7 +376,7 @@ namespace BarOwner.Bar
                     {
                         _props ??= new MaterialPropertyBlock();
                         trayLiquidRenderer.GetPropertyBlock(_props);
-                        _props.SetColor("_BaseColor", Drinks.LiquidColour(drink));
+                        _props.SetColor("_BaseColor", Drinks.LiquidColour(Drink));
                         trayLiquidRenderer.SetPropertyBlock(_props);
                     }
                 }

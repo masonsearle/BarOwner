@@ -11,7 +11,7 @@ namespace BarOwner.Day
     public enum Feature : byte
     {
         Basics,        // day 1: the bar, lager, somewhere to sit
-        MoreDrinks,    // bitter and cider taps and kegs
+        MoreDrinks,    // lines 2 and 3 (bitter and cider to start), and brewing your own drinks
         Toilets,       // cubicles, hand basins; customers start needing the loo
         Decor,         // decor, wall decor, comfier seating, floor and wall finishes, display boards
         Trouble,       // rowdy drunks who kick off
@@ -107,7 +107,7 @@ namespace BarOwner.Day
         public static string Name(Feature f) => f switch
         {
             Feature.Basics => Loc.T("The bar"),
-            Feature.MoreDrinks => Loc.T("Bitter and cider"),
+            Feature.MoreDrinks => Loc.T("More drinks, and your own"),
             Feature.Toilets => Loc.T("Toilets"),
             Feature.Decor => Loc.T("Decor and comfy seats"),
             Feature.Staff => Loc.T("Staff"),
@@ -125,7 +125,7 @@ namespace BarOwner.Day
         /// <summary>What it means for you (the morning's unlock card).</summary>
         public static string Blurb(Feature f) => f switch
         {
-            Feature.MoreDrinks => Loc.T("Bitter and cider taps in build mode (Bar tab), and their kegs on the laptop's Orders. Customers only order what you've got on tap."),
+            Feature.MoreDrinks => Loc.T("Taps for lines 2 and 3 in build mode (Bar tab): bitter and cider to start. And brew your own on the laptop (Drinks & prices): name it, pick a style and strength, order a keg and plug it into any line. Customers only order what's on tap."),
             Feature.Toilets => Loc.T("From today your punters need the loo. Build a toilet cubicle and a hand basin (Fit-out tab) or they'll moan and leave early."),
             Feature.Decor => Loc.T("Decor, wall decor, sofas and benches, floor and wall finishes, and display boards: a nicer room keeps people longer."),
             Feature.Staff => Loc.T("Hire bar staff and porters on pintr (laptop, or your phone [P]). Set their days on Staff & rota; they text the pub phone."),

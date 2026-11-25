@@ -16,7 +16,8 @@ namespace BarOwner.Bar
             var supplier = KegSupplier.Instance;
             if (supplier == null || !supplier.IsSpawned) return null;
             string pending = supplier.PendingDeliveries > 0 ? Loc.F("   ({0} on the way)", supplier.PendingDeliveries) : "";
-            return Loc.F("~{0} keg {1}: order on the office laptop (Orders){2}", Drinks.Name(drink), Money.Format(KegSupplier.KegPricePence(drink)), pending);
+            var d = Drinks.OnLine(drink);
+            return Loc.F("~{0} keg {1}: order on the office laptop (Orders){2}", Drinks.Name(d), Money.Format(KegSupplier.KegPricePence(d)), pending);
         }
 
         // (Display only: deliveries are ordered on the laptop.)

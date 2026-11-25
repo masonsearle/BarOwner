@@ -591,23 +591,51 @@ namespace BarOwner.Customers
 
         // ---------------------------------------------------------------- ordering
 
-        /// <summary>Regulars mostly have "the usual"; everyone leans towards their favourite.</summary>
-        private DrinkType PickDrink() => OnTapOr(
-            _usual.Value != DrinkType.None && Random.value < 0.8f ? _usual.Value
-            : Random.value < 0.55f ? Identity.Favourite
-            : CustomerTypes.PickDrink(_type.Value, Tonight));
+        private static readonly List<DrinkType> PouredNow = new();
 
-        /// <summary>Nobody orders what the pub doesn't sell: no cider tap, they'll have something you do pour.</summary>
-        private static DrinkType OnTapOr(DrinkType wanted)
+        /// <summary>
+        /// What they'll have, from what's on the taps (GDD M27). Regulars mostly have "the usual" if it's on. Otherwise
+        /// every drink pouring gets a weight: their type's taste for its style (and tonight's theme), three times that
+        /// for their favourite style, strength (the rowdier the crowd the stronger they like it; the rest want a
+        /// session pint), price (dearer than they'll stand is a long shot, cheap is tempting) and a nudge to stick
+        /// with what they're on. Nobody orders what the pub doesn't pour.
+        /// </summary>
+        private DrinkType PickDrink()
         {
-            if (Drinks.Pours(wanted)) return wanted;
-            int n = 0;
-            foreach (var d in Drinks.OnTap) if (Drinks.Pours(d)) n++;
-            if (n == 0) return wanted;
-            int pick = Random.Range(0, n);
-            foreach (var d in Drinks.OnTap)
-                if (Drinks.Pours(d) && pick-- == 0) return d;
-            return wanted;
+            var poured = Drinks.Poured(PouredNow);
+            if (_usual.Value != DrinkType.None && Random.value < 0.8f && poured.Contains(_usual.Value)) return _usual.Value;
+            if (poured.Count == 0) return _usual.Value != DrinkType.None ? _usual.Value : DrinkType.Lager;
+            if (poured.Count == 1) return poured[0];
+
+            var ledger = PubLedger.Instance;
+            var traits = Traits;
+            float tolerance = EffectiveTolerance();
+            float total = 0f;
+            var weights = new float[poured.Count];
+            for (int i = 0; i < poured.Count; i++)
+            {
+                var d = poured[i];
+                var style = Drinks.StyleOf(d);
+                float w = CustomerTypes.StyleWeight(_type.Value, Tonight, style) + 0.05f;
+                if (style == Identity.Favourite) w *= 3f;
+                w *= Mathf.Clamp(1f + (traits.Rowdiness - 0.3f) * (Drinks.Abv(d) - 4.5f) * 0.6f, 0.35f, 2f);
+                if (ledger != null)
+                {
+                    float ratio = ledger.PriceRatio(d);
+                    if (ratio > tolerance) w *= 0.15f;
+                    else if (ratio < 0.9f) w *= 1.3f;
+                }
+                if (d == _lastDrink && _drinksHad > 0) w *= 1.6f;
+                weights[i] = w;
+                total += w;
+            }
+            float roll = Random.value * total;
+            for (int i = 0; i < poured.Count; i++)
+            {
+                roll -= weights[i];
+                if (roll <= 0f) return poured[i];
+            }
+            return poured[poured.Count - 1];
         }
 
         /// <summary>Waiting to be served, at the bar or (table service) in their seat.</summary>
@@ -677,11 +705,13 @@ namespace BarOwner.Customers
         private void FinishDrink(bool closing)
         {
             _director.ServerSpawnEmptyGlass(_glassDropPoint);
+            DrinkType had = _holding.Value;
             _holding.Value = DrinkType.None;
             _drinksHad++;
             _bladder += Random.Range(0.45f, 0.65f) + _drunk.Value * 0.2f;
             var traits = Traits;
-            _drunk.Value = Mathf.Min(1f, _drunk.Value + traits.DrunkPerPint * Random.Range(0.8f, 1.2f));
+            // Stronger stuff gets them there faster (a 7% IPA is about 1.7 ordinary pints).
+            _drunk.Value = Mathf.Min(1f, _drunk.Value + traits.DrunkPerPint * Drinks.Strength(had != DrinkType.None ? had : _lastDrink) * Random.Range(0.8f, 1.2f));
 
             if (!IsSloshed) _mood.Value = Mathf.Min(1f, _mood.Value + 0.03f); // a pint or two cheers anyone up
 

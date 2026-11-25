@@ -30,7 +30,8 @@ namespace BarOwner.Customers
         public readonly int BirthDay, BirthMonth;
         public readonly string Town;
         public readonly string Job;
-        public readonly DrinkType Favourite;
+        /// <summary>The kind of drink they like best (GDD M27: a style, so it works with the landlord's own drinks).</summary>
+        public readonly DrinkStyle Favourite;
         public readonly string LicenceNumber;
         public readonly int ExpiryYear;
         public readonly bool IsFake;
@@ -116,7 +117,11 @@ namespace BarOwner.Customers
 
             var weights = CustomerTypes.Traits(type).DrinkWeights;
             double roll = rng.NextDouble() * (weights[0] + weights[1] + weights[2]);
-            Favourite = roll < weights[0] ? DrinkType.Lager : roll < weights[0] + weights[1] ? DrinkType.Bitter : DrinkType.Cider;
+            // Lager drinkers, ale drinkers (bitter, pale, IPA or stout) and cider drinkers.
+            double ale = rng.NextDouble();
+            Favourite = roll < weights[0] ? DrinkStyle.Lager
+                : roll < weights[0] + weights[1] ? (ale < 0.4 ? DrinkStyle.Bitter : ale < 0.65 ? DrinkStyle.PaleAle : ale < 0.85 ? DrinkStyle.Ipa : DrinkStyle.Stout)
+                : DrinkStyle.Cider;
 
             HairShade = rng.Next(HairColours);
             ExpiryYear = GameYear + 1 + rng.Next(9);

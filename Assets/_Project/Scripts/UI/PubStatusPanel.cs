@@ -92,7 +92,8 @@ namespace BarOwner.UI
                 float pints = s.IsConnected ? s.Pints : 0f;
                 string colour = pints <= 0.05f ? Bad : pints <= lowKegPints ? Warn : Good;
                 string amount = !s.IsConnected ? Loc.T("no keg") : pints <= 0.05f ? Loc.T("EMPTY") : Loc.F("{0} pints", Mathf.FloorToInt(pints));
-                _sb.Append($"  {Drinks.Name(s.Line)}: {C(colour, amount)}  {Meter(pints / Keg.Capacity, colour)}\n");
+                // "1 · Landlord's Revenge: 14 pints ●●●○○" (line number, then what's on it).
+                _sb.Append($"  {C(Dim, s.LineNumber.ToString())} {Drinks.Name(s.Drink)}: {C(colour, amount)}  {Meter(pints / Keg.Capacity, colour)}\n");
                 CheckKeg(s, pints);
             }
             if (!anyLine) _sb.Append(C(Dim, Loc.T("  no beer lines yet\n")));
@@ -105,7 +106,7 @@ namespace BarOwner.UI
             else
             {
                 bool first = true;
-                foreach (var kv in spares) { _sb.Append(first ? "" : ", ").Append($"{kv.Value} {Drinks.Name(kv.Key).ToLowerInvariant()}"); first = false; }
+                foreach (var kv in spares) { _sb.Append(first ? "" : ", ").Append($"{kv.Value} {Drinks.NameInText(kv.Key)}"); first = false; }
             }
             _sb.Append('\n');
 
@@ -210,8 +211,8 @@ namespace BarOwner.UI
             bool seen = _lastPints.TryGetValue(s, out float before);
             _lastPints[s] = pints;
             if (!seen || !s.IsConnected) return;
-            string name = Drinks.Name(s.Line);
-            if (before > 0.05f && pints <= 0.05f) PubAlerts.Raise(Loc.F("The {0} has run dry: change the keg in the cellar", name.ToLowerInvariant()), AlertKind.Danger);
+            string name = Drinks.Name(s.Drink);
+            if (before > 0.05f && pints <= 0.05f) PubAlerts.Raise(Loc.F("The {0} has run dry: change the keg in the cellar", Drinks.NameInText(s.Drink)), AlertKind.Danger);
             else if (before > lowKegPints && pints <= lowKegPints) PubAlerts.Raise(Loc.F("{0} running low: {1} pints left", name, Mathf.FloorToInt(pints)), AlertKind.Warning);
         }
 

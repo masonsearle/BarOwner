@@ -152,7 +152,7 @@ namespace BarOwner.UI
                     Tab = "Bar", Items = fittings, BeforeOpening = true,
                     Checks = new[]
                     {
-                        new Check { Label = Loc.T("Lager tap (on a counter)"), Done = () => Placeable.Any(FurnitureType.TapLager) },
+                        new Check { Label = Loc.T("Line 1 tap (on a counter)"), Done = () => Placeable.Any(FurnitureType.TapLager) },
                         new Check { Label = Loc.T("Till (on a counter)"), Done = () => Placeable.Any(FurnitureType.Till) },
                         new Check { Label = Loc.T("Glass rack"), Done = () => Placeable.Any(FurnitureType.GlassRack) },
                         new Check { Label = Loc.T("Glass-washing sink"), Done = () => Placeable.Any(FurnitureType.GlassSink) },
@@ -237,7 +237,8 @@ namespace BarOwner.UI
                 {
                     new Check { Label = Loc.T("Build a toilet cubicle"), Done = () => Placeable.Any(FurnitureType.ToiletCubicle), Tab = "FitOut", Items = t => t == FurnitureType.ToiletCubicle },
                     new Check { Label = Loc.T("And a hand basin"), Done = () => Placeable.Any(FurnitureType.HandBasin), Tab = "FitOut", Items = t => t == FurnitureType.HandBasin },
-                    new Check { Label = Loc.T("Add a bitter or cider tap"), Done = () => Placeable.Any(FurnitureType.TapBitter) || Placeable.Any(FurnitureType.TapCider), Tab = "Bar", Items = t => t == FurnitureType.TapBitter || t == FurnitureType.TapCider },
+                    new Check { Label = Loc.T("Add a second tap (line 2 or 3)"), Done = () => Placeable.Any(FurnitureType.TapBitter) || Placeable.Any(FurnitureType.TapCider), Tab = "Bar", Items = t => t == FurnitureType.TapBitter || t == FurnitureType.TapCider },
+                    new Check { Label = Loc.T("Brew your own drink (laptop: Drinks & prices)"), Done = () => Drinks.All.Count > Drinks.Lines },
                     new Check { Label = Loc.T("Make it cosy: a bit of decor"), Done = AnyDecorOut, Tab = "Decor", Items = FurnitureCatalog.IsWallDecor },
                 },
                 [3] = new[]
@@ -300,10 +301,10 @@ namespace BarOwner.UI
             if (c == null && glass == null)
                 return Loc.T("Get behind the bar. Customers queue at the front and wait to be served: the first one won't be long.");
             string who = c != null ? c.DisplayName.Split(' ')[0] : Loc.T("They");
-            string drink = c != null ? Drinks.Name(c.WantsDrink).ToLowerInvariant() : "pint";
+            string drink = c != null ? Drinks.NameInText(c.WantsDrink) : "pint";
             if (glass == null) return Loc.F("{0} wants a {1}. Grab a clean glass from the glass rack [E].", who, drink);
             if (glass.IsDirty) return Loc.T("That glass is dirty. Put it in the sink [E] and take a clean one from the rack.");
-            if (glass.Fill < 0.85f) return Loc.F("Hold [E] at the {0} tap to pour. Let go when it's near the top: a short pint gets sent back.", (c != null ? Drinks.Name(c.WantsDrink).ToLowerInvariant() : Loc.T("lager")));
+            if (glass.Fill < 0.85f) return Loc.F("Hold [E] at the {0} tap to pour. Let go when it's near the top: a short pint gets sent back.", (c != null ? Drinks.NameInText(c.WantsDrink) : Loc.T("lager")));
             return Loc.F("Lovely. Take it to {0} and press [E] to hand it over.", who);
         }
 
@@ -597,10 +598,10 @@ namespace BarOwner.UI
         {
             KegSocket dry = null;
             foreach (var s in KegSocket.All)
-                if (s != null && s.IsSpawned && !s.HasBeer && Drinks.Pours(s.Line)) { dry = s; break; }
+                if (s != null && s.IsSpawned && !s.HasBeer && Drinks.Pours(s.Drink)) { dry = s; break; }
             if (dry == null) return false;
 
-            string drink = Drinks.Name(dry.Line).ToLowerInvariant();
+            string drink = Drinks.NameInText(dry.Drink);
             var held = PlayerInteractor.Local != null ? PlayerInteractor.Local.Held : null;
             var heldKeg = held != null ? held.GetComponent<Keg>() : null;
             string body;
@@ -611,7 +612,7 @@ namespace BarOwner.UI
                     : Loc.F("Put down what you're carrying, then unplug the empty {0} keg in the cellar [E].", drink);
                 _target = Pos(dry.transform);
             }
-            else if (heldKeg != null && heldKeg.Drink == dry.Line && !heldKeg.IsEmpty)
+            else if (heldKeg != null && heldKeg.Drink == dry.Drink && !heldKeg.IsEmpty)
             {
                 body = Loc.F("Now plug it into the {0} line [E]. Put the empty in the empties cage: you get the deposit back.", drink);
                 _target = Pos(dry.transform);
@@ -623,7 +624,7 @@ namespace BarOwner.UI
                 var me = PlayerMotor.LocalPlayer;
                 foreach (var k in Keg.All)
                 {
-                    if (k == null || !k.IsSpawned || k.Drink != dry.Line || k.IsEmpty || (k.Grabbable != null && k.Grabbable.IsHeld)) continue;
+                    if (k == null || !k.IsSpawned || k.Drink != dry.Drink || k.IsEmpty || (k.Grabbable != null && k.Grabbable.IsHeld)) continue;
                     float d = me != null ? (k.transform.position - me.transform.position).sqrMagnitude : 0f;
                     if (d < best) { best = d; spare = k; }
                 }
@@ -813,9 +814,9 @@ namespace BarOwner.UI
             {
                 if (s == null || !s.IsSpawned || !s.IsConnected) continue;
                 if (s.Pints < 12f && s.Pints > 0.01f)
-                    Tip("kegLow", Loc.T("Running low"), Loc.F("The {0} keg's nearly out. Order another on the laptop (Orders): it's left out front. Carry it down to the cellar, unplug the old one [E] and plug the new one in [E]. Empties go in the cage for your deposit back.", Drinks.Name(s.Line).ToLowerInvariant()));
+                    Tip("kegLow", Loc.T("Running low"), Loc.F("The {0} keg's nearly out. Order another on the laptop (Orders): it's left out front. Carry it down to the cellar, unplug the old one [E] and plug the new one in [E]. Empties go in the cage for your deposit back.", Drinks.NameInText(s.Drink)));
                 else if (s.Pints <= 0.01f)
-                    Tip("kegEmpty", Loc.T("A keg's run dry"), Loc.F("The {0} line's empty: nobody gets one till you change the keg. Spares are ordered on the laptop and left out front.", Drinks.Name(s.Line).ToLowerInvariant()));
+                    Tip("kegEmpty", Loc.T("A keg's run dry"), Loc.F("The {0} line's empty: nobody gets one till you change the keg. Spares are ordered on the laptop and left out front.", Drinks.NameInText(s.Drink)));
             }
             var sink = GlassSink.Instance;
             if (serving && sink != null && sink.IsSpawned && sink.Clean == 0 && sink.Owned > 0)

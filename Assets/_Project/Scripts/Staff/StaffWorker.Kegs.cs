@@ -38,7 +38,7 @@ namespace BarOwner.Staff
                 float bestDistance = float.MaxValue;
                 foreach (var keg in Keg.All)
                 {
-                    if (keg == null || !keg.IsSpawned || keg.IsEmpty || keg.Drink != socket.Line || keg.Grabbable.IsHeld || ClaimedKegs.Contains(keg)) continue;
+                    if (keg == null || !keg.IsSpawned || keg.IsEmpty || keg.Drink != socket.Drink || keg.Grabbable.IsHeld || ClaimedKegs.Contains(keg)) continue;
                     float d = HorizontalDistance(keg.transform.position);
                     if (d < bestDistance) { best = keg; bestDistance = d; }
                 }
@@ -50,7 +50,7 @@ namespace BarOwner.Staff
                 _kegTarget = best;
                 _task = Task.KegFetch;
                 _kegTaskStarted = Time.time;
-                SetStatus(Loc.F("The {0}'s run dry: changing the keg", Drinks.Name(socket.Line)));
+                SetStatus(Loc.F("The {0}'s run dry: changing the keg", Drinks.Name(socket.Drink)));
                 MoveTo(best.transform.position);
                 return true;
             }
@@ -113,7 +113,7 @@ namespace BarOwner.Staff
                     if (_kegSocket == null || !_kegSocket.IsSpawned) { DropTask(); return; }
                     if (HorizontalDistance(_kegSocket.transform.position) > 1.6f && !Arrived(0.5f)) return;
                     FaceTowards(_kegSocket.transform.position - transform.position);
-                    var old = _kegSocket.ServerSwapIn(_kegPints);
+                    var old = _kegSocket.ServerSwapIn(_kegDrink, _kegPints);
                     _carryingKeg = false;
                     ClaimedSockets.Remove(_kegSocket);
                     SetStatus(Loc.F("{0} back on!", Drinks.Name(_kegDrink)));

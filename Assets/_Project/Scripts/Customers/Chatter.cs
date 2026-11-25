@@ -203,7 +203,7 @@ namespace BarOwner.Customers
                 : id.Job.StartsWith("Student") ? $"I'm a student. {id.Job.Substring(9).TrimEnd(')')}, if you must know."
                 : $"I'm a {id.Job.ToLowerInvariant()}.";
             string from = Loc.F("{0}, from {1}.", id.First, id.Town);
-            string drink = Loc.F("{0}'s my drink.", Drinks.Name(id.Favourite));
+            string drink = Loc.F("{0}'s my drink.", Drinks.StyleName(id.Favourite));
             string loyal = regular ? Loc.F(" Been coming in here {0} times now!", visits) : "";
             return $"{from} {job} {drink}{loyal}";
         }

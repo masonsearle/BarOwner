@@ -14,7 +14,7 @@ namespace BarOwner.Economy
     /// grows or shrinks with how each day went, and today's takings/costs for the end-of-day report.
     /// The till balance itself lives in <see cref="BarTill"/>.
     /// </summary>
-    public class PubLedger : NetworkBehaviour
+    public partial class PubLedger : NetworkBehaviour
     {
         public static PubLedger Instance { get; private set; }
 
@@ -26,9 +26,6 @@ namespace BarOwner.Economy
 
         [SerializeField] private float startingReputation = 1f;
 
-        private readonly NetworkVariable<int> _priceLager = new(450);
-        private readonly NetworkVariable<int> _priceBitter = new(420);
-        private readonly NetworkVariable<int> _priceCider = new(480);
         private readonly NetworkVariable<float> _reputation = new(1f);
         /// <summary>What's still owed on a brewery bail-out loan (pence); paid back from takings.</summary>
         private readonly NetworkVariable<int> _loan = new(0);
@@ -80,6 +77,7 @@ namespace BarOwner.Economy
         {
             _history = new NetworkList<DaySummary>();
             _reviews = new NetworkList<ReviewEntry>();
+            _drinks = new NetworkList<DrinkRecipe>();
         }
 
         /// <summary>SERVER: a customer's left a review on their way out.</summary>
@@ -202,24 +200,21 @@ namespace BarOwner.Economy
         {
             Instance = this;
             if (IsServer) _reputation.Value = startingReputation;
+            OnDrinksSpawn();
         }
 
         public override void OnNetworkDespawn()
         {
             if (Instance == this) Instance = null;
+            OnDrinksDespawn();
         }
 
         // ---------------------------------------------------------------- prices
 
-        public int PricePence(DrinkType drink) => drink switch
-        {
-            DrinkType.Lager => _priceLager.Value,
-            DrinkType.Bitter => _priceBitter.Value,
-            DrinkType.Cider => _priceCider.Value,
-            _ => 0,
-        };
+        /// <summary>What you charge for a pint of it (the drinks list; the going rate if it isn't in there).</summary>
+        public int PricePence(DrinkType drink) => TryGetDrink(drink, out var r) ? r.PricePence : Drinks.GoingRatePence(drink);
 
-        /// <summary>Any client: nudge a price up/down (e.g. ±10p from the price board).</summary>
+        /// <summary>Any client: nudge a price up/down (e.g. ±10p from the laptop).</summary>
         [Rpc(SendTo.Server)]
         public void RequestPriceChangeRpc(DrinkType drink, int deltaPence) =>
             ServerSetPrice(drink, PricePence(drink) + deltaPence);
@@ -227,13 +222,11 @@ namespace BarOwner.Economy
         public void ServerSetPrice(DrinkType drink, int pence)
         {
             if (!IsServer) return;
-            pence = Mathf.Clamp(pence, MinPricePence, MaxPricePence);
-            switch (drink)
-            {
-                case DrinkType.Lager: _priceLager.Value = pence; break;
-                case DrinkType.Bitter: _priceBitter.Value = pence; break;
-                case DrinkType.Cider: _priceCider.Value = pence; break;
-            }
+            int i = IndexOfDrink(drink);
+            if (i < 0) return;
+            var r = _drinks[i];
+            r.PricePence = Mathf.Clamp(pence, MinPricePence, MaxPricePence);
+            _drinks[i] = r;
         }
 
         /// <summary>

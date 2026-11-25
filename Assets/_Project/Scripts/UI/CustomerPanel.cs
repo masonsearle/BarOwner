@@ -233,7 +233,7 @@ namespace BarOwner.UI
             sb.AppendLine($"<b>From</b>         {id.Town}");
             sb.AppendLine(c.IsRegular
                 ? Loc.F("<b>Usual</b>        {0}  <size=17>({1} visits)</size>", Drinks.Name(c.Usual), c.Visits)
-                : $"<b>Favourite</b>   {Drinks.Name(id.Favourite)}");
+                : $"<b>Favourite</b>   {Drinks.StyleName(id.Favourite)}");
 
             var mates = c.Mates().ToList();
             string with = mates.Count == 0 ? Loc.T("On their own")

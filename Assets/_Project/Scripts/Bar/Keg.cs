@@ -84,13 +84,7 @@ namespace BarOwner.Bar
         public static void Paint(Renderer band, DrinkType drink, MaterialPropertyBlock props)
         {
             if (band == null) return;
-            Color c = drink switch
-            {
-                DrinkType.Lager => new Color(0.95f, 0.75f, 0.15f),
-                DrinkType.Bitter => new Color(0.5f, 0.22f, 0.08f),
-                DrinkType.Cider => new Color(0.35f, 0.65f, 0.2f),
-                _ => Color.grey,
-            };
+            Color c = Drinks.BandColour(drink);
             band.GetPropertyBlock(props);
             props.SetColor("_BaseColor", c);
             band.SetPropertyBlock(props);

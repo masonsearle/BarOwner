@@ -254,7 +254,11 @@ namespace BarOwner.Saving
                 priceLager = ledger != null ? ledger.PricePence(DrinkType.Lager) : Drinks.PricePence(DrinkType.Lager),
                 priceBitter = ledger != null ? ledger.PricePence(DrinkType.Bitter) : Drinks.PricePence(DrinkType.Bitter),
                 priceCider = ledger != null ? ledger.PricePence(DrinkType.Cider) : Drinks.PricePence(DrinkType.Cider),
-                sockets = KegSocket.All.Select(s => new SocketData { line = (int)s.Line, connected = s.IsConnected, pints = s.Pints }).ToArray(),
+                sockets = KegSocket.All.Select(s => new SocketData { line = (int)s.Line, connected = s.IsConnected, pints = s.Pints, drink = (int)s.Drink }).ToArray(),
+                drinks = (ledger != null ? ledger.DrinkList : Drinks.All).Select(r => new DrinkSave
+                {
+                    id = r.Id, name = r.Name.ToString(), style = (int)r.Style, serve = (int)r.Serve, abv = r.AbvTenths, price = r.PricePence, retired = r.Retired,
+                }).ToArray(),
                 kegs = Keg.All.Where(k => k != null && k.IsSpawned)
                     .Select(k => new KegData { drink = (int)k.Drink, pints = k.Pints, position = k.transform.position, rotation = k.transform.rotation })
                     .ToArray(),
@@ -332,15 +336,28 @@ namespace BarOwner.Saving
                 ledger.ServerSetReputation(data.reputation);
                 ledger.ServerSetLoan(data.loanPence, data.nightsAtFloor);
                 ledger.ServerSetRecord(data.record);
-                ledger.ServerSetPrice(DrinkType.Lager, data.priceLager);
-                ledger.ServerSetPrice(DrinkType.Bitter, data.priceBitter);
-                ledger.ServerSetPrice(DrinkType.Cider, data.priceCider);
+                // The pub's drinks (GDD M27). Pubs saved before custom drinks had the three, with just their prices.
+                if (data.drinks != null && data.drinks.Length > 0)
+                    ledger.ServerSetDrinks(data.drinks.Select(d =>
+                    {
+                        var r = Drinks.Make((byte)Mathf.Clamp(d.id, 1, 254), d.name, (DrinkStyle)Mathf.Clamp(d.style, 0, Drinks.Styles.Length - 1), d.abv, d.price);
+                        r.Serve = (DrinkServe)d.serve;
+                        r.Retired = d.retired;
+                        return r;
+                    }));
+                else
+                {
+                    ledger.ServerSetDrinks(Drinks.LineIds.Select(Drinks.Default));
+                    if (data.priceLager > 0) ledger.ServerSetPrice(DrinkType.Lager, data.priceLager);
+                    if (data.priceBitter > 0) ledger.ServerSetPrice(DrinkType.Bitter, data.priceBitter);
+                    if (data.priceCider > 0) ledger.ServerSetPrice(DrinkType.Cider, data.priceCider);
+                }
             }
 
             foreach (var saved in data.sockets ?? Array.Empty<SocketData>())
             {
                 var socket = KegSocket.All.FirstOrDefault(s => (int)s.Line == saved.line);
-                if (socket != null) socket.ServerSetState(saved.connected, saved.pints);
+                if (socket != null) socket.ServerSetState(saved.connected, saved.pints, (DrinkType)(saved.drink > 0 ? saved.drink : saved.line));
             }
 
             // Replace the scene's starting kegs with the saved ones.
@@ -411,7 +428,8 @@ namespace BarOwner.Saving
             public int day;
             public int tillPence;
             public float reputation;
-            public int priceLager, priceBitter, priceCider;
+            public int priceLager, priceBitter, priceCider; // (before custom drinks; kept for older saves)
+            public DrinkSave[] drinks;
             public SocketData[] sockets;
             public KegData[] kegs;
             public int[] pendingDeliveries;
@@ -463,6 +481,16 @@ namespace BarOwner.Saving
             public int line;
             public bool connected;
             public float pints;
+            public int drink; // what's on the line (0 in older saves: the line's own drink)
+        }
+
+        [Serializable]
+        private class DrinkSave
+        {
+            public int id;
+            public string name;
+            public int style, serve, abv, price;
+            public bool retired;
         }
 
         [Serializable]
