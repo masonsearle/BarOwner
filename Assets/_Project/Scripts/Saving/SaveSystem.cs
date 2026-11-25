@@ -95,6 +95,7 @@ namespace BarOwner.Saving
             public string Name;
             public int Day, TillPence;
             public float Reputation;
+            public int Tier; // pub goals tier (0-5)
             public double PlaySeconds;
             public DateTime? LastPlayed;
         }
@@ -113,6 +114,7 @@ namespace BarOwner.Saving
                 info.Day = Math.Max(1, data.day);
                 info.TillPence = data.tillPence;
                 info.Reputation = data.reputation;
+                info.Tier = PubGoals.CurrentTier(data.record);
                 info.PlaySeconds = data.playSeconds;
                 if (DateTime.TryParse(data.lastPlayed, null, System.Globalization.DateTimeStyles.RoundtripKind, out var when)) info.LastPlayed = when;
             }
@@ -248,6 +250,7 @@ namespace BarOwner.Saving
                 reputation = ledger != null ? ledger.Reputation : 1f,
                 loanPence = ledger != null ? ledger.LoanPence : 0,
                 nightsAtFloor = ledger != null ? ledger.NightsAtFloor : 0,
+                record = ledger != null ? ledger.Record : default,
                 priceLager = ledger != null ? ledger.PricePence(DrinkType.Lager) : Drinks.PricePence(DrinkType.Lager),
                 priceBitter = ledger != null ? ledger.PricePence(DrinkType.Bitter) : Drinks.PricePence(DrinkType.Bitter),
                 priceCider = ledger != null ? ledger.PricePence(DrinkType.Cider) : Drinks.PricePence(DrinkType.Cider),
@@ -328,6 +331,7 @@ namespace BarOwner.Saving
             {
                 ledger.ServerSetReputation(data.reputation);
                 ledger.ServerSetLoan(data.loanPence, data.nightsAtFloor);
+                ledger.ServerSetRecord(data.record);
                 ledger.ServerSetPrice(DrinkType.Lager, data.priceLager);
                 ledger.ServerSetPrice(DrinkType.Bitter, data.priceBitter);
                 ledger.ServerSetPrice(DrinkType.Cider, data.priceCider);
@@ -398,6 +402,7 @@ namespace BarOwner.Saving
             public int milestones;      // tutorial milestones reached (DayClock.Milestone bits)
             public int loanPence;       // owed on a brewery bail-out
             public int nightsAtFloor;   // nights in a row stuck at the overdraft limit
+            public PubRecord record;    // lifetime numbers and pub goals done
             public string name;
             public bool fresh;          // just created: no pub state saved yet
             public string created;      // ISO 8601

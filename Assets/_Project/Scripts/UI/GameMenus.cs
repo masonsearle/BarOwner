@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Threading.Tasks;
 using BarOwner.Bar;
+using BarOwner.Economy;
 using BarOwner.Networking;
 using BarOwner.Player;
 using BarOwner.Saving;
@@ -302,7 +303,8 @@ namespace BarOwner.UI
                     string last = info.LastPlayed.HasValue ? info.LastPlayed.Value.ToLocalTime().ToString("d MMM yyyy, HH:mm") : Loc.T("never");
                     slotInfos[i].text = info.Fresh
                         ? Loc.F("Day 1 · brand new\n<size=17>Last played {0}</size>", last)
-                        : Loc.F("Day {0} · {1} · rep {2:0.0}/5\n", info.Day, Money.Format(info.TillPence), info.Reputation) +
+                        : Loc.F("Day {0} · {1} · rep {2:0.0}/5 · {3}\n", info.Day, Money.Format(info.TillPence), info.Reputation,
+                            info.Tier >= PubGoals.Tiers ? PubGoals.TierName(PubGoals.Tiers) : PubGoals.TierName(info.Tier)) +
                           Loc.F("<size=17>Played {0} · last played {1}</size>", FormatPlayTime(info.PlaySeconds), last);
                 }
 

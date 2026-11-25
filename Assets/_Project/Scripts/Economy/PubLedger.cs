@@ -32,6 +32,9 @@ namespace BarOwner.Economy
         private readonly NetworkVariable<float> _reputation = new(1f);
         /// <summary>What's still owed on a brewery bail-out loan (pence); paid back from takings.</summary>
         private readonly NetworkVariable<int> _loan = new(0);
+        /// <summary>Lifetime numbers and the pub goals done (PubGoals).</summary>
+        private readonly NetworkVariable<PubRecord> _record = new(default);
+        private int _peakToday;
         private int _nightsAtFloor;
 
         // Today's numbers (server only; summarised in the report).
@@ -43,6 +46,13 @@ namespace BarOwner.Economy
 
         public float Reputation => _reputation.Value;
         public int LoanPence => _loan.Value;
+        public PubRecord Record => _record.Value;
+
+        /// <summary>SERVER (loading a pub).</summary>
+        public void ServerSetRecord(PubRecord record) { if (IsServer) _record.Value = record; }
+
+        /// <summary>SERVER: how many are in right now (for the record of the busiest night).</summary>
+        public void ServerNoteCustomers(int count) { if (count > _peakToday) _peakToday = count; }
         public int NightsAtFloor => _nightsAtFloor;
 
         /// <summary>SERVER (loading a pub).</summary>
@@ -81,8 +91,51 @@ namespace BarOwner.Economy
             _reviews.Add(new ReviewEntry { Name = new Unity.Collections.FixedString32Bytes(name), Stars = (byte)stars, Text = Clip(text), Day = day });
             _reviewsToday++;
             _reviewStarsToday += stars;
+            if (stars == 5) { var r = _record.Value; r.fiveStarReviews++; _record.Value = r; }
             if (stars > _bestStars) { _bestStars = stars; _bestReview = $"{name}: \"{text}\""; }
             if (stars < _worstStars) { _worstStars = stars; _worstReview = $"{name}: \"{text}\""; }
+        }
+
+        /// <summary>
+        /// SERVER, end of the night: add tonight to the pub's record, tick off any pub goals now met (and pay the tier
+        /// reward when a tier's done), and say so in the report.
+        /// </summary>
+        private void ServerUpdateGoals(int takings, int profit, ThemeNight tonight, StringBuilder sb)
+        {
+            var r = _record.Value;
+            r.totalPints += _served;
+            r.totalMeals += _meals;
+            r.bestTakingsPence = Mathf.Max(r.bestTakingsPence, takings);
+            if (tonight != ThemeNight.None) r.themeKinds |= 1 << ((int)tonight - 1);
+            if (tonight == ThemeNight.Quiz) r.quizNights++;
+            r.peakCustomers = Mathf.Max(r.peakCustomers, _peakToday);
+            if (Customers.RegularsBook.Instance != null) r.regulars = Customers.RegularsBook.Instance.All.Count;
+            r.profitStreak = profit > 0 ? r.profitStreak + 1 : 0;
+            r.bestProfitStreak = Mathf.Max(r.bestProfitStreak, r.profitStreak);
+            if (_served >= 40 && _walkouts == 0) r.bigCleanNights++;
+            _record.Value = r;
+
+            // Only the current tier's goals count (no skipping ahead).
+            int tier = PubGoals.CurrentTier(r);
+            if (tier >= PubGoals.Tiers) return;
+            var context = PubGoals.Now();
+            bool any = false;
+            for (int i = 0; i < PubGoals.All.Length; i++)
+            {
+                var g = PubGoals.All[i];
+                if (g.Tier != tier || PubGoals.Done(r, i) || g.Progress(context) < g.Target) continue;
+                r.goalsDone |= 1 << i;
+                if (!any) { sb.AppendLine(); any = true; }
+                sb.AppendLine(Loc.F("<color=#ffd166>GOAL         {0}</color>", PubGoals.Label(g)));
+            }
+            _record.Value = r;
+            if (any && PubGoals.CurrentTier(r) > tier)
+            {
+                int reward = PubGoals.RewardPence(tier);
+                BarTill.Instance?.ServerDeposit(reward, transform.position);
+                sb.AppendLine(Loc.F("<color=#ffd166><b>{0}!</b>  Every goal done: the brewery sends {1}.</color>", PubGoals.TierName(tier), Money.Format(reward)));
+                Day.DayClock.Instance?.ServerAnnounce(Loc.F("{0}! The pub's moved up a league.", PubGoals.TierName(tier)), 5f);
+            }
         }
 
         private static Unity.Collections.FixedString128Bytes Clip(string text)
@@ -211,6 +264,7 @@ namespace BarOwner.Economy
             _troubleStarted = _troubleUnresolved = _ejected = _cutOff = _regularsHappy = _newRegulars = _regularsLost = 0;
             _openingBalance = BarTill.Instance != null ? BarTill.Instance.Pence : 0;
             _reviewsToday = _reviewStarsToday = 0;
+            _peakToday = 0;
             _bestReview = _worstReview = null;
             _bestStars = -1;
             _worstStars = 6;
@@ -381,11 +435,13 @@ namespace BarOwner.Economy
                 sb.AppendLine(Loc.F("<color=#ff8866>Maxed out    {0} night{1} at your overdraft limit. The brewery's watching.</color>", _nightsAtFloor, (_nightsAtFloor == 1 ? "" : "s")));
             // Staff don't confess; the till just comes up short.
             if (_skimmed > 0) sb.AppendLine(Loc.F("<color=#ff8866>Till short   -{0}  (someone's light-fingered...)</color>", Money.Format(_skimmed)));
-            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _foodCosts - _wages - _skimmed - _entertainment - _decor - _building - fine - interest - repaid)}</b>");
+            int profit = income - _kegCosts - _foodCosts - _wages - _skimmed - _entertainment - _decor - _building - fine - interest - repaid;
+            sb.AppendLine(Loc.F("<b>Profit       {0}</b>", Money.Format(profit)));
             sb.AppendLine();
             sb.AppendLine(Loc.F("Till         {0} -> {1}", Money.Format(_openingBalance), Money.Format(closing)));
             if (Atmosphere.Instance != null) sb.AppendLine(Loc.F("Ambience     {0:0}/{1:0}", Atmosphere.Instance.Ambience, Atmosphere.Max));
             sb.AppendLine(Loc.F("Reputation   {0:0.0} -> {1:0.0} / 5  ({2:+0.0;-0.0;+0.0})", before, _reputation.Value, change));
+            ServerUpdateGoals(takings, profit, tonight, sb);
             sb.AppendLine();
             sb.Append(Loc.T("<size=20>Game saved. Press Enter to close.</size>"));
 

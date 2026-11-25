@@ -321,6 +321,7 @@ namespace BarOwner.Customers
             Vector3 at = entrance != null ? entrance.position : transform.position;
             NetworkObject obj = Instantiate(customerPrefab, at, entrance != null ? entrance.rotation : Quaternion.identity);
             obj.Spawn();
+            PubLedger.Instance?.ServerNoteCustomers(Customer.All.Count);
             var customer = obj.GetComponent<Customer>();
             _active.Add(customer);
             customer.ServerInit(this, seed, type, regular, groupId, kind, surnameSeed);

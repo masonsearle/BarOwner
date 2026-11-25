@@ -5,6 +5,7 @@ using BarOwner.Building;
 using BarOwner.Customers;
 using BarOwner.Day;
 using BarOwner.Decor;
+using BarOwner.Economy;
 using BarOwner.Player;
 using BarOwner.Staff;
 using UnityEngine;
@@ -499,12 +500,12 @@ namespace BarOwner.UI
             if (previous == 1 && day == 2)
                 _modals.Enqueue((Loc.T("Opening night: done!"),
                     Loc.T("You built a bar, poured your first pints and saw the night out. Not bad for a first go.\n\n") +
-                    Loc.T("From here the guide sets you a few goals each morning; they're optional, so play it your way. Here's what's new today..."), "Next"));
+                    Loc.T("From here the guide sets you a few goals each morning; they're optional, so play it your way. Here's what's new today..."), Loc.T("Next")));
             if (day <= Progression.LastUnlockDay) QueueUnlockCard(day, reminder: false);
             else if (day == Progression.LastUnlockDay + 1)
                 _modals.Enqueue((Loc.T("The pub's all yours"),
-                    Loc.T("That's the whole pub open: every room, every role, every night. No more goals from here on; the tips still pop up now and then.\n\n") +
-                    Loc.T("<size=19><color=#c9b9a0>Settings → Tutorial and tips turns those off</color></size>"), "Cheers"));
+                    Loc.T("That's the whole pub open: every room, every role, every night. From here it's the long game: the guide card now shows your pub goals, five tiers from the Local to Pub of the Year, with a reward from the brewery for each tier you finish.\n\n") +
+                    Loc.T("<size=19><color=#c9b9a0>Settings → Tutorial and tips turns those off</color></size>"), Loc.T("Cheers")));
         }
 
         private void QueueUnlockCard(int day, bool reminder)
@@ -534,8 +535,8 @@ namespace BarOwner.UI
         private void Refresh()
         {
             _target = null;
-            if (Progression.EverythingUnlocked) { Show(null); BuildMode.SetRecommendation(null, null); return; }
             int day = Progression.Day;
+            if (Progression.EverythingUnlocked || day > Progression.LastUnlockDay) { BuildMode.SetRecommendation(null, null); RefreshPubGoals(); return; }
             if (day <= Progression.LastUnlockDay && RefreshKegChange()) return;
             if (day == 1) RefreshDayOne();
             else if (day <= Progression.LastUnlockDay && _goals.TryGetValue(day, out var goals)) RefreshGoals(day, goals);
@@ -640,6 +641,41 @@ namespace BarOwner.UI
             BuildMode.SetRecommendation(null, null);
             Show(Loc.T("Change the keg"), Loc.F("THE {0} HAS RUN DRY", drink.ToUpperInvariant()), HudKit.KeyCaps(body));
             return true;
+        }
+
+        // ---------------------------------------------------------------- the long game: pub goals
+
+        private void RefreshPubGoals()
+        {
+            var context = PubGoals.Now();
+            var record = context.Record;
+            int tier = PubGoals.CurrentTier(record);
+            if (tier >= PubGoals.Tiers)
+            {
+                Show(Loc.T("Pub of the Year"), Loc.T("PUB GOALS  ·  ALL DONE"), Loc.T("Every goal ticked off. There's nothing left to prove: just keep the pints coming."), null, 1f);
+                if (_hideCardAt < 0f) _hideCardAt = Time.unscaledTime + 10f;
+                return;
+            }
+            var checks = new List<Check>();
+            int done = 0, count = 0;
+            for (int i = 0; i < PubGoals.All.Length; i++)
+            {
+                var g = PubGoals.All[i];
+                if (g.Tier != tier) continue;
+                count++;
+                int index = i;
+                bool ok = PubGoals.Done(record, index);
+                if (ok) done++;
+                string progress = ok ? "" : PubGoals.ProgressText(g, context);
+                checks.Add(new Check
+                {
+                    Label = PubGoals.Label(g) + (progress.Length > 0 ? $"  <size=15><color=#c9b9a0>{progress}</color></size>" : ""),
+                    Done = () => PubGoals.Done(PubGoals.Now().Record, index),
+                });
+            }
+            Show(PubGoals.TierName(tier), Loc.F("PUB GOALS  ·  TIER {0} OF {1}", tier + 1, PubGoals.Tiers),
+                Loc.F("<size=18><color=#c9b9a0>Ticked off at closing each night. Finish them all and the brewery sends {0}.</color></size>", Money.Format(PubGoals.RewardPence(tier))),
+                checks.ToArray(), count > 0 ? done / (float)count : 0f);
         }
 
         // ---------------------------------------------------------------- the card
