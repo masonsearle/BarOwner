@@ -32,8 +32,12 @@ namespace BarOwner.EditorTools
         private static GameObject[] BuildFurniturePrefabs(Palette m, GameObject glassPrefab)
         {
             EnsureFolder(FurnitureDir);
-            var result = new GameObject[FurnitureCatalog.All.Length];
-            foreach (var type in FurnitureCatalog.All)
+            // Every furniture type gets a prefab, by its number: also pieces the catalogue no longer sells (the old
+            // catalogue/upgrades boards), so saves that still have them load. (Sizing this by the catalogue broke once
+            // the catalogue got shorter than the highest type number.)
+            var types = (FurnitureType[])System.Enum.GetValues(typeof(FurnitureType));
+            var result = new GameObject[types.Max(t => (int)t) + 1];
+            foreach (var type in types)
             {
                 var root = new GameObject(type.ToString());
                 var box = root.AddComponent<BoxCollider>();

@@ -77,7 +77,7 @@ namespace BarOwner.EditorTools
             NetworkPrefabsList prefabList = GetOrCreatePrefabList();
             foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab, foodPrefab, _performerPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
             {
-                if (prefabList.Contains(prefab)) continue;
+                if (prefab == null || prefabList.Contains(prefab)) continue;
                 prefabList.Add(new NetworkPrefab { Prefab = prefab });
                 EditorUtility.SetDirty(prefabList);
             }
@@ -234,7 +234,7 @@ namespace BarOwner.EditorTools
         private static GameObject[] BuildDecorPrefabs(Palette m)
         {
             EnsureFolder(PrefabDir + "/Decor");
-            var result = new GameObject[DecorCatalog.All.Length];
+            var result = new GameObject[DecorCatalog.All.Max(d => (int)d) + 1]; // (indexed by type number, like furniture)
             foreach (var type in DecorCatalog.All)
             {
                 var root = new GameObject(type.ToString());
