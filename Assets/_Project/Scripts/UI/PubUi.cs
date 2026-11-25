@@ -22,6 +22,27 @@ namespace BarOwner.UI
         public static Sprite Rounded => _rounded != null ? _rounded : _rounded = MakeRounded(64, 16, 16);
 
         /// <summary>The same with 8 px corners (buttons, chips).</summary>
+        /// <summary>A round blob that fades out to its edge (spotlights, soft floor shadows): no hard rim.</summary>
+        public static Sprite SoftCircle => _soft != null ? _soft : _soft = MakeSoft(128);
+        private static Sprite _soft;
+
+        private static Sprite MakeSoft(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[size * size];
+            float r = size / 2f;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float d = new Vector2(x + 0.5f - r, y + 0.5f - r).magnitude / r;
+                    float a = Mathf.Clamp01(1f - d);
+                    px[y * size + x] = new Color32(255, 255, 255, (byte)(a * a * (3f - 2f * a) * 255f));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
         public static Sprite RoundedSmall => _roundedSmall != null ? _roundedSmall : _roundedSmall = MakeRounded(32, 8, 8);
 
         private static Sprite MakeRounded(int size, int radius, int border)

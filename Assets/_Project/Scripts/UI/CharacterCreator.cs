@@ -92,9 +92,9 @@ namespace BarOwner.UI
 
             // The stage on the right: a soft warm spotlight with the preview on it.
             var stage = PubUi.Box("Stage", transform, new Vector2(-380f, 0f), new Vector2(700f, 900f), new Vector2(1f, 0.5f));
-            var glow = PubUi.Img(stage, "Glow", new Vector2(0f, -40f), new Vector2(640f, 640f), new Color(1f, 0.75f, 0.45f, 0.12f), PubUi.Circle);
+            var glow = PubUi.Img(stage, "Glow", new Vector2(0f, -40f), new Vector2(640f, 640f), new Color(1f, 0.75f, 0.45f, 0.22f), PubUi.SoftCircle);
             glow.type = Image.Type.Simple;
-            var floor = PubUi.Img(stage, "Floor", new Vector2(0f, -360f), new Vector2(420f, 70f), new Color(0f, 0f, 0f, 0.35f), PubUi.Circle);
+            var floor = PubUi.Img(stage, "Floor", new Vector2(0f, -360f), new Vector2(460f, 80f), new Color(0f, 0f, 0f, 0.55f), PubUi.SoftCircle);
             floor.type = Image.Type.Simple;
             var previewRt = PubUi.Box("Preview", stage, Vector2.zero, new Vector2(660f, 880f));
             _previewImage = previewRt.gameObject.AddComponent<RawImage>();
@@ -104,9 +104,9 @@ namespace BarOwner.UI
             hint.font = _body;
 
             // The card on the left.
-            var card = PubUi.Img(transform, "Card", new Vector2(80f + 330f, 0f), new Vector2(660f, 900f), new Color(0.12f, 0.085f, 0.06f, 0.97f),
+            var card = PubUi.Img(transform, "Card", new Vector2(80f + 330f, 0f), new Vector2(cardSprite != null ? 760f : 660f, cardSprite != null ? 1000f : 900f), new Color(0.12f, 0.085f, 0.06f, 0.97f),
                 cardSprite != null ? cardSprite : PubUi.Rounded, new Vector2(0f, 0.5f), raycast: true);
-            if (cardSprite != null) card.color = Color.white;
+            if (cardSprite != null && !HudKit.Frame(card)) card.color = Color.white;
             card.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(0f, -8f);
             card.gameObject.AddComponent<PopIn>().From = 0.94f;
 

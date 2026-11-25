@@ -114,6 +114,66 @@ namespace BarOwner.UI
             return sb.ToString();
         }
 
+        // ---------------------------------------------------------------- the wood-and-leather card frame
+
+        /// <summary>The art's 512² panel: wood frame to ~58 px, leather to the dashed line at ~70 px, dashed corners end ~90 px.</summary>
+        private const float FrameBorderPx = 96f;
+        /// <summary>How much smaller than 1:1 the frame draws on cards (1.5 → about 39 units of wood).</summary>
+        public const float FrameScale = 1.5f;
+        /// <summary>From the card's edge to comfortably inside the dashed line: keep content at least this far in.</summary>
+        public static float FrameInset => 70f / FrameScale + 18f;
+        private static Sprite _frame;
+        private static Texture _frameFrom;
+
+        /// <summary>
+        /// The panel art 9-sliced so the whole stitched corner stays put (the importer's old 64 px border cut through
+        /// it, so the dashed line drifted inwards on wide cards and text ran over it). Null if the art isn't in.
+        /// </summary>
+        public static Sprite FrameSprite
+        {
+            get
+            {
+                var art = UiArt.Get(a => a.panel);
+                if (art == null) return null;
+                if (_frame != null && _frameFrom == art.texture) return _frame;
+                _frameFrom = art.texture;
+                _frame = Sprite.Create(art.texture, art.rect, new Vector2(0.5f, 0.5f), art.pixelsPerUnit, 0, SpriteMeshType.FullRect,
+                    new Vector4(FrameBorderPx, FrameBorderPx, FrameBorderPx, FrameBorderPx));
+                _frame.name = "UI_Panel_Frame";
+                return _frame;
+            }
+        }
+
+        /// <summary>Dress a card in the wood frame (if the art's in). Returns whether it did.</summary>
+        public static bool Frame(Image img)
+        {
+            var sprite = FrameSprite;
+            if (img == null || sprite == null) return false;
+            img.sprite = sprite;
+            img.type = Image.Type.Sliced;
+            img.color = Color.white;
+            img.pixelsPerUnitMultiplier = FrameScale;
+            return true;
+        }
+
+        /// <summary>
+        /// Frame a card whose content was laid out from its middle for the old plain card (about 25 units of margin):
+        /// the card grows so that content now sits inside the stitching.
+        /// </summary>
+        public static void FrameAndGrow(Image img, float contentMargin = 25f)
+        {
+            if (!Frame(img)) return;
+            float grow = Mathf.Max(0f, FrameInset - contentMargin);
+            img.rectTransform.sizeDelta += new Vector2(grow * 2f, grow * 2f);
+        }
+
+        /// <summary>Rating as stars: gold ones for what you've got, faint ones for the rest (0..5, rounded).</summary>
+        public static string StarText(float rating, string colour = GoldHex)
+        {
+            int n = Mathf.Clamp(Mathf.RoundToInt(rating), 0, 5);
+            return $"<color={colour}>{new string('★', n)}</color><color=#ffffff33>{new string('★', 5 - n)}</color>";
+        }
+
         /// <summary>Ease-out-back (overshoots a touch, then settles): 0..1 → 0..1.</summary>
         public static float Pop(float t)
         {

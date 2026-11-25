@@ -42,6 +42,9 @@ namespace BarOwner.UI
         public Texture2D cursor;
         public Font sign;
 
+        [Header("Pass 6: controls")]
+        public Sprite checkBox, checkTick, sliderTrack, sliderFill, sliderKnob, tab, tabOn, iconLock;
+
         /// <summary>Make sure <see cref="Current"/> is set by whoever wakes first (menus, HUD, laptop).</summary>
         public static void Publish(UiArt art)
         {

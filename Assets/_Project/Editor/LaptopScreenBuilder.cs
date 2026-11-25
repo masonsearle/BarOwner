@@ -57,6 +57,11 @@ namespace BarOwner.EditorTools
             art.alertInfo = Find<Sprite>("UI_Alert_Info"); art.alertWarning = Find<Sprite>("UI_Alert_Warning"); art.alertDanger = Find<Sprite>("UI_Alert_Danger");
             art.cursor = AssetDatabase.LoadAssetAtPath<Texture2D>(dir + "/UI_Cursor.png");
             art.sign = Find<Font>("UI_Font_Sign");
+            // Pass 6: checkbox, slider, tabs and the lock (any that are missing stay code-drawn).
+            art.checkBox = Find<Sprite>("UI_Check_Box"); art.checkTick = Find<Sprite>("UI_Check_Tick");
+            art.sliderTrack = Find<Sprite>("UI_Slider_Track"); art.sliderFill = Find<Sprite>("UI_Slider_Fill"); art.sliderKnob = Find<Sprite>("UI_Slider_Knob");
+            art.tab = Find<Sprite>("UI_Tab"); art.tabOn = Find<Sprite>("UI_Tab_On");
+            art.iconLock = Find<Sprite>("UI_Icon_Lock");
 
             art.body = Find<Font>("UI_Font_Body");
             art.display = Find<Font>("UI_Font_Display");

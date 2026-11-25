@@ -135,6 +135,7 @@ namespace BarOwner.UI
             _instance = this;
             panel.SetActive(false);
             buttonTemplate.gameObject.SetActive(false);
+            MakeResponsive();
             if (buildCamera != null) buildCamera.enabled = false;
             if (gridRenderer != null)
             {
@@ -156,6 +157,67 @@ namespace BarOwner.UI
             RoomPainter.Changed += MarkOverlayDirty;
             RoomBuilder.Changed += MarkOverlayDirty;
             Placeable.SeatsChanged += MarkCatalogueDirty;
+        }
+
+        /// <summary>
+        /// The builder made the bar a fixed 1900 units wide around the middle; with a bigger UI size (or a squarer
+        /// screen) the canvas is narrower than that and both ends were cut off. Stretch it to the screen instead:
+        /// title and tabs pinned left, Done and the key help pinned right, the item row and status line stretch.
+        /// </summary>
+        private void MakeResponsive()
+        {
+            var prt = (RectTransform)panel.transform;
+            if (prt.anchorMin.x != prt.anchorMax.x) return; // done already
+            float half = prt.sizeDelta.x / 2f;
+            prt.anchorMin = new Vector2(0f, prt.anchorMin.y);
+            prt.anchorMax = new Vector2(1f, prt.anchorMax.y);
+            prt.sizeDelta = new Vector2(-16f, prt.sizeDelta.y);
+            prt.anchoredPosition = new Vector2(0f, prt.anchoredPosition.y);
+            Text help = null;
+            foreach (Transform child in panel.transform)
+            {
+                var rt = (RectTransform)child;
+                if (rt.anchorMin != rt.anchorMax || child == buttonTemplate.transform) continue;
+                Vector2 p = rt.anchoredPosition;
+                if (child == catalogueContent || child == statusText.transform)
+                {
+                    float margin = half - rt.sizeDelta.x / 2f;
+                    rt.anchorMin = new Vector2(0f, 0.5f);
+                    rt.anchorMax = new Vector2(1f, 0.5f);
+                    rt.sizeDelta = new Vector2(-2f * margin, rt.sizeDelta.y);
+                    rt.anchoredPosition = new Vector2(0f, p.y);
+                }
+                else if (child == closeButton.transform)
+                {
+                    rt.anchorMin = rt.anchorMax = new Vector2(1f, 0.5f);
+                    rt.anchoredPosition = new Vector2(p.x - half, p.y);
+                }
+                else if (child.name == "Help" && child.TryGetComponent(out help)) { }
+                else
+                {
+                    rt.anchorMin = rt.anchorMax = new Vector2(0f, 0.5f);
+                    rt.anchoredPosition = new Vector2(p.x + half, p.y);
+                    // Tab captions shrink to fit ("Floors/Walls" ran out of its button).
+                    if (child.GetComponent<Button>() != null && child.GetComponentInChildren<Text>() is { } caption)
+                    {
+                        caption.resizeTextForBestFit = true;
+                        caption.resizeTextMinSize = 12;
+                        caption.resizeTextMaxSize = caption.fontSize;
+                    }
+                }
+            }
+            // The key help moves down to the status line, on the right, so it can't run into the tabs.
+            if (help != null)
+            {
+                var hrt = help.rectTransform;
+                hrt.anchorMin = hrt.anchorMax = hrt.pivot = new Vector2(1f, 0.5f);
+                hrt.sizeDelta = new Vector2(720f, 34f);
+                hrt.anchoredPosition = new Vector2(-20f, ((RectTransform)statusText.transform).anchoredPosition.y);
+                help.fontSize = 14;
+                help.color = new Color(1f, 0.9f, 0.76f, 0.6f);
+                var srt = (RectTransform)statusText.transform;
+                srt.offsetMax = new Vector2(srt.offsetMax.x - 740f, srt.offsetMax.y);
+            }
         }
 
         private void OnDestroy()
@@ -319,6 +381,14 @@ namespace BarOwner.UI
                 Color c = t == _tab ? TabOn : locked ? Locked : TabOff;
                 if (t != _tab && !locked && RecommendTab == t.ToString()) c = Color.Lerp(TabOff, Suggested, wave);
                 img.color = c;
+                // Locked tabs read as off: faded caption as well as the darker plate.
+                var caption = b.GetComponentInChildren<Text>();
+                if (caption != null)
+                {
+                    var cc = caption.color;
+                    float a = locked && t != _tab ? 0.4f : 1f;
+                    if (!Mathf.Approximately(cc.a, a)) caption.color = new Color(cc.r, cc.g, cc.b, a);
+                }
             }
         }
 

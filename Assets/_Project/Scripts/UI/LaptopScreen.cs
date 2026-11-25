@@ -465,16 +465,13 @@ namespace BarOwner.UI
             foreach (var drink in new[] { DrinkType.Lager, DrinkType.Bitter, DrinkType.Cider })
             {
                 if (!Progression.Has(drink)) continue;
-                var row = Row(56);
+                var row = Row(64);
                 int price = ledger.PricePence(drink), standard = Drinks.PricePence(drink);
                 int percent = Mathf.RoundToInt((price - standard) * 100f / standard);
-                string vs = percent == 0 ? Loc.T("the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color> the going rate", percent) : Loc.F("<color=#7fe07f>{0}% under</color> the going rate", -percent);
-                AddLabel(row, $"<b>{Drinks.Name(drink)}</b>   {Money.Format(price)}   <size=18>({vs}, {Money.Format(standard)})</size>", 640);
+                string vs = percent == 0 ? Loc.T("At the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color> the going rate", percent) : Loc.F("<color=#7fe07f>{0}% under</color> the going rate", -percent);
+                PriceLabel(row, Drinks.Name(drink), price, vs, standard);
                 var d = drink;
-                AddButton(row, "-50p", 100, () => ledger.RequestPriceChangeRpc(d, -50));
-                AddButton(row, "-10p", 100, () => ledger.RequestPriceChangeRpc(d, -10));
-                AddButton(row, "+10p", 100, () => ledger.RequestPriceChangeRpc(d, 10));
-                AddButton(row, "+50p", 100, () => ledger.RequestPriceChangeRpc(d, 50));
+                PriceButtons(row, delta => ledger.RequestPriceChangeRpc(d, delta));
             }
 
             var kitchen = Kitchen.Kitchen.Instance;
@@ -483,16 +480,34 @@ namespace BarOwner.UI
             AddLabel(Row(40), Loc.T("<b>Food</b>   <size=18>needs a kitchen (fridge + fryer / grill / oven) to sell</size>"), 1200);
             foreach (var dish in Kitchen.Dishes.All)
             {
-                var row = Row(48);
+                var row = Row(60);
                 int price = kitchen.Price(dish), standard = Kitchen.Dishes.StandardPrice(dish);
                 int percent = Mathf.RoundToInt((price - standard) * 100f / standard);
-                string vs = percent == 0 ? Loc.T("the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color>", percent) : Loc.F("<color=#7fe07f>{0}% under</color>", -percent);
-                AddLabel(row, $"<b>{Kitchen.Dishes.Name(dish)}</b>   {Money.Format(price)}   <size=18>({vs}, {Money.Format(standard)})</size>", 640);
+                string vs = percent == 0 ? Loc.T("At the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color>", percent) : Loc.F("<color=#7fe07f>{0}% under</color>", -percent);
+                PriceLabel(row, Kitchen.Dishes.Name(dish), price, vs, standard);
                 var d = dish;
-                AddButton(row, "-50p", 100, () => kitchen.RequestPriceChangeRpc(d, -50));
-                AddButton(row, "-10p", 100, () => kitchen.RequestPriceChangeRpc(d, -10));
-                AddButton(row, "+10p", 100, () => kitchen.RequestPriceChangeRpc(d, 10));
-                AddButton(row, "+50p", 100, () => kitchen.RequestPriceChangeRpc(d, 50));
+                PriceButtons(row, delta => kitchen.RequestPriceChangeRpc(d, delta));
+            }
+        }
+
+        /// <summary>Name and price large, how it compares underneath; takes whatever width the buttons leave.</summary>
+        private void PriceLabel(RectTransform row, string name, int price, string vs, int standard)
+        {
+            var t = AddLabel(row, $"<b>{name}</b>   <size=26>{Money.Format(price)}</size>\n<size=17><color=#aab0bc>{(price == standard ? vs : Loc.F("{0} · going rate {1}", vs, Money.Format(standard)))}</color></size>", 300);
+            t.GetComponent<LayoutElement>().flexibleWidth = 1f;
+        }
+
+        /// <summary>-50p -10p +10p +50p, a compact block on the right of a price row.</summary>
+        private void PriceButtons(RectTransform row, Action<int> change)
+        {
+            foreach (int delta in new[] { -50, -10, 10, 50 })
+            {
+                int d = delta;
+                var b = AddButton(row, d > 0 ? $"+{d}p" : $"{d}p", 84, () => change(d));
+                var le = b.GetComponent<LayoutElement>();
+                le.minWidth = 84f;
+                le.preferredHeight = 44f;
+                le.flexibleHeight = 0f;
             }
         }
 
@@ -636,7 +651,11 @@ namespace BarOwner.UI
             layout.childControlHeight = true;
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = true;
-            go.GetComponent<LayoutElement>().preferredHeight = height;
+            var le = go.GetComponent<LayoutElement>();
+            le.preferredHeight = height;
+            // (A row that force-expands its children's height reports itself as flexible too, so the page stretched
+            // a short list of rows to fill the screen: the prices page's buttons came out 230 units tall.)
+            le.flexibleHeight = 0f;
             return rt;
         }
 

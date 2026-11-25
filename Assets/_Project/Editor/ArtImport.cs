@@ -182,7 +182,7 @@ namespace BarOwner.EditorTools
                 tex.wrapMode = TextureWrapMode.Clamp;
                 string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
                 // 9-slices (borders from the pass-4 README): full-rect meshes so the middle stretches cleanly.
-                float border = file.StartsWith("UI_Button_") ? 32f : file == "UI_Panel" ? 64f : file == "UI_Pill" ? 30f
+                float border = file.StartsWith("UI_Button_") ? 32f : file == "UI_Panel" ? 96f : file == "UI_Pill" ? 30f
                              : file == "UI_KeyCap" ? 28f : file == "UI_SpeechBubble" ? 48f : 0f;
                 if (border > 0f)
                 {

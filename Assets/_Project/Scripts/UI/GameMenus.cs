@@ -75,6 +75,7 @@ namespace BarOwner.UI
         private Button _characterButton, _saveButton;
         private Toggle _skipTutorial, _tipsToggle;
         private Button _languageButton;
+        private RectTransform _netPill;
         private CharacterCreator _creator;
         private Text _pauseNote;
         private float[] _deleteArmedUntil;
@@ -218,24 +219,18 @@ namespace BarOwner.UI
             _tipsToggle.name = "TipsToggle";
             _tipsToggle.onValueChanged.RemoveAllListeners();
             _tipsToggle.GetComponentInChildren<Text>(true).text = Loc.T("Tutorial and tips");
-            ((RectTransform)_tipsToggle.transform).anchoredPosition += new Vector2(0f, -42f);
-            ((RectTransform)settingsBackButton.transform).anchoredPosition += new Vector2(0f, -30f);
             _tipsToggle.SetIsOnWithoutNotify(GameSettings.Tips);
             _tipsToggle.onValueChanged.AddListener(GameSettings.SetTips);
 
-            AddComfortColumn();
+            AddComfortControls();
 
             // Language (only once there's a translation to pick): click to step through them; the menu reloads.
             var languages = Loc.Available();
             if (languages.Count > 1)
             {
-                var card = (RectTransform)settingsBackButton.transform.parent;
-                card.sizeDelta += new Vector2(0f, 70f);
-                ((RectTransform)settingsBackButton.transform).anchoredPosition += new Vector2(0f, -50f);
-                _languageButton = Instantiate(settingsBackButton, card);
+                _languageButton = Instantiate(settingsBackButton, settingsBackButton.transform.parent);
                 _languageButton.name = "LanguageButton";
                 _languageButton.onClick.RemoveAllListeners();
-                ((RectTransform)_languageButton.transform).anchoredPosition += new Vector2(0f, 62f);
                 int current = Mathf.Max(0, languages.FindIndex(l => l.code == Loc.Language));
                 _languageButton.GetComponentInChildren<Text>(true).text = Loc.F("Language: {0}", languages[current].name);
                 _languageButton.onClick.AddListener(() =>
@@ -255,62 +250,158 @@ namespace BarOwner.UI
                 }
         }
 
-        /// <summary>
-        /// Settings, second column (GDD L8): effects / voices / ambience volume, UI size, head bob, camera kicks.
-        /// The card widens and the builder's first column moves left to make room.
-        /// </summary>
-        private void AddComfortColumn()
+        /// <summary>One line of the settings card: a caption (and a value readout) over a slider, or a toggle.</summary>
+        private sealed class SettingRow
         {
-            var card = (RectTransform)settingsBackButton.transform.parent;
-            card.sizeDelta = new Vector2(980f, card.sizeDelta.y + 60f);
-            ((RectTransform)settingsBackButton.transform).anchoredPosition += new Vector2(0f, -40f);
-            Text volumeLabel = null, title = null;
-            foreach (Transform child in card)
-            {
-                var text = child.GetComponent<Text>();
-                if (text != null && text.text == "SETTINGS") { title = text; continue; }
-                if (child == settingsBackButton.transform) continue;
-                if (text != null && text.text == "Volume") volumeLabel = text;
-                ((RectTransform)child).anchoredPosition += new Vector2(-245f, 0f);
-            }
+            public Text Label, Value;
+            public Slider Slider;
+            public Toggle Toggle;
+            public Func<float, string> Format;
+        }
+
+        private readonly System.Collections.Generic.List<SettingRow> _settingsLeft = new(), _settingsRight = new();
+
+        /// <summary>The caption the builder put above a slider (the sibling just before it).</summary>
+        private static Text CaptionOf(Slider s)
+        {
+            int i = s.transform.GetSiblingIndex();
+            return i > 0 ? s.transform.parent.GetChild(i - 1).GetComponent<Text>() : null;
+        }
+
+        /// <summary>
+        /// Settings (GDD L8): effects / voices / ambience volume, UI size, head bob, camera kicks, next to the builder's
+        /// sensitivity, field of view, volume and fullscreen. Placed by <see cref="LayoutSettings"/>.
+        /// </summary>
+        private void AddComfortControls()
+        {
+            var card = settingsBackButton.transform.parent;
+            var volumeLabel = CaptionOf(volumeSlider);
             if (volumeLabel != null) volumeLabel.text = Loc.T("Master volume");
 
-            const float x = 245f;
-            float y = 120f;
-            void SliderRow(string label, float min, float max, float value, UnityEngine.Events.UnityAction<float> set)
+            SettingRow Existing(Slider s, Func<float, string> format) => new() { Label = CaptionOf(s), Slider = s, Format = format };
+            SettingRow NewSlider(string label, float min, float max, float value, UnityEngine.Events.UnityAction<float> set, Func<float, string> format)
             {
-                if (volumeLabel != null)
-                {
-                    var l = Instantiate(volumeLabel, card);
-                    l.text = label;
-                    l.rectTransform.anchoredPosition = new Vector2(x, y + 26f);
-                }
                 var s = Instantiate(volumeSlider, card);
+                s.name = "Slider_" + label;
                 s.onValueChanged.RemoveAllListeners();
                 s.minValue = min;
                 s.maxValue = max;
                 s.SetValueWithoutNotify(value);
                 s.onValueChanged.AddListener(set);
-                ((RectTransform)s.transform).anchoredPosition = new Vector2(x + (((RectTransform)volumeSlider.transform).anchoredPosition.x + 245f), y);
-                y -= 72f;
+                Text l = null;
+                if (volumeLabel != null) { l = Instantiate(volumeLabel, card); l.text = label; }
+                return new SettingRow { Label = l, Slider = s, Format = format };
             }
-            void ToggleRow(string label, bool value, UnityEngine.Events.UnityAction<bool> set)
+            SettingRow NewToggle(string label, bool value, UnityEngine.Events.UnityAction<bool> set)
             {
                 var t = Instantiate(fullscreenToggle, card);
+                t.name = "Toggle_" + label;
                 t.onValueChanged.RemoveAllListeners();
                 t.GetComponentInChildren<Text>(true).text = label;
                 t.SetIsOnWithoutNotify(value);
                 t.onValueChanged.AddListener(set);
-                ((RectTransform)t.transform).anchoredPosition = new Vector2(x + (((RectTransform)fullscreenToggle.transform).anchoredPosition.x + 245f), y);
-                y -= 40f;
+                return new SettingRow { Toggle = t };
             }
-            SliderRow(Loc.T("Effects"), 0f, 1f, GameSettings.EffectsVolume, GameSettings.SetEffectsVolume);
-            SliderRow(Loc.T("Voices"), 0f, 1f, GameSettings.VoicesVolume, GameSettings.SetVoicesVolume);
-            SliderRow(Loc.T("Ambience"), 0f, 1f, GameSettings.AmbienceVolume, GameSettings.SetAmbienceVolume);
-            SliderRow(Loc.T("UI size"), 0.8f, 1.3f, GameSettings.UiScale, v => { GameSettings.SetUiScale(v); GameSettings.ApplyUiScale(); });
-            y += 10f;
-            ToggleRow(Loc.T("Head bob"), GameSettings.HeadBob, GameSettings.SetHeadBob);
-            ToggleRow(Loc.T("Camera kicks on big moments"), GameSettings.CameraShake, GameSettings.SetCameraShake);
+            static string Percent(float v) => $"{v * 100f:0}%";
+
+            _settingsLeft.Add(Existing(sensitivitySlider, v => $"{v:0.0}×"));
+            _settingsLeft.Add(Existing(fovSlider, v => $"{v:0}°"));
+            _settingsLeft.Add(NewSlider(Loc.T("UI size"), 0.8f, 1.3f, GameSettings.UiScale, v => { GameSettings.SetUiScale(v); GameSettings.ApplyUiScale(); }, Percent));
+            _settingsLeft.Add(new SettingRow { Toggle = fullscreenToggle });
+            _settingsLeft.Add(NewToggle(Loc.T("Head bob"), GameSettings.HeadBob, GameSettings.SetHeadBob));
+            _settingsLeft.Add(NewToggle(Loc.T("Camera kicks on big moments"), GameSettings.CameraShake, GameSettings.SetCameraShake));
+            _settingsLeft.Add(new SettingRow { Toggle = _tipsToggle });
+
+            _settingsRight.Add(Existing(volumeSlider, Percent));
+            _settingsRight.Add(NewSlider(Loc.T("Effects"), 0f, 1f, GameSettings.EffectsVolume, GameSettings.SetEffectsVolume, Percent));
+            _settingsRight.Add(NewSlider(Loc.T("Voices"), 0f, 1f, GameSettings.VoicesVolume, GameSettings.SetVoicesVolume, Percent));
+            _settingsRight.Add(NewSlider(Loc.T("Ambience"), 0f, 1f, GameSettings.AmbienceVolume, GameSettings.SetAmbienceVolume, Percent));
+        }
+
+        /// <summary>
+        /// The settings card, laid out in one go (after the styling): title, two columns ("Controls and screen",
+        /// "Sound") with left-aligned captions and a live value on the right of each slider, then Back (and Language)
+        /// along the bottom, all inside the frame's stitching.
+        /// </summary>
+        private void LayoutSettings()
+        {
+            var card = (RectTransform)settingsBackButton.transform.parent;
+            Text title = null;
+            foreach (Transform child in card)
+                if (child.TryGetComponent(out Text t) && t.text == "SETTINGS") title = t;
+            Font body = uiArt != null && uiArt.body != null ? uiArt.body : null;
+
+            const float colW = 400f, gap = 90f, sliderStep = 74f, toggleStep = 44f;
+            float inset = HudKit.FrameSprite != null ? HudKit.FrameInset : 36f;
+            var placed = new System.Collections.Generic.List<RectTransform>();
+            void Place(RectTransform rt, float x, float y, float w, float h, Vector2 pivot)
+            {
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = pivot;
+                rt.anchoredPosition = new Vector2(x, y);
+                rt.sizeDelta = new Vector2(w, h);
+                placed.Add(rt);
+            }
+
+            // Laid out downwards from y = 0 at the top of the content; centred on the card at the end.
+            float y = 0f;
+            if (title != null) { Place(title.rectTransform, 0f, y, 600f, 60f, new Vector2(0.5f, 1f)); title.alignment = TextAnchor.MiddleCenter; }
+            y -= 76f;
+
+            float Column(System.Collections.Generic.List<SettingRow> rows, string heading, float cx)
+            {
+                float left = cx - colW / 2f, cy = y;
+                var head = PubUi.Label(card, heading, Vector2.zero, Vector2.zero, 17, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+                if (body != null) head.font = body;
+                Place(head.rectTransform, left, cy, colW, 24f, new Vector2(0f, 1f));
+                var rule = PubUi.Img(card, "Rule", Vector2.zero, Vector2.zero, new Color(1f, 0.85f, 0.55f, 0.18f), null);
+                Place(rule.rectTransform, left, cy - 30f, colW, 2f, new Vector2(0f, 1f));
+                cy -= 46f;
+                foreach (var row in rows)
+                {
+                    if (row.Slider != null)
+                    {
+                        if (row.Label != null)
+                        {
+                            row.Label.alignment = TextAnchor.MiddleLeft;
+                            row.Label.fontSize = 20;
+                            Place(row.Label.rectTransform, left, cy, colW - 90f, 28f, new Vector2(0f, 1f));
+                            row.Value = Instantiate(row.Label, card);
+                            row.Value.name = "Value";
+                            row.Value.alignment = TextAnchor.MiddleRight;
+                            row.Value.color = new Color(1f, 0.85f, 0.6f, 0.8f);
+                            Place(row.Value.rectTransform, left + colW, cy, 90f, 28f, new Vector2(1f, 1f));
+                            var r = row;
+                            r.Value.text = r.Format(r.Slider.value);
+                            r.Slider.onValueChanged.AddListener(v => r.Value.text = r.Format(v));
+                        }
+                        Place((RectTransform)row.Slider.transform, left, cy - 36f, colW, 22f, new Vector2(0f, 1f));
+                        cy -= sliderStep;
+                    }
+                    else if (row.Toggle != null)
+                    {
+                        Place((RectTransform)row.Toggle.transform, left, cy, colW, 32f, new Vector2(0f, 1f));
+                        cy -= toggleStep;
+                    }
+                }
+                return cy;
+            }
+            float leftEnd = Column(_settingsLeft, Loc.T("CONTROLS AND SCREEN"), -(colW + gap) / 2f);
+            float rightEnd = Column(_settingsRight, Loc.T("SOUND"), (colW + gap) / 2f);
+            y = Mathf.Min(leftEnd, rightEnd) - 14f;
+
+            // Buttons along the bottom.
+            if (_languageButton != null)
+            {
+                Place((RectTransform)_languageButton.transform, -130f, y, 240f, 48f, new Vector2(0.5f, 1f));
+                Place((RectTransform)settingsBackButton.transform, 130f, y, 240f, 48f, new Vector2(0.5f, 1f));
+            }
+            else Place((RectTransform)settingsBackButton.transform, 0f, y, 240f, 48f, new Vector2(0.5f, 1f));
+            y -= 48f;
+
+            float height = -y;
+            foreach (var rt in placed) rt.anchoredPosition += new Vector2(0f, height / 2f);
+            card.sizeDelta = new Vector2(colW * 2f + gap + inset * 2f, height + inset * 2f);
         }
 
         /// <summary>A copy of <paramref name="template"/> in its place; <paramref name="shift"/> move down a row.</summary>
@@ -546,6 +637,8 @@ namespace BarOwner.UI
         {
             _settingsFromPause = fromPause;
             settingsPanel.SetActive(true);
+            foreach (var row in _settingsLeft) if (row.Value != null) row.Value.text = row.Format(row.Slider.value);
+            foreach (var row in _settingsRight) if (row.Value != null) row.Value.text = row.Format(row.Slider.value);
             mainPanel.SetActive(false);
             pausePanel.SetActive(false);
             AnyOpen = true;
@@ -627,8 +720,13 @@ namespace BarOwner.UI
                         cardImage.sprite = PubUi.Rounded;
                         cardImage.type = Image.Type.Sliced;
                         cardImage.color = new Color(0.12f, 0.085f, 0.06f, 0.97f);
-                        // The art's wood-and-leather panel with brass corners.
-                        if (uiArt != null && uiArt.panel != null) { cardImage.sprite = uiArt.panel; cardImage.color = Color.white; }
+                        // The art's wood-and-leather panel with brass corners; the card grows so its content sits
+                        // inside the stitching (the settings card sizes itself in LayoutSettings).
+                        if (panel == settingsPanel) HudKit.Frame(cardImage);
+                        else HudKit.FrameAndGrow(cardImage, panel == slotsPanel ? 30f : 40f);
+                        // (The pause card gained Save and a longer note below the builder's last row.)
+                        if (panel == pausePanel) cardImage.rectTransform.sizeDelta = new Vector2(cardImage.rectTransform.sizeDelta.x,
+                            Mathf.Max(cardImage.rectTransform.sizeDelta.y, 560f + 2f * HudKit.FrameInset));
                         var sh = card.gameObject.AddComponent<Shadow>();
                         sh.effectColor = new Color(0f, 0f, 0f, 0.45f);
                         sh.effectDistance = new Vector2(0f, -8f);
@@ -662,16 +760,24 @@ namespace BarOwner.UI
                 }
                 foreach (var slider in panel.GetComponentsInChildren<Slider>(true))
                 {
-                    if (slider.fillRect != null && slider.fillRect.TryGetComponent(out Image fill)) { fill.sprite = PubUi.RoundedSmall; fill.color = Gold; }
-                    if (slider.handleRect != null && slider.handleRect.TryGetComponent(out Image handle)) { handle.sprite = PubUi.Circle; handle.color = Cream; }
+                    if (slider.fillRect != null && slider.fillRect.TryGetComponent(out Image fill))
+                    {
+                        fill.sprite = PubUi.RoundedSmall; fill.color = Gold;
+                        if (uiArt != null && uiArt.sliderFill != null) { fill.sprite = uiArt.sliderFill; fill.type = Image.Type.Sliced; fill.color = Color.white; fill.pixelsPerUnitMultiplier = 2f; }
+                    }
+                    if (slider.handleRect != null && slider.handleRect.TryGetComponent(out Image handle))
+                    {
+                        handle.sprite = PubUi.Circle; handle.color = Cream;
+                        if (uiArt != null && uiArt.sliderKnob != null) { handle.sprite = uiArt.sliderKnob; handle.type = Image.Type.Simple; handle.preserveAspect = true; handle.color = Color.white; }
+                    }
                     var bg = slider.transform.Find("Background");
-                    if (bg != null && bg.TryGetComponent(out Image bgi)) { bgi.sprite = PubUi.RoundedSmall; bgi.color = new Color(0.07f, 0.05f, 0.04f, 0.9f); }
+                    if (bg != null && bg.TryGetComponent(out Image bgi))
+                    {
+                        bgi.sprite = PubUi.RoundedSmall; bgi.color = new Color(0.07f, 0.05f, 0.04f, 0.9f);
+                        if (uiArt != null && uiArt.sliderTrack != null) { bgi.sprite = uiArt.sliderTrack; bgi.type = Image.Type.Sliced; bgi.color = Color.white; bgi.pixelsPerUnitMultiplier = 2f; }
+                    }
                 }
-                foreach (var toggle in panel.GetComponentsInChildren<Toggle>(true))
-                {
-                    if (toggle.targetGraphic is Image box) { box.sprite = PubUi.RoundedSmall; box.color = new Color(0.07f, 0.05f, 0.04f, 0.9f); }
-                    if (toggle.graphic is Image tick) tick.color = Gold;
-                }
+                foreach (var toggle in panel.GetComponentsInChildren<Toggle>(true)) StyleToggle(toggle, body, uiArt);
                 foreach (var button in panel.GetComponentsInChildren<Button>(true)) StyleButton(button);
             }
 
@@ -714,6 +820,71 @@ namespace BarOwner.UI
                         text.fontSize = 22;
                     }
                 }
+
+            // Who's in and the invite code: a small pill bottom left, clear of the clock bar along the top.
+            if (netStatus != null)
+            {
+                if (netStatus.TryGetComponent(out Outline netOutline)) Destroy(netOutline);
+                if (body != null) netStatus.font = body;
+                netStatus.fontSize = 17;
+                netStatus.supportRichText = true;
+                var nrt = netStatus.rectTransform;
+                nrt.anchorMin = nrt.anchorMax = nrt.pivot = Vector2.zero;
+                nrt.anchoredPosition = new Vector2(20f, 16f);
+                _netPill = HudKit.Pillify(netStatus, HudKit.PillDark, new Vector2(14f, 6f));
+                _netPill.gameObject.SetActive(false);
+            }
+
+            var playLabel = playButton.GetComponentInChildren<Text>(true);
+            if (playLabel != null) playLabel.text = Loc.T("Play");
+            LayoutSettings();
+        }
+
+        /// <summary>
+        /// A checkbox row: a 26-unit box at the left, the caption beside it. (The default control's caption box was
+        /// 27 units high, too short for 22 pt in these fonts, so Unity dropped the line and only the box showed.)
+        /// </summary>
+        private static void StyleToggle(Toggle toggle, Font body, UiArt art)
+        {
+            if (toggle.targetGraphic is Image box)
+            {
+                box.sprite = PubUi.RoundedSmall;
+                box.type = Image.Type.Sliced;
+                box.color = new Color(0.07f, 0.05f, 0.04f, 0.95f);
+                var brt = box.rectTransform;
+                brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0f, 0.5f);
+                brt.anchoredPosition = Vector2.zero;
+                brt.sizeDelta = new Vector2(26f, 26f);
+                if (!box.TryGetComponent(out Outline ring)) ring = box.gameObject.AddComponent<Outline>();
+                ring.effectColor = new Color(1f, 0.85f, 0.55f, 0.35f);
+                ring.effectDistance = new Vector2(1f, -1f);
+                if (art != null && art.checkBox != null) { box.sprite = art.checkBox; box.color = Color.white; box.pixelsPerUnitMultiplier = 2.4f; ring.enabled = false; }
+            }
+            if (toggle.graphic is Image tick)
+            {
+                tick.color = Gold;
+                var trt = tick.rectTransform;
+                trt.anchorMin = Vector2.zero;
+                trt.anchorMax = Vector2.one;
+                trt.offsetMin = new Vector2(3f, 3f);
+                trt.offsetMax = new Vector2(-3f, -3f);
+                if (art != null && art.checkTick != null) { tick.sprite = art.checkTick; tick.type = Image.Type.Simple; tick.preserveAspect = true; tick.color = Color.white; }
+            }
+            var label = toggle.GetComponentInChildren<Text>(true);
+            if (label != null)
+            {
+                if (body != null) label.font = body;
+                label.fontSize = Mathf.Min(label.fontSize, 20);
+                label.alignment = TextAnchor.MiddleLeft;
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+                label.horizontalOverflow = HorizontalWrapMode.Wrap;
+                label.color = Cream;
+                var lrt = label.rectTransform;
+                lrt.anchorMin = Vector2.zero;
+                lrt.anchorMax = Vector2.one;
+                lrt.offsetMin = new Vector2(38f, 0f);
+                lrt.offsetMax = Vector2.zero;
+            }
         }
 
         private void StyleButton(Button b)
@@ -793,10 +964,11 @@ namespace BarOwner.UI
             {
                 string code = SessionManager.Instance != null ? SessionManager.Instance.JoinCode : null;
                 text = nm.IsServer
-                    ? Loc.F("Hosting · {0}/{1}{2} · Esc: menu", nm.ConnectedClientsIds.Count, SessionManager.MaxPlayers, (code != null ? Loc.F(" · Invite code {0}", code) : ""))
-                    : Loc.T("Connected · Esc: menu");
+                    ? Loc.F("Hosting · {0}/{1} players{2}", nm.ConnectedClientsIds.Count, SessionManager.MaxPlayers, (code != null ? Loc.F(" · invite code <b>{0}</b>", code) : ""))
+                    : Loc.T("Connected to a mate's pub");
             }
             if (netStatus.text != text) netStatus.text = text;
+            if (_netPill != null && _netPill.gameObject.activeSelf != text.Length > 0) _netPill.gameObject.SetActive(text.Length > 0);
         }
 
         private void HideAll()

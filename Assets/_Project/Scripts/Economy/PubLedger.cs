@@ -126,7 +126,7 @@ namespace BarOwner.Economy
                 if (g.Tier != tier || PubGoals.Done(r, i) || g.Progress(context) < g.Target) continue;
                 r.goalsDone |= 1 << i;
                 if (!any) { sb.AppendLine(); any = true; }
-                sb.AppendLine(Loc.F("<color=#ffd166>GOAL         {0}</color>", PubGoals.Label(g)));
+                sb.AppendLine(Loc.F("<color=#ffd166>GOAL\t{0}</color>", PubGoals.Label(g)));
             }
             _record.Value = r;
             if (any && PubGoals.CurrentTier(r) > tier)
@@ -251,7 +251,8 @@ namespace BarOwner.Economy
             if (IsServer) _reputation.Value = Mathf.Clamp(value, 0f, 5f);
         }
 
-        public static string Stars(int stars) => new string('*', Mathf.Clamp(stars, 0, 5)) + new string('-', 5 - Mathf.Clamp(stars, 0, 5));
+        /// <summary>Stars as text: the filled ones take the surrounding colour, the rest are faint.</summary>
+        public static string Stars(int stars) => new string('★', Mathf.Clamp(stars, 0, 5)) + "<color=#ffffff33>" + new string('★', 5 - Mathf.Clamp(stars, 0, 5)) + "</color>";
 
         // ---------------------------------------------------------------- daily books (server)
 
@@ -391,57 +392,57 @@ namespace BarOwner.Economy
             var tonight = EventSchedule.Instance != null ? EventSchedule.Instance.Tonight : ThemeNight.None;
             sb.AppendLine(Loc.F("<size=40><b>DAY {0} REPORT</b></size>{1}", day, (tonight != ThemeNight.None ? $"   <size=26>({ThemeNights.Name(tonight)})</size>" : "")));
             sb.AppendLine();
-            sb.AppendLine(Loc.F("Pints sold   {0}{1}", _served, (_shortPints > 0 ? Loc.F("  ({0} short)", _shortPints) : "")));
-            if (_meals > 0 || _foodGaveUp > 0) sb.AppendLine(Loc.F("Meals served {0}{1}", _meals, (_foodGaveUp > 0 ? Loc.F("  <color=#ff8866>({0} gave up waiting)</color>", _foodGaveUp) : "")));
-            sb.AppendLine($"Walked out   {_walkouts}");
-            sb.AppendLine(Loc.F("Too pricey   {0}", _pricedOut));
+            sb.AppendLine(Loc.F("Pints sold\t{0}{1}", _served, (_shortPints > 0 ? Loc.F("  ({0} short)", _shortPints) : "")));
+            if (_meals > 0 || _foodGaveUp > 0) sb.AppendLine(Loc.F("Meals served\t{0}{1}", _meals, (_foodGaveUp > 0 ? Loc.F("  <color=#ff8866>({0} gave up waiting)</color>", _foodGaveUp) : "")));
+            sb.AppendLine($"Walked out\t{_walkouts}");
+            sb.AppendLine(Loc.F("Too pricey\t{0}", _pricedOut));
             if (_troubleStarted > 0)
-                sb.AppendLine(Loc.F("Trouble      {0}  (chucked out {1}{2})", _troubleStarted, _ejected, (_troubleUnresolved > 0 ? Loc.F(", <color=#ff8866>{0} never dealt with</color>", _troubleUnresolved) : "")));
-            if (_cutOff > 0) sb.AppendLine(Loc.F("Cut off      {0}", _cutOff));
-            if (_refusedAtDoor > 0) sb.AppendLine(Loc.F("Door         {0} turned away{1}", _refusedAtDoor, (_underageAtDoor > 0 ? Loc.F(" ({0} under 18)", _underageAtDoor) : "")));
-            if (_refusedUnderage > 0) sb.AppendLine(Loc.F("Kids spotted {0} asked to leave", _refusedUnderage));
-            if (_wronglyRefused > 0) sb.AppendLine(Loc.F("<color=#ff8866>Turfed out   {0} who'd done nothing wrong</color>", _wronglyRefused));
+                sb.AppendLine(Loc.F("Trouble\t{0}  (chucked out {1}{2})", _troubleStarted, _ejected, (_troubleUnresolved > 0 ? Loc.F(", <color=#ff8866>{0} never dealt with</color>", _troubleUnresolved) : "")));
+            if (_cutOff > 0) sb.AppendLine(Loc.F("Cut off\t{0}", _cutOff));
+            if (_refusedAtDoor > 0) sb.AppendLine(Loc.F("Door\t{0} turned away{1}", _refusedAtDoor, (_underageAtDoor > 0 ? Loc.F(" ({0} under 18)", _underageAtDoor) : "")));
+            if (_refusedUnderage > 0) sb.AppendLine(Loc.F("Kids spotted\t{0} asked to leave", _refusedUnderage));
+            if (_wronglyRefused > 0) sb.AppendLine(Loc.F("<color=#ff8866>Turfed out\t{0} who'd done nothing wrong</color>", _wronglyRefused));
             if (_underageServed > 0)
                 sb.AppendLine(fine > 0
-                    ? Loc.F("<color=#ff8866>LICENSING    caught you serving under-18s: fined {0}</color>", Money.Format(fine))
-                    : Loc.F("<color=#ffcc66>Served {0} under-18{1}... got away with it this time</color>", _underageServed, (_underageServed > 1 ? "s" : "")));
+                    ? Loc.F("<color=#ff8866>LICENSING\tcaught you serving under-18s: fined {0}</color>", Money.Format(fine))
+                    : Loc.F("<color=#ffcc66>Served\t{0} under-18{1}... got away with it this time</color>", _underageServed, (_underageServed > 1 ? "s" : "")));
             if (_regularsHappy > 0 || _newRegulars > 0 || _regularsLost > 0)
-                sb.AppendLine(Loc.F("Regulars     {0} happy · {1} new{2}", _regularsHappy, _newRegulars, (_regularsLost > 0 ? Loc.F(" · {0} lost", _regularsLost) : "")));
+                sb.AppendLine(Loc.F("Regulars\t{0} happy · {1} new{2}", _regularsHappy, _newRegulars, (_regularsLost > 0 ? Loc.F(" · {0} lost", _regularsLost) : "")));
             if (_reviewsToday > 0)
             {
-                sb.AppendLine(Loc.F("Reviews      {0} new · average {1:0.0} stars", _reviewsToday, reviewAverage));
+                sb.AppendLine(Loc.F("Reviews\t{0} new · average {1:0.0} stars", _reviewsToday, reviewAverage));
                 if (_bestReview != null && _bestStars >= 4) sb.AppendLine($"<size=22><color=#7fe07f>{Stars(_bestStars)}</color> <i>{_bestReview}</i></size>");
                 if (_worstReview != null && _worstStars <= 2) sb.AppendLine($"<size=22><color=#ff8866>{Stars(_worstStars)}</color> <i>{_worstReview}</i></size>");
             }
             sb.AppendLine();
-            sb.AppendLine($"Sales        {Money.Format(_sales)}");
-            if (_foodSales > 0) sb.AppendLine(Loc.F("Food sales   {0}", Money.Format(_foodSales)));
-            sb.AppendLine($"Tips         {Money.Format(_tips)}");
-            if (_deposits > 0) sb.AppendLine(Loc.F("Keg deposits {0}", Money.Format(_deposits)));
-            sb.AppendLine(Loc.F("Kegs bought  -{0}", Money.Format(_kegCosts)));
-            if (_foodCosts > 0) sb.AppendLine(Loc.F("Food stock   -{0}", Money.Format(_foodCosts)));
-            if (_gaming != 0) sb.AppendLine(Loc.F("Fruit machine {0}{1}", (_gaming > 0 ? "+" : "-"), Money.Format(Mathf.Abs(_gaming))));
-            if (_wages > 0) sb.AppendLine(Loc.F("Wages        -{0}", Money.Format(_wages)));
+            sb.AppendLine($"Sales\t{Money.Format(_sales)}");
+            if (_foodSales > 0) sb.AppendLine(Loc.F("Food sales\t{0}", Money.Format(_foodSales)));
+            sb.AppendLine($"Tips\t{Money.Format(_tips)}");
+            if (_deposits > 0) sb.AppendLine(Loc.F("Keg deposits\t{0}", Money.Format(_deposits)));
+            if (_kegCosts > 0) sb.AppendLine(Loc.F("Kegs bought\t-{0}", Money.Format(_kegCosts)));
+            if (_foodCosts > 0) sb.AppendLine(Loc.F("Food stock\t-{0}", Money.Format(_foodCosts)));
+            if (_gaming != 0) sb.AppendLine(Loc.F("Fruit machine\t{0}{1}", (_gaming > 0 ? "+" : "-"), Money.Format(Mathf.Abs(_gaming))));
+            if (_wages > 0) sb.AppendLine(Loc.F("Wages\t-{0}", Money.Format(_wages)));
             int noShows = Staff.StaffManager.Instance != null ? Staff.StaffManager.Instance.NoShowsToday : 0;
-            if (noShows > 0) sb.AppendLine(Loc.F("<color=#ffcc66>No-shows     {0} (unpaid)</color>", noShows));
-            if (_entertainment > 0) sb.AppendLine(Loc.F("Entertainment -{0}", Money.Format(_entertainment)));
-            if (_decor > 0) sb.AppendLine(Loc.F("Furniture    -{0}", Money.Format(_decor)));
-            if (_building > 0) sb.AppendLine(Loc.F("Building work -{0}", Money.Format(_building)));
-            if (fine > 0) sb.AppendLine(Loc.F("Fines        -{0}", Money.Format(fine)));
-            if (interest > 0) sb.AppendLine(Loc.F("<color=#ff8866>Overdraft interest -{0}</color>", Money.Format(interest)));
-            if (repaid > 0) sb.AppendLine(Loc.F("Brewery loan -{0}  ({1})", Money.Format(repaid), (_loan.Value > 0 ? Loc.F("{0} still owed", Money.Format(_loan.Value)) : Loc.T("paid off!"))));
+            if (noShows > 0) sb.AppendLine(Loc.F("<color=#ffcc66>No-shows\t{0} (unpaid)</color>", noShows));
+            if (_entertainment > 0) sb.AppendLine(Loc.F("Entertainment\t-{0}", Money.Format(_entertainment)));
+            if (_decor > 0) sb.AppendLine(Loc.F("Furniture\t-{0}", Money.Format(_decor)));
+            if (_building > 0) sb.AppendLine(Loc.F("Building work\t-{0}", Money.Format(_building)));
+            if (fine > 0) sb.AppendLine(Loc.F("Fines\t-{0}", Money.Format(fine)));
+            if (interest > 0) sb.AppendLine(Loc.F("<color=#ff8866>Overdraft interest\t-{0}</color>", Money.Format(interest)));
+            if (repaid > 0) sb.AppendLine(Loc.F("Brewery loan\t-{0}  ({1})", Money.Format(repaid), (_loan.Value > 0 ? Loc.F("{0} still owed", Money.Format(_loan.Value)) : Loc.T("paid off!"))));
             if (bailout > 0)
-                sb.AppendLine(Loc.F("<color=#ffcc66>BAILED OUT   The brewery's lent you {0} to keep the doors open. You owe them {1}, paid back from your takings. Word's got round...</color>", Money.Format(bailout), Money.Format(_loan.Value)));
+                sb.AppendLine(Loc.F("<color=#ffcc66>BAILED OUT\tThe brewery's lent you\t{0} to keep the doors open. You owe them {1}, paid back from your takings. Word's got round...</color>", Money.Format(bailout), Money.Format(_loan.Value)));
             else if (till != null && _nightsAtFloor > 0)
-                sb.AppendLine(Loc.F("<color=#ff8866>Maxed out    {0} night{1} at your overdraft limit. The brewery's watching.</color>", _nightsAtFloor, (_nightsAtFloor == 1 ? "" : "s")));
+                sb.AppendLine(Loc.F("<color=#ff8866>Maxed out\t{0} night{1} at your overdraft limit. The brewery's watching.</color>", _nightsAtFloor, (_nightsAtFloor == 1 ? "" : "s")));
             // Staff don't confess; the till just comes up short.
-            if (_skimmed > 0) sb.AppendLine(Loc.F("<color=#ff8866>Till short   -{0}  (someone's light-fingered...)</color>", Money.Format(_skimmed)));
+            if (_skimmed > 0) sb.AppendLine(Loc.F("<color=#ff8866>Till short\t-{0}  (someone's light-fingered...)</color>", Money.Format(_skimmed)));
             int profit = income - _kegCosts - _foodCosts - _wages - _skimmed - _entertainment - _decor - _building - fine - interest - repaid;
-            sb.AppendLine(Loc.F("<b>Profit       {0}</b>", Money.Format(profit)));
+            sb.AppendLine(Loc.F("<b>Profit\t{0}</b>", Money.Format(profit)));
             sb.AppendLine();
-            sb.AppendLine(Loc.F("Till         {0} -> {1}", Money.Format(_openingBalance), Money.Format(closing)));
-            if (Atmosphere.Instance != null) sb.AppendLine(Loc.F("Ambience     {0:0}/{1:0}", Atmosphere.Instance.Ambience, Atmosphere.Max));
-            sb.AppendLine(Loc.F("Reputation   {0:0.0} -> {1:0.0} / 5  ({2:+0.0;-0.0;+0.0})", before, _reputation.Value, change));
+            sb.AppendLine(Loc.F("Till\t{0} → {1}", Money.Format(_openingBalance), Money.Format(closing)));
+            if (Atmosphere.Instance != null) sb.AppendLine(Loc.F("Ambience\t{0:0}/{1:0}", Atmosphere.Instance.Ambience, Atmosphere.Max));
+            sb.AppendLine(Loc.F("Reputation\t{0:0.0} → {1:0.0} / 5  ({2:+0.0;-0.0;+0.0})", before, _reputation.Value, change));
             ServerUpdateGoals(takings, profit, tonight, sb);
             sb.AppendLine();
             sb.Append(Loc.T("<size=20>Game saved. Press Enter to close.</size>"));

@@ -25,7 +25,7 @@ namespace BarOwner.UI
     {
         private enum App { Home, Messages, Hire, Today }
 
-        private const float Scale = 1.12f;
+        private const float Scale = 1f; // (1.12 reached up over the clock bar and the money)
 
         private static PhoneScreen _instance;
         public static bool IsOpen => _instance != null && _instance._root != null && _instance._root.gameObject.activeSelf;
@@ -42,7 +42,7 @@ namespace BarOwner.UI
         private int _lastNotifiedId;
         private float _nextTick;
         private float _openT = 1f;               // 0..1 through the pop-up
-        private const float RestY = 540f, HiddenY = -480f;
+        private const float RestY = 486f, HiddenY = -480f; // top of the handset ~ 90 units under the top of the screen
 
         // The notification banner that slides down from the top of the screen when a text comes in.
         private RectTransform _banner;

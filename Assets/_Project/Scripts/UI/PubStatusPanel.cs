@@ -92,7 +92,7 @@ namespace BarOwner.UI
                 float pints = s.IsConnected ? s.Pints : 0f;
                 string colour = pints <= 0.05f ? Bad : pints <= lowKegPints ? Warn : Good;
                 string amount = !s.IsConnected ? Loc.T("no keg") : pints <= 0.05f ? Loc.T("EMPTY") : Loc.F("{0} pints", Mathf.FloorToInt(pints));
-                _sb.Append($"  {Drinks.Name(s.Line)}: {C(colour, amount)}  {Meter(pints / Keg.Capacity)}\n");
+                _sb.Append($"  {Drinks.Name(s.Line)}: {C(colour, amount)}  {Meter(pints / Keg.Capacity, colour)}\n");
                 CheckKeg(s, pints);
             }
             if (!anyLine) _sb.Append(C(Dim, Loc.T("  no beer lines yet\n")));
@@ -222,16 +222,17 @@ namespace BarOwner.UI
             state = now;
         }
 
-        private static string Meter(float t)
+        /// <summary>Five dots, lit to the level (the old "[||||||....]" read as code, not a gauge).</summary>
+        private static string Meter(float t, string colour = Dim)
         {
-            int filled = Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(t) * 10f), 0, 10);
-            return C(Dim, "[" + new string('|', filled) + new string('.', 10 - filled) + "]");
+            int filled = Mathf.Clamp(Mathf.RoundToInt(Mathf.Clamp01(t) * 5f), 0, 5);
+            return $"<size=14>{C(colour, new string('●', filled))}<color=#ffffff22>{new string('●', 5 - filled)}</color></size>";
         }
 
         private static string Stars(float rep)
         {
             int full = Mathf.Clamp(Mathf.RoundToInt(rep), 0, 5);
-            return new string('*', full) + new string('-', 5 - full);
+            return new string('★', full) + "<color=#ffffff33>" + new string('★', 5 - full) + "</color>";
         }
     }
 }

@@ -150,6 +150,17 @@ namespace BarOwner.UI
                 if (_chips[i].gameObject.activeSelf != open) _chips[i].gameObject.SetActive(open);
                 if (!open && _filter == i) _filter = 0;
             }
+            // The chips that are showing sit together, centred (hidden ones used to leave gaps).
+            int shown = 0;
+            foreach (var chip in _chips) if (chip.gameObject.activeSelf) shown++;
+            float chipW = 52f, gap = 3.5f, x = -(shown - 1) * (chipW + gap) / 2f;
+            foreach (var chip in _chips)
+            {
+                if (!chip.gameObject.activeSelf) continue;
+                var crt = chip.rectTransform;
+                if (!Mathf.Approximately(crt.anchoredPosition.x, x)) crt.anchoredPosition = new Vector2(x, crt.anchoredPosition.y);
+                x += chipW + gap;
+            }
             for (int i = 0; i < _chips.Length; i++) _chips[i].color = i == _filter ? Brand : Color.white;
             for (int i = 0; i < _chips.Length; i++) _chips[i].GetComponentInChildren<Text>().color = i == _filter ? Color.white : Ink;
 

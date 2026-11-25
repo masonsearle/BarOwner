@@ -64,6 +64,8 @@ namespace BarOwner.UI
 #endif
         }
 
+        private static bool _showCheats;
+
         private void AddDebugReputation()
         {
             if (PubLedger.Instance != null && PubLedger.Instance.IsSpawned) PubLedger.Instance.RequestDebugReputationRpc(0.5f);
@@ -99,17 +101,22 @@ namespace BarOwner.UI
         private void Update()
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Cheats: F9 / F10 always work in the editor and dev builds; the buttons only show after F11, so they
+            // stay out of screenshots and playtest videos.
+            bool inGame = Player.PlayerMotor.LocalPlayer != null;
+            var kb = Keyboard.current;
+            if (inGame && kb != null && kb.f11Key.wasPressedThisFrame) _showCheats = !_showCheats;
             if (debugMoneyButton != null)
             {
-                bool inGame = Player.PlayerMotor.LocalPlayer != null;
-                if (debugMoneyButton.gameObject.activeSelf != inGame) debugMoneyButton.gameObject.SetActive(inGame);
-                if (inGame && Keyboard.current != null && Keyboard.current.f9Key.wasPressedThisFrame) AddDebugMoney();
+                bool show = inGame && _showCheats;
+                if (debugMoneyButton.gameObject.activeSelf != show) debugMoneyButton.gameObject.SetActive(show);
+                if (inGame && kb != null && kb.f9Key.wasPressedThisFrame) AddDebugMoney();
             }
             if (debugReputationButton != null)
             {
-                bool inGame = Player.PlayerMotor.LocalPlayer != null;
-                if (debugReputationButton.gameObject.activeSelf != inGame) debugReputationButton.gameObject.SetActive(inGame);
-                if (inGame && Keyboard.current != null && Keyboard.current.f10Key.wasPressedThisFrame) AddDebugReputation();
+                bool show = inGame && _showCheats;
+                if (debugReputationButton.gameObject.activeSelf != show) debugReputationButton.gameObject.SetActive(show);
+                if (inGame && kb != null && kb.f10Key.wasPressedThisFrame) AddDebugReputation();
             }
 #endif
             UpdateClock();
@@ -224,13 +231,13 @@ namespace BarOwner.UI
                 card.sprite = PubUi.Rounded;
                 card.type = Image.Type.Sliced;
                 card.color = new Color(0.1f, 0.07f, 0.05f, 0.94f);
-                if (UiArt.Get(a => a.panel) != null) { card.sprite = UiArt.Current.panel; card.color = Color.white; }
+                HudKit.Frame(card);
                 var outline = reportPanel.AddComponent<Shadow>();
                 outline.effectColor = new Color(0f, 0f, 0f, 0.4f);
                 outline.effectDistance = new Vector2(0f, -6f);
                 if (reportText != null && body != null) reportText.font = body;
-                var hint = PubUi.Label(reportPanel.transform, Loc.T("<color=#c9b9a0>Enter to close</color>"), new Vector2(0f, 22f), new Vector2(400f, 24f), 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Normal, new Vector2(0.5f, 0f));
-                hint.font = body != null ? body : reportText != null ? reportText.font : hint.font;
+                _reportBody = body != null ? body : reportText != null ? reportText.font : null;
+                _reportDisplay = display;
                 _reportGroup = reportPanel.AddComponent<CanvasGroup>();
             }
         }
@@ -341,6 +348,7 @@ namespace BarOwner.UI
         {
             if (reportPanel == null || reportText == null) return;
             reportText.text = report;
+            LayOutReport(report);
             reportPanel.SetActive(true);
             _reportUntil = Time.time + reportSeconds;
             _reportAt = Time.unscaledTime;
@@ -354,6 +362,103 @@ namespace BarOwner.UI
             _announcementUntil = Time.time + seconds;
             _announceAt = Time.unscaledTime;
             if (_announceGroup != null) { var c = announcementText.color; announcementText.color = new Color(c.r, c.g, c.b, 1f); }
+        }
+
+        private Font _reportBody, _reportDisplay;
+        private RectTransform _reportRows;
+
+        /// <summary>
+        /// The report as rows: "Label\tvalue" lines line up in two columns (the server used to pad with spaces, which
+        /// can't line up in a proportional font), the first line is the heading, the last the footer. The card grows to fit.
+        /// </summary>
+        private void LayOutReport(string report)
+        {
+            const float width = 620f, labelWidth = 200f;
+            if (_reportRows == null)
+            {
+                var go = new GameObject("Rows", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+                _reportRows = (RectTransform)go.transform;
+                _reportRows.SetParent(reportPanel.transform, false);
+                _reportRows.anchorMin = _reportRows.anchorMax = _reportRows.pivot = new Vector2(0.5f, 0.5f);
+                _reportRows.sizeDelta = new Vector2(width, 0f);
+                var v = go.GetComponent<VerticalLayoutGroup>();
+                v.spacing = 3f;
+                v.childControlWidth = v.childControlHeight = true;
+                v.childForceExpandWidth = true;
+                v.childForceExpandHeight = false;
+                go.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            }
+            reportText.gameObject.SetActive(false);
+            for (int i = _reportRows.childCount - 1; i >= 0; i--) Destroy(_reportRows.GetChild(i).gameObject);
+
+            Text Line(Transform parent, string text, int size, TextAnchor align, Font font = null)
+            {
+                var t = PubUi.Label(parent, text, Vector2.zero, new Vector2(width, 24f), size, HudKit.Cream, align);
+                t.font = font != null ? font : _reportBody != null ? _reportBody : reportText.font;
+                t.supportRichText = true;
+                t.horizontalOverflow = HorizontalWrapMode.Wrap;
+                t.verticalOverflow = VerticalWrapMode.Overflow;
+                t.lineSpacing = 1.05f;
+                return t;
+            }
+
+            var lines = report.Replace("\r", "").Split('\n');
+            int last = lines.Length - 1;
+            while (last > 0 && lines[last].Trim().Length == 0) last--;
+            for (int i = 0; i <= last; i++)
+            {
+                string line = lines[i];
+                if (line.Trim().Length == 0)
+                {
+                    var gap = new GameObject("Gap", typeof(RectTransform), typeof(LayoutElement));
+                    gap.transform.SetParent(_reportRows, false);
+                    gap.GetComponent<LayoutElement>().preferredHeight = 12f;
+                    continue;
+                }
+                if (i == 0)
+                {
+                    // "DAY n REPORT" in the display font, without the server's size tag.
+                    var head = Line(_reportRows, System.Text.RegularExpressions.Regex.Replace(line, "</?size[^>]*>", ""), 40, TextAnchor.MiddleCenter, _reportDisplay);
+                    head.color = HudKit.Cream;
+                    continue;
+                }
+                if (i == last && lines.Length > 2)
+                {
+                    var foot = Line(_reportRows, System.Text.RegularExpressions.Regex.Replace(line, "</?size[^>]*>", ""), 17, TextAnchor.MiddleCenter);
+                    foot.color = new Color(1f, 0.92f, 0.8f, 0.55f);
+                    continue;
+                }
+                int tab = line.IndexOf('\t');
+                if (tab < 0) { Line(_reportRows, line, 20, TextAnchor.MiddleLeft); continue; }
+
+                // Tags opened before the label (a colour, bold) wrap both halves.
+                var open = System.Text.RegularExpressions.Regex.Match(line, "^(<[^/>][^>]*>)*").Value;
+                string close = "";
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(open, "<(\\w+)"))
+                    close = $"</{m.Groups[1].Value}>" + close;
+                string label = line.Substring(open.Length, tab - open.Length);
+                string value = line.Substring(tab + 1);
+                if (close.Length > 0 && value.EndsWith(close)) value = value.Substring(0, value.Length - close.Length);
+
+                var row = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+                row.transform.SetParent(_reportRows, false);
+                var h = row.GetComponent<HorizontalLayoutGroup>();
+                h.spacing = 12f;
+                h.childControlWidth = h.childControlHeight = true;
+                h.childForceExpandWidth = false;
+                h.childForceExpandHeight = false;
+                var l = Line(row.transform, open + label + close, 20, TextAnchor.UpperLeft);
+                l.color = new Color(1f, 0.9f, 0.76f, 0.75f);
+                var le = l.gameObject.AddComponent<LayoutElement>();
+                le.preferredWidth = le.minWidth = labelWidth;
+                var r = Line(row.transform, open + value + close, 20, TextAnchor.UpperLeft);
+                r.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_reportRows);
+            float inset = HudKit.FrameSprite != null ? HudKit.FrameInset : 30f;
+            float h2 = Mathf.Min(_reportRows.rect.height, 900f);
+            ((RectTransform)reportPanel.transform).sizeDelta = new Vector2(width + inset * 2f, h2 + inset * 2f);
         }
 
         /// <summary>Is the end-of-day report up (the guide waits for it before showing what's new)?</summary>

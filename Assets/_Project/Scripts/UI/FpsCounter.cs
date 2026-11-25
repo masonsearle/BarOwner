@@ -7,11 +7,11 @@ namespace BarOwner.UI
 {
     /// <summary>
     /// A small frame-rate readout in the bottom-right corner: average fps and frame time, plus the worst frame of
-    /// the last second (hitches show up there). Green 60+, amber 30–60, red below. F3 hides/shows it (remembered).
+    /// the last second (hitches show up there). Green 60+, amber 30–60, red below. Off by default; F3 shows/hides it (remembered).
     /// </summary>
     public class FpsCounter : MonoBehaviour
     {
-        private const string PrefKey = "BarOwner.ShowFps";
+        private const string PrefKey = "bo.showFps"; // (renamed: off by default now; F3 shows it)
 
         private Text _text;
         private GameObject _pill;
@@ -39,7 +39,7 @@ namespace BarOwner.UI
             _text.rectTransform.anchorMin = _text.rectTransform.anchorMax = _text.rectTransform.pivot = new Vector2(1f, 0f);
             _text.supportRichText = true;
             _pill = HudKit.Pillify(_text, new Color(0.06f, 0.04f, 0.03f, 0.55f), new Vector2(10f, 3f)).gameObject;
-            _shown = PlayerPrefs.GetInt(PrefKey, 1) == 1;
+            _shown = PlayerPrefs.GetInt(PrefKey, 0) == 1;
             _pill.SetActive(_shown);
         }
 

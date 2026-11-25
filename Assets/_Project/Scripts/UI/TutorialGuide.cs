@@ -992,15 +992,17 @@ namespace BarOwner.UI
             _marker.gameObject.SetActive(false);
 
             // The big card in the middle.
-            _modal = Column("GuideModal", transform, 14, new RectOffset(44, 44, 34, 30));
+            // Padding keeps everything inside the frame's stitching (HudKit.FrameInset); plain cards need less.
+            int pad = HudKit.FrameSprite != null ? Mathf.CeilToInt(HudKit.FrameInset) : 40;
+            _modal = Column("GuideModal", transform, 14, new RectOffset(pad + 4, pad + 4, pad - 6, pad - 10));
             _modal.anchorMin = _modal.anchorMax = new Vector2(0.5f, 0.5f);
             _modal.pivot = new Vector2(0.5f, 0.5f);
             _modal.anchoredPosition = new Vector2(0f, 30f);
-            _modal.sizeDelta = new Vector2(760f, 0f);
+            _modal.sizeDelta = new Vector2(680f + pad * 2f, 0f);
             var mfit = _modal.gameObject.AddComponent<ContentSizeFitter>();
             mfit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var modalImg = Panel(_modal, new Color(0.12f, 0.085f, 0.06f, 0.97f));
-            if (UiArt.Get(a => a.panel) != null) { modalImg.sprite = UiArt.Current.panel; modalImg.color = Color.white; modalImg.pixelsPerUnitMultiplier = 1f; }
+            HudKit.Frame(modalImg);
             _modalGroup = _modal.gameObject.AddComponent<CanvasGroup>();
             _modalGroup.blocksRaycasts = false;
             _modalTitle = Label(_modal, "", 44, Cream, FontStyle.Normal, _display);
