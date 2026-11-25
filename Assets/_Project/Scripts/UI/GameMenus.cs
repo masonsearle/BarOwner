@@ -86,6 +86,13 @@ namespace BarOwner.UI
         {
             AddButtons();
             Restyle();
+            BugReporter.Create(mainPanel.transform.parent, uiArt != null ? uiArt.body : null);
+            // The build number, bottom left of the main menu (goes on every bug report too).
+            var version = PubUi.Label(mainPanel.transform, $"{Application.productName} {Application.version}", Vector2.zero, new Vector2(400f, 26f), 15,
+                new Color(1f, 0.92f, 0.8f, 0.45f), TextAnchor.LowerLeft);
+            version.rectTransform.anchorMin = version.rectTransform.anchorMax = version.rectTransform.pivot = Vector2.zero;
+            version.rectTransform.anchoredPosition = new Vector2(18f, 12f);
+            if (uiArt != null && uiArt.body != null) version.font = uiArt.body;
             // Everything the scene builder baked in English (menus, HUD, boards, signs) into the player's language.
             foreach (var root in gameObject.scene.GetRootGameObjects()) Loc.TranslateTree(root.transform);
             playButton.onClick.AddListener(OpenSlots);
@@ -169,7 +176,7 @@ namespace BarOwner.UI
                 _saveButton.gameObject.SetActive(NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer);
 
             AnyOpen = (_creator != null && _creator.IsOpen) || mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf || slotsPanel.activeSelf
-                      || CustomerPanel.IsOpen || LaptopScreen.IsOpen || PhoneScreen.IsOpen || BuildMode.IsActive;
+                      || CustomerPanel.IsOpen || LaptopScreen.IsOpen || PhoneScreen.IsOpen || BuildMode.IsActive || BugReporter.IsOpen;
         }
 
         // ---------------------------------------------------------------- main menu
