@@ -12,6 +12,9 @@ namespace BarOwner.EditorTools
         /// The phone/laptop UI art (art pass 3, section 4) gathered into Art/UI/UiArt.asset from whatever files are in
         /// Art/UI (by their handover names); null if there's no Art/UI folder yet.
         /// </summary>
+        /// <summary>Re-gather Art/UI into UiArt.asset (ArtImport calls this when UI art lands, so no rebuild is needed).</summary>
+        internal static void RefreshUiArt() => BuildUiArt();
+
         private static UiArt BuildUiArt()
         {
             const string dir = ArtImport.UiDir;

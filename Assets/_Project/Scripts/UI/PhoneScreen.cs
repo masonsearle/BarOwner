@@ -101,7 +101,7 @@ namespace BarOwner.UI
             PubUi.Btn(screen, "", new Vector2(0f, -400f), new Vector2(150f, 8f), new Color(1f, 1f, 1f, 0.85f), Color.white, 10, () => Show(App.Home), sprite: PubUi.RoundedSmall);
             var back = PubUi.Btn(screen, Loc.T("<  Home"), new Vector2(-140f, 370f), new Vector2(110f, 30f), new Color(0f, 0f, 0f, 0.35f), Color.white, 14, () => Show(App.Home), sprite: PubUi.Rounded);
             _back = (RectTransform)back.transform;
-            PubUi.Label(_root, Loc.T("P / Esc to put it away"), new Vector2(0f, -452f), new Vector2(300f, 20f), 13, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter);
+            PubUi.Label(_root, Loc.F("{0} / Esc to put it away", Player.GameInput.Label(Player.GameAction.Phone)), new Vector2(0f, -452f), new Vector2(300f, 20f), 13, new Color(1f, 1f, 1f, 0.55f), TextAnchor.MiddleCenter);
             // The handset art over the screen's edges (its screen area is see-through).
             if (artFrame) PubUi.FillImg(_root, "FrameArt", Color.white, art.phoneFrame);
 
@@ -226,7 +226,7 @@ namespace BarOwner.UI
             if (!inGame) { if (IsOpen) Close(); return; }
 
             // P: get it out (not over another menu) / put it away.
-            if (kb != null && kb.pKey.wasPressedThisFrame)
+            if (Player.GameInput.Pressed(Player.GameAction.Phone))
             {
                 if (IsOpen) Close();
                 else if (!GameMenus.AnyOpen && !Games.Minigame.Active) Open();

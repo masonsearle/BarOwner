@@ -426,7 +426,7 @@ namespace BarOwner.UI
                 _lastDay = -1;
                 return;
             }
-            if (kb != null && kb.f1Key.wasPressedThisFrame) { _collapsed = !_collapsed; Audio.Sfx.Ui(Audio.Sfx.Click, 0.4f); }
+            if (Player.GameInput.Pressed(Player.GameAction.Guide)) { _collapsed = !_collapsed; Audio.Sfx.Ui(Audio.Sfx.Click, 0.4f); }
 
             // Covered by a full-screen thing (laptop, phone, menus, a minigame): stay out of the way.
             bool covered = LaptopScreen.IsOpen || PhoneScreen.IsOpen || (GameMenus.AnyOpen && !BuildMode.IsActive) || Games.Minigame.Active;

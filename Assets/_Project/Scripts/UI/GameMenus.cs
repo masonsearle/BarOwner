@@ -156,8 +156,10 @@ namespace BarOwner.UI
 
             // Esc: pause / back out of settings.
             var kb = Keyboard.current;
-            if (!inGame && kb != null && kb.escapeKey.wasPressedThisFrame && slotsPanel.activeSelf) ShowMain("");
-            if (inGame && kb != null && kb.escapeKey.wasPressedThisFrame)
+            bool back = kb != null && kb.escapeKey.wasPressedThisFrame || Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame;
+            if (_controls != null && _controls.IsOpen) back = false; // (the Controls card handles its own Esc)
+            if (!inGame && back && slotsPanel.activeSelf) ShowMain("");
+            if (inGame && back)
             {
                 if (CustomerPanel.IsOpen) CustomerPanel.Close();
                 else if (PhoneScreen.IsOpen) PhoneScreen.Close();
@@ -177,7 +179,7 @@ namespace BarOwner.UI
             if (pausePanel.activeSelf && _saveButton != null)
                 _saveButton.gameObject.SetActive(NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer);
 
-            AnyOpen = (_creator != null && _creator.IsOpen) || mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf || slotsPanel.activeSelf
+            AnyOpen = (_creator != null && _creator.IsOpen) || (_controls != null && _controls.IsOpen) || mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf || slotsPanel.activeSelf
                       || CustomerPanel.IsOpen || LaptopScreen.IsOpen || PhoneScreen.IsOpen || BuildMode.IsActive || BugReporter.IsOpen;
         }
 
@@ -256,10 +258,12 @@ namespace BarOwner.UI
             public Text Label, Value;
             public Slider Slider;
             public Toggle Toggle;
+            public Button Button;
             public Func<float, string> Format;
         }
 
-        private readonly System.Collections.Generic.List<SettingRow> _settingsLeft = new(), _settingsRight = new();
+        private readonly System.Collections.Generic.List<SettingRow> _settingsLeft = new(), _settingsRight = new(), _settingsScreen = new();
+        private ControlsScreen _controls;
 
         /// <summary>The caption the builder put above a slider (the sibling just before it).</summary>
         private static Text CaptionOf(Slider s)
@@ -306,11 +310,25 @@ namespace BarOwner.UI
 
             _settingsLeft.Add(Existing(sensitivitySlider, v => $"{v:0.0}×"));
             _settingsLeft.Add(Existing(fovSlider, v => $"{v:0}°"));
-            _settingsLeft.Add(NewSlider(Loc.T("UI size"), 0.8f, 1.3f, GameSettings.UiScale, v => { GameSettings.SetUiScale(v); GameSettings.ApplyUiScale(); }, Percent));
-            _settingsLeft.Add(new SettingRow { Toggle = fullscreenToggle });
             _settingsLeft.Add(NewToggle(Loc.T("Head bob"), GameSettings.HeadBob, GameSettings.SetHeadBob));
             _settingsLeft.Add(NewToggle(Loc.T("Camera kicks on big moments"), GameSettings.CameraShake, GameSettings.SetCameraShake));
             _settingsLeft.Add(new SettingRow { Toggle = _tipsToggle });
+            // Key rebinding (GDD L8) on its own card.
+            var keys = Instantiate(settingsBackButton, card);
+            keys.name = "ChangeKeysButton";
+            keys.onClick.RemoveAllListeners();
+            keys.GetComponentInChildren<Text>(true).text = Loc.T("Change keys…");
+            keys.onClick.AddListener(OpenControls);
+            _settingsLeft.Add(new SettingRow { Button = keys });
+
+            // Screen: graphics preset (Low / Medium / High), UI size, fullscreen, VSync.
+            var graphics = NewSlider(Loc.T("Graphics"), 0f, 2f, GameSettings.Graphics, v => GameSettings.SetGraphics(Mathf.RoundToInt(v)),
+                v => Mathf.RoundToInt(v) switch { 0 => Loc.T("Low"), 1 => Loc.T("Medium"), _ => Loc.T("High") });
+            graphics.Slider.wholeNumbers = true;
+            _settingsScreen.Add(graphics);
+            _settingsScreen.Add(NewSlider(Loc.T("UI size"), 0.8f, 1.3f, GameSettings.UiScale, v => { GameSettings.SetUiScale(v); GameSettings.ApplyUiScale(); }, Percent));
+            _settingsScreen.Add(new SettingRow { Toggle = fullscreenToggle });
+            _settingsScreen.Add(NewToggle(Loc.T("VSync (smooth, no tearing)"), GameSettings.VSync, GameSettings.SetVSync));
 
             _settingsRight.Add(Existing(volumeSlider, Percent));
             _settingsRight.Add(NewSlider(Loc.T("Effects"), 0f, 1f, GameSettings.EffectsVolume, GameSettings.SetEffectsVolume, Percent));
@@ -331,7 +349,7 @@ namespace BarOwner.UI
                 if (child.TryGetComponent(out Text t) && t.text == "SETTINGS") title = t;
             Font body = uiArt != null && uiArt.body != null ? uiArt.body : null;
 
-            const float colW = 400f, gap = 90f, sliderStep = 74f, toggleStep = 44f;
+            const float colW = 360f, gap = 60f, sliderStep = 74f, toggleStep = 44f;
             float inset = HudKit.FrameSprite != null ? HudKit.FrameInset : 36f;
             var placed = new System.Collections.Generic.List<RectTransform>();
             void Place(RectTransform rt, float x, float y, float w, float h, Vector2 pivot)
@@ -383,12 +401,18 @@ namespace BarOwner.UI
                         Place((RectTransform)row.Toggle.transform, left, cy, colW, 32f, new Vector2(0f, 1f));
                         cy -= toggleStep;
                     }
+                    else if (row.Button != null)
+                    {
+                        Place((RectTransform)row.Button.transform, left, cy - 4f, colW, 44f, new Vector2(0f, 1f));
+                        cy -= 56f;
+                    }
                 }
                 return cy;
             }
-            float leftEnd = Column(_settingsLeft, Loc.T("CONTROLS AND SCREEN"), -(colW + gap) / 2f);
-            float rightEnd = Column(_settingsRight, Loc.T("SOUND"), (colW + gap) / 2f);
-            y = Mathf.Min(leftEnd, rightEnd) - 14f;
+            float leftEnd = Column(_settingsLeft, Loc.T("CONTROLS AND VIEW"), -(colW + gap));
+            float midEnd = Column(_settingsRight, Loc.T("SOUND"), 0f);
+            float rightEnd = Column(_settingsScreen, Loc.T("SCREEN"), colW + gap);
+            y = Mathf.Min(leftEnd, Mathf.Min(midEnd, rightEnd)) - 14f;
 
             // Buttons along the bottom.
             if (_languageButton != null)
@@ -401,7 +425,7 @@ namespace BarOwner.UI
 
             float height = -y;
             foreach (var rt in placed) rt.anchoredPosition += new Vector2(0f, height / 2f);
-            card.sizeDelta = new Vector2(colW * 2f + gap + inset * 2f, height + inset * 2f);
+            card.sizeDelta = new Vector2(colW * 3f + gap * 2f + inset * 2f, height + inset * 2f);
         }
 
         /// <summary>A copy of <paramref name="template"/> in its place; <paramref name="shift"/> move down a row.</summary>
@@ -639,9 +663,20 @@ namespace BarOwner.UI
             settingsPanel.SetActive(true);
             foreach (var row in _settingsLeft) if (row.Value != null) row.Value.text = row.Format(row.Slider.value);
             foreach (var row in _settingsRight) if (row.Value != null) row.Value.text = row.Format(row.Slider.value);
+            foreach (var row in _settingsScreen) if (row.Value != null) row.Value.text = row.Format(row.Slider.value);
             mainPanel.SetActive(false);
             pausePanel.SetActive(false);
             AnyOpen = true;
+        }
+
+        /// <summary>Settings → Change keys: the Controls card over the settings (back returns to them).</summary>
+        private void OpenControls()
+        {
+            if (_controls == null)
+                _controls = ControlsScreen.Create(settingsPanel.transform.parent, StyleButton,
+                    uiArt != null ? uiArt.body : null, uiArt != null ? uiArt.display : null, () => settingsPanel.SetActive(true));
+            settingsPanel.SetActive(false);
+            _controls.Open();
         }
 
         private void CloseSettings()

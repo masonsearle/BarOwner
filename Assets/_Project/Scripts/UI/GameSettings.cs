@@ -60,6 +60,61 @@ namespace BarOwner.UI
         public static void SetTips(bool v) { Tips = v; Save(); }
         public static void SetCameraShake(bool v) { CameraShake = v; Save(); }
         public static void SetHeadBob(bool v) { HeadBob = v; Save(); }
+
+        // ---------------------------------------------------------------- graphics (GDD L8)
+
+        /// <summary>0 Low, 1 Medium, 2 High (the default: the project's own render settings).</summary>
+        public static int Graphics => Mathf.Clamp(PlayerPrefs.GetInt("bo.graphics", 2), 0, 2);
+        public static bool VSync => PlayerPrefs.GetInt("bo.vsync", 1) == 1;
+
+        public static void SetGraphics(int level) { PlayerPrefs.SetInt("bo.graphics", Mathf.Clamp(level, 0, 2)); PlayerPrefs.Save(); ApplyGraphics(); }
+        public static void SetVSync(bool on) { PlayerPrefs.SetInt("bo.vsync", on ? 1 : 0); PlayerPrefs.Save(); ApplyGraphics(); }
+
+        private static UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset _urp;
+        private static float _baseScale, _baseShadowDistance;
+        private static int _baseMsaa, _baseCascades;
+
+        /// <summary>
+        /// The preset on the active URP asset: High is the project's settings; Medium renders at 85% with shorter
+        /// shadows and at most 2× MSAA; Low at 70%, short single-cascade shadows, no MSAA (Steam Deck / older
+        /// laptops). VSync on, or a 240 fps cap without it. In the editor the asset is put back when play stops.
+        /// </summary>
+        public static void ApplyGraphics()
+        {
+            QualitySettings.vSyncCount = VSync ? 1 : 0;
+            Application.targetFrameRate = VSync ? -1 : 240;
+
+            if (_urp == null)
+            {
+                _urp = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline as UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset;
+                if (_urp == null) return;
+                _baseScale = _urp.renderScale;
+                _baseShadowDistance = _urp.shadowDistance;
+                _baseMsaa = _urp.msaaSampleCount;
+                _baseCascades = _urp.shadowCascadeCount;
+#if UNITY_EDITOR
+                UnityEditor.EditorApplication.playModeStateChanged += RestoreOnStop;
+#endif
+            }
+            int g = Graphics;
+            _urp.renderScale = g == 0 ? _baseScale * 0.7f : g == 1 ? _baseScale * 0.85f : _baseScale;
+            _urp.shadowDistance = _baseShadowDistance * (g == 0 ? 0.4f : g == 1 ? 0.7f : 1f);
+            _urp.msaaSampleCount = g == 0 ? 1 : g == 1 ? Mathf.Min(2, _baseMsaa) : _baseMsaa;
+            _urp.shadowCascadeCount = g == 0 ? 1 : _baseCascades;
+        }
+
+#if UNITY_EDITOR
+        private static void RestoreOnStop(UnityEditor.PlayModeStateChange change)
+        {
+            if (change != UnityEditor.PlayModeStateChange.ExitingPlayMode || _urp == null) return;
+            _urp.renderScale = _baseScale;
+            _urp.shadowDistance = _baseShadowDistance;
+            _urp.msaaSampleCount = _baseMsaa;
+            _urp.shadowCascadeCount = _baseCascades;
+            UnityEditor.EditorApplication.playModeStateChanged -= RestoreOnStop;
+            _urp = null;
+        }
+#endif
         public static void SetEffectsVolume(float v) { EffectsVolume = Mathf.Clamp01(v); Save(); }
         public static void SetVoicesVolume(float v) { VoicesVolume = Mathf.Clamp01(v); Save(); }
         public static void SetAmbienceVolume(float v) { AmbienceVolume = Mathf.Clamp01(v); Save(); }
@@ -97,6 +152,7 @@ namespace BarOwner.UI
         {
             AudioListener.volume = Volume;
             ApplyUiScale();
+            ApplyGraphics();
             if (!Application.isEditor) Screen.fullScreenMode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
         }
 

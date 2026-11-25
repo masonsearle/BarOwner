@@ -37,9 +37,7 @@ namespace BarOwner.Player
             get
             {
                 if (!GameplayActive) return false;
-                bool key = Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame;
-                bool pad = Gamepad.current != null && Gamepad.current.dpad.up.wasPressedThisFrame;
-                return key || pad;
+                return GameInput.Pressed(GameAction.Talk);
             }
         }
 
@@ -49,9 +47,7 @@ namespace BarOwner.Player
             get
             {
                 if (!GameplayActive) return false;
-                bool mouse = Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame;
-                bool pad = Gamepad.current != null && Gamepad.current.leftTrigger.wasPressedThisFrame;
-                return mouse || pad;
+                return GameInput.Pressed(GameAction.Throw);
             }
         }
 
@@ -60,10 +56,10 @@ namespace BarOwner.Player
         {
             get
             {
-                if (!GameplayActive || Keyboard.current == null) return 0f;
+                if (!GameplayActive) return 0f;
                 float r = 0f;
-                if (Keyboard.current.qKey.isPressed) r -= 1f;
-                if (Keyboard.current.rKey.isPressed) r += 1f;
+                if (GameInput.Held(GameAction.RotateLeft)) r -= 1f;
+                if (GameInput.Held(GameAction.RotateRight)) r += 1f;
                 return r;
             }
         }

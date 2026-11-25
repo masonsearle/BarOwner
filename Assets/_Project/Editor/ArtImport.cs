@@ -15,6 +15,45 @@ namespace BarOwner.EditorTools
     /// </summary>
     public class ArtImport : AssetPostprocessor
     {
+        /// <summary>
+        /// New or changed UI art (a PNG, font or sound under Art/UI) is gathered into UiArt.asset straight away, so the
+        /// menus, HUD and laptop pick it up on the next Play without running the pub builder.
+        /// </summary>
+        private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
+        {
+            bool ui = false;
+            foreach (var p in imported)
+                if (p.StartsWith(UiDir + "/") && !p.EndsWith(".asset") && !p.EndsWith(".txt")) { ui = true; break; }
+            if (!ui) return;
+            EditorApplication.delayCall -= RefreshUiArtLater;
+            EditorApplication.delayCall += RefreshUiArtLater;
+        }
+
+        /// <summary>After a code change or editor start: catch UI art that arrived before this hook existed (pass 6).</summary>
+        [InitializeOnLoadMethod]
+        private static void CheckUiArtOnLoad()
+        {
+            EditorApplication.delayCall += () =>
+            {
+                var art = AssetDatabase.LoadAssetAtPath<BarOwner.UI.UiArt>(UiDir + "/UiArt.asset");
+                if (art == null) return;
+                bool stale = (art.logo == null || !art.logo.name.Contains("PintPullers")) && AssetDatabase.FindAssets("UI_Logo_PintPullers t:Sprite", new[] { UiDir }).Length > 0
+                             || art.tab == null && AssetDatabase.FindAssets("UI_Tab t:Sprite", new[] { UiDir }).Length > 0;
+                if (stale) RefreshUiArtLater();
+            };
+        }
+
+        private static void RefreshUiArtLater()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating)
+            {
+                EditorApplication.delayCall += RefreshUiArtLater;
+                return;
+            }
+            GreyboxBarBuilder.RefreshUiArt();
+            Debug.Log("[ArtImport] UI art changed: UiArt.asset refreshed.");
+        }
+
         public const string CharactersDir = "Assets/_Project/Art/Characters";
         public const string PropsDir = "Assets/_Project/Art/Props";
         public const string UiDir = "Assets/_Project/Art/UI";

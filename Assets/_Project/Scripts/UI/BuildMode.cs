@@ -136,6 +136,8 @@ namespace BarOwner.UI
             panel.SetActive(false);
             buttonTemplate.gameObject.SetActive(false);
             MakeResponsive();
+            RefreshKeyHints();
+            GameInput.Changed += RefreshKeyHints;
             if (buildCamera != null) buildCamera.enabled = false;
             if (gridRenderer != null)
             {
@@ -214,14 +216,31 @@ namespace BarOwner.UI
                 hrt.sizeDelta = new Vector2(720f, 34f);
                 hrt.anchoredPosition = new Vector2(-20f, ((RectTransform)statusText.transform).anchoredPosition.y);
                 help.fontSize = 14;
+                _help = help;
                 help.color = new Color(1f, 0.9f, 0.76f, 0.6f);
                 var srt = (RectTransform)statusText.transform;
                 srt.offsetMax = new Vector2(srt.offsetMax.x - 740f, srt.offsetMax.y);
             }
         }
 
+        private Text _help;
+
+        /// <summary>The key help and the Done button in the player's own keys (they can be rebound, GDD L8).</summary>
+        private void RefreshKeyHints()
+        {
+            string K(GameAction a) => GameInput.Label(a);
+            if (_help != null)
+                _help.text = Loc.F("LMB place / pick up · drag walls & rooms · RMB cancel · {0}/{1} rotate · Alt free · {2} sell · {3}{4}{5}{6}/Scroll move · {7}/{8} or MMB turn view",
+                    K(GameAction.RotateLeft), K(GameAction.RotateRight), K(GameAction.Sell),
+                    K(GameAction.MoveForward), K(GameAction.MoveLeft), K(GameAction.MoveBack), K(GameAction.MoveRight),
+                    K(GameAction.TurnViewLeft), K(GameAction.TurnViewRight));
+            var done = closeButton != null ? closeButton.GetComponentInChildren<Text>() : null;
+            if (done != null) done.text = Loc.F("Done  [{0}]", K(GameAction.Build));
+        }
+
         private void OnDestroy()
         {
+            GameInput.Changed -= RefreshKeyHints;
             RoomPainter.Changed -= MarkOverlayDirty;
             RoomBuilder.Changed -= MarkOverlayDirty;
             Placeable.SeatsChanged -= MarkCatalogueDirty;
@@ -249,7 +268,7 @@ namespace BarOwner.UI
 
             if (!_active)
             {
-                if (kb.bKey.wasPressedThisFrame && PlayerMotor.LocalPlayer != null && !GameMenus.AnyOpen && !Games.Minigame.Active) TryEnter();
+                if (GameInput.Pressed(GameAction.Build) && PlayerMotor.LocalPlayer != null && !GameMenus.AnyOpen && !Games.Minigame.Active) TryEnter();
                 return;
             }
 
@@ -259,7 +278,7 @@ namespace BarOwner.UI
                 Exit();
                 return;
             }
-            if (kb.bKey.wasPressedThisFrame) { Exit(); return; }
+            if (GameInput.Pressed(GameAction.Build)) { Exit(); return; }
 
             bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             MoveCamera(kb, mouse, overUi);
@@ -324,16 +343,14 @@ namespace BarOwner.UI
         private void MoveCamera(Keyboard kb, Mouse mouse, bool overUi)
         {
             // Turn the view: Z / C swing it round 45°, or hold the middle mouse button and drag.
-            if (kb.zKey.wasPressedThisFrame) _camYawTarget -= 45f;
-            if (kb.cKey.wasPressedThisFrame) _camYawTarget += 45f;
+            if (GameInput.Pressed(GameAction.TurnViewLeft)) _camYawTarget -= 45f;
+            if (GameInput.Pressed(GameAction.TurnViewRight)) _camYawTarget += 45f;
             if (mouse.middleButton.isPressed) _camYawTarget += mouse.delta.ReadValue().x * 0.3f;
             _camYaw = Mathf.LerpAngle(_camYaw, _camYawTarget, 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime));
 
-            Vector3 move = Vector3.zero;
-            if (kb.wKey.isPressed) move.z += 1f;
-            if (kb.sKey.isPressed) move.z -= 1f;
-            if (kb.dKey.isPressed) move.x += 1f;
-            if (kb.aKey.isPressed) move.x -= 1f;
+            // Your walk keys (or the left stick) pan the camera.
+            Vector2 walk = GameInput.Move;
+            Vector3 move = new(walk.x, 0f, walk.y);
             move = Quaternion.Euler(0f, _camYaw, 0f) * move; // pan relative to where the camera's facing
             float speed = panSpeed * Mathf.Lerp(0.6f, 1.6f, Mathf.InverseLerp(minHeight, maxHeight, _height));
             _focus += move.normalized * speed * Time.unscaledDeltaTime;
@@ -608,12 +625,12 @@ namespace BarOwner.UI
 
             bool free = kb.leftAltKey.isPressed || kb.rightAltKey.isPressed;
             float step = _structure ? 90f : free ? 5f : 45f;
-            if (kb.qKey.wasPressedThisFrame) _yaw -= step;
-            if (kb.rKey.wasPressedThisFrame) _yaw += step;
+            if (GameInput.Pressed(GameAction.RotateLeft)) _yaw -= step;
+            if (GameInput.Pressed(GameAction.RotateRight)) _yaw += step;
             _yaw = Mathf.Repeat(_yaw, 360f);
 
             if (mouse.rightButton.wasPressedThisFrame) { CancelGhost(); return; }
-            if (_moving != null && (kb.xKey.wasPressedThisFrame || kb.deleteKey.wasPressedThisFrame))
+            if (_moving != null && GameInput.Pressed(GameAction.Sell))
             {
                 BuildManager.Instance?.RequestSellRpc(_moving.NetworkObject);
                 CancelGhost();

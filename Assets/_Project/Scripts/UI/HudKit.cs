@@ -108,7 +108,10 @@ namespace BarOwner.UI
                 int close = open >= 0 ? prompt.IndexOf(']', open + 1) : -1;
                 if (open < 0 || close < 0 || close - open > 14) { sb.Append(prompt, i, prompt.Length - i); break; }
                 sb.Append(prompt, i, open - i);
-                sb.Append("<color=").Append(GoldHex).Append("><b>").Append(prompt, open, close - open + 1).Append("</b></color>");
+                // The player's own key if they've rebound it ("[B]" → "[N]").
+                string inner = prompt.Substring(open + 1, close - open - 1);
+                string mine = Player.GameInput.Remap(inner);
+                sb.Append("<color=").Append(GoldHex).Append("><b>[").Append(mine ?? inner).Append("]</b></color>");
                 i = close + 1;
             }
             return sb.ToString();

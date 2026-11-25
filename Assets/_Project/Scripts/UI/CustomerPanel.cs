@@ -125,7 +125,7 @@ namespace BarOwner.UI
             if (Time.frameCount > _openedFrame && kb != null)
             {
                 // F (or Tab) again closes it.
-                if (kb.fKey.wasPressedThisFrame || kb.tabKey.wasPressedThisFrame) { Hide(sayBye: true); return; }
+                if (Player.GameInput.Pressed(Player.GameAction.Talk) || kb.tabKey.wasPressedThisFrame) { Hide(sayBye: true); return; }
                 if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) Choose(0);
                 else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) Choose(1);
                 else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) Choose(2);

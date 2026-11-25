@@ -59,7 +59,7 @@ namespace BarOwner.UI
         private void Update()
         {
             var kb = Keyboard.current;
-            if (kb != null && kb.iKey.wasPressedThisFrame && !Cursor.visible) _hidden = !_hidden;
+            if (Player.GameInput.Pressed(Player.GameAction.StatusPanel) && !Cursor.visible) _hidden = !_hidden;
 
             bool live = PubLedger.Instance != null && PubLedger.Instance.IsSpawned;
             if (panel != null) panel.SetActive(live && !_hidden && !Cursor.visible && !Games.Minigame.Active);
@@ -201,7 +201,7 @@ namespace BarOwner.UI
             if (Progression.Has(Feature.Staff)) _sb.Append(Loc.F("  Bar staff: {0}\n", C(bartenders + 1 >= barNeeded ? Good : Warn, Loc.F("{0} + you / {1}", bartenders, barNeeded))));
 
 
-            _sb.Append(C(Dim, Loc.T("\n[I] hide")));
+            _sb.Append(C(Dim, "\n" + Loc.F("[{0}] hide", Player.GameInput.Label(Player.GameAction.StatusPanel))));
             return _sb.ToString();
         }
 
