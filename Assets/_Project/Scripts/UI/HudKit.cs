@@ -167,6 +167,68 @@ namespace BarOwner.UI
             img.rectTransform.sizeDelta += new Vector2(grow * 2f, grow * 2f);
         }
 
+        /// <summary>
+        /// The art's brass-framed plaque behind a card title (pass 6). Sized to the words: the text area is the red
+        /// field, x 168..856 and y 38..122 of the 1024×160 art, so the plaque is about twice the font size high.
+        /// Sits just behind the title and outside any layout. Call it once the title is where it's staying.
+        /// </summary>
+        public static Image Ribbon(Text title)
+        {
+            var sprite = UiArt.Get(a => a.ribbon);
+            if (sprite == null || title == null) return null;
+            var trt = title.rectTransform;
+            if (trt.anchorMin != trt.anchorMax) return null;
+            var go = new GameObject("Ribbon", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+            go.GetComponent<LayoutElement>().ignoreLayout = true;
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(trt.parent, false);
+            rt.SetSiblingIndex(trt.GetSiblingIndex());
+            rt.anchorMin = rt.anchorMax = trt.anchorMin;
+            rt.pivot = trt.pivot;
+
+            float height = Mathf.Max(56f, title.fontSize * 1.7f);
+            float multiplier = sprite.rect.height / height;            // border px → units at this height
+            float textWidth = Mathf.Min(title.preferredWidth, Mathf.Max(trt.rect.width, 200f));
+            float width = Mathf.Max(textWidth + 2f * (168f / multiplier) + 24f, 2f * 240f / multiplier + 40f);
+            rt.sizeDelta = new Vector2(width, height);
+            var half = new Vector2(0.5f, 0.5f);
+            Vector2 centre = trt.anchoredPosition + Vector2.Scale(half - trt.pivot, trt.rect.size);
+            rt.anchoredPosition = centre - Vector2.Scale(half - rt.pivot, rt.sizeDelta);
+
+            var img = go.GetComponent<Image>();
+            img.sprite = sprite;
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = multiplier;
+            img.raycastTarget = false;
+            title.color = Cream;
+            return img;
+        }
+
+        /// <summary>A small padlock in the top-right corner of a button or tile (pass 6 art), shown while <paramref name="locked"/>.</summary>
+        public static void LockBadge(RectTransform on, bool locked, float size = 22f)
+        {
+            if (on == null) return;
+            var existing = on.Find("Lock");
+            var sprite = UiArt.Get(a => a.iconLock);
+            if (existing == null)
+            {
+                if (!locked || sprite == null) return;
+                var go = new GameObject("Lock", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(LayoutElement));
+                go.GetComponent<LayoutElement>().ignoreLayout = true;
+                var rt = (RectTransform)go.transform;
+                rt.SetParent(on, false);
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(1f, 1f);
+                rt.anchoredPosition = new Vector2(-4f, -4f);
+                rt.sizeDelta = new Vector2(size, size);
+                var img = go.GetComponent<Image>();
+                img.sprite = sprite;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                existing = rt;
+            }
+            if (existing.gameObject.activeSelf != locked) existing.gameObject.SetActive(locked);
+        }
+
         /// <summary>Rating as stars: gold ones for what you've got, faint ones for the rest (0..5, rounded).</summary>
         public static string StarText(float rating, string colour = GoldHex)
         {

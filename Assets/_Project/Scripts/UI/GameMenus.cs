@@ -838,6 +838,14 @@ namespace BarOwner.UI
             var playLabel = playButton.GetComponentInChildren<Text>(true);
             if (playLabel != null) playLabel.text = Loc.T("Play");
             LayoutSettings();
+
+            // Card titles on the art's brass plaque (the slots card's line under its title moves down to clear it).
+            foreach (var panel in new[] { slotsPanel, pausePanel, settingsPanel })
+                foreach (var t in panel.GetComponentsInChildren<Text>(true))
+                {
+                    if (t.text == "YOUR PUBS" || t.text == "PAUSED" || t.text == "SETTINGS") HudKit.Ribbon(t);
+                    else if (UiArt.Get(a => a.ribbon) != null && t.text.StartsWith("Pick a save slot")) t.rectTransform.anchoredPosition += new Vector2(0f, -14f);
+                }
         }
 
         /// <summary>

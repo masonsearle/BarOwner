@@ -380,15 +380,28 @@ namespace BarOwner.UI
                 bool locked = TabNeeds(t) is { } f && !Progression.Has(f);
                 Color c = t == _tab ? TabOn : locked ? Locked : TabOff;
                 if (t != _tab && !locked && RecommendTab == t.ToString()) c = Color.Lerp(TabOff, Suggested, wave);
+                // Pass 6 art: leather plates, the open tab in gold enamel (the art carries the colour; tint only
+                // darkens locked ones and warms the tab the guide's pointing at).
+                var art = UiArt.Current;
+                bool plates = art != null && art.tab != null && art.tabOn != null;
+                if (plates)
+                {
+                    var want = t == _tab ? art.tabOn : art.tab;
+                    if (img.sprite != want) { img.sprite = want; img.type = Image.Type.Sliced; img.pixelsPerUnitMultiplier = 2f; }
+                    c = t == _tab ? Color.white : locked ? new Color(0.62f, 0.6f, 0.58f) : Color.white;
+                    if (t != _tab && !locked && RecommendTab == t.ToString()) c = Color.Lerp(Color.white, Suggested, wave);
+                }
                 img.color = c;
-                // Locked tabs read as off: faded caption as well as the darker plate.
+                // Locked tabs read as off: faded caption and a padlock.
                 var caption = b.GetComponentInChildren<Text>();
                 if (caption != null)
                 {
-                    var cc = caption.color;
+                    Color ink = plates && t != _tab ? new Color(1f, 0.93f, 0.8f) : new Color(0.12f, 0.07f, 0.03f);
                     float a = locked && t != _tab ? 0.4f : 1f;
-                    if (!Mathf.Approximately(cc.a, a)) caption.color = new Color(cc.r, cc.g, cc.b, a);
+                    var want = new Color(ink.r, ink.g, ink.b, a);
+                    if (caption.color != want) caption.color = want;
                 }
+                HudKit.LockBadge((RectTransform)b.transform, locked && t != _tab, 18f);
             }
         }
 
@@ -512,6 +525,7 @@ namespace BarOwner.UI
             b.onClick.AddListener(() => onClick());
             if (tint.HasValue && b.TryGetComponent(out Image img)) img.color = tint.Value;
             if (tint == Locked) b.GetComponentInChildren<Text>().color = new Color(0.75f, 0.72f, 0.68f);
+            HudKit.LockBadge((RectTransform)b.transform, tint == Locked, 22f);
             FitItems();
         }
 

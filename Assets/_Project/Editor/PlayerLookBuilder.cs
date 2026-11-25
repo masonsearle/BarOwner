@@ -130,6 +130,10 @@ namespace BarOwner.EditorTools
             if (phoneArt != null) SetRef(hands, "phonePrefab", phoneArt);
             var noteArt = ArtAsset("Prop_CashNote");
             if (noteArt != null) SetRef(hands, "cashNotePrefab", noteArt);
+            var glassArt = ArtAsset("Prop_PintGlass");
+            if (glassArt != null) SetRef(hands, "glassPrefab", glassArt);
+            var glassMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Greybox/Glass.mat");
+            if (glassMat != null) SetRef(hands, "glassMaterial", glassMat);
 
             // ---- body for everyone else: the NPC rig (armless at runtime), or the greybox capsule
             var visualRoot = new GameObject("Avatar").transform;

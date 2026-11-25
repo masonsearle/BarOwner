@@ -22,6 +22,10 @@ namespace BarOwner.Player
         private GameObject phonePrefab;
         [SerializeField, Tooltip("Prop_CashNote: in your left hand while you've money to ring up at the till.")]
         private GameObject cashNotePrefab;
+        [SerializeField, Tooltip("Prop_PintGlass: the glass in your left hand while you wash up at a sink (art pass 6).")]
+        private GameObject glassPrefab;
+        [SerializeField, Tooltip("The see-through glass material for it (Materials/Greybox/Glass).")]
+        private Material glassMaterial;
 
         [Header("Feel")]
         [SerializeField] private Vector3 restRight = new(0.24f, -0.27f, 0.46f);
@@ -37,7 +41,7 @@ namespace BarOwner.Player
         {
             public Vector3 RPos, LPos, REuler, LEuler;
             public byte RPose, LPose;
-            public byte Idle; // bit 0 right hand, bit 1 left: doing nothing (hanging at your side); bit 2: phone out
+            public byte Idle; // bit 0 right hand, bit 1 left: doing nothing (hanging at your side); bit 2: phone out; bit 3: washing up
             public bool Visible;
 
             public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
@@ -140,6 +144,22 @@ namespace BarOwner.Player
                     rightBusy = true;
                 }
             }
+
+            // Washing up at a sink with nothing in your hands: the art chat's clip (art pass 6). The right hand holds the
+            // spray head and squeezes; the left dips a glass, pushes it up under the spray with a twist, flicks it and
+            // swings it over the drainer, once per glass (1.1 s). Anchored on the real spray tip, facing the way you face.
+            var sinkNow = hold as Bar.SinkFixture;
+            bool washing = sinkNow != null && !rightBusy && !leftBusy;
+            if (washing)
+            {
+                var f = PlayerWashClip.Sample(Time.time - _holdStarted);
+                Quaternion yaw = Quaternion.LookRotation(flatF, Vector3.up);
+                Vector3 view = sinkNow.SprayTip - yaw * PlayerWashClip.SprayTip;
+                rPos = view + yaw * f.RightPos; rRot = yaw * f.RightRot; rPose = HandPose.Fist;
+                lPos = view + yaw * f.LeftPos; lRot = yaw * f.LeftRot; lPose = HandPose.Grip;
+                rightBusy = leftBusy = true;
+            }
+            ShowWashGlass(washing, Time.time - _holdStarted);
 
             // The free hand works whatever you're holding [E] on.
             bool useLeft = rightBusy;
@@ -272,7 +292,7 @@ namespace BarOwner.Player
                     RPos = right.transform.localPosition, LPos = left.transform.localPosition,
                     REuler = right.transform.localEulerAngles, LEuler = left.transform.localEulerAngles,
                     RPose = (byte)rPose, LPose = (byte)lPose, Visible = visible,
-                    Idle = (byte)((rightActive ? 0 : 1) | (leftActive ? 0 : 2) | (phone && !leftBusy ? 4 : 0)),
+                    Idle = (byte)((rightActive ? 0 : 1) | (leftActive ? 0 : 2) | (phone && !leftBusy ? 4 : 0) | (washing ? 8 : 0)),
                 };
                 _state.Value = s;
             }
@@ -345,6 +365,42 @@ namespace BarOwner.Player
             left.SetPose((HandPose)s.LPose);
             ShowPhone((s.Idle & 4) != 0);
             ShowCashNote((s.Idle & 4) != 0);
+            bool washingNow = (s.Idle & 8) != 0;
+            if (washingNow && !_remoteWashing) _remoteWashStart = Time.time;
+            _remoteWashing = washingNow;
+            ShowWashGlass(washingNow, Time.time - _remoteWashStart);
+        }
+
+        private bool _remoteWashing;
+        private float _remoteWashStart;
+        private GameObject _washGlass;
+
+        /// <summary>
+        /// The glass being washed, in the left glove where the clip puts it (relative to the hand, so it follows the
+        /// synced hand for everyone else too). Mouth up, tilted towards the spray, as the art chat authored it.
+        /// </summary>
+        private void ShowWashGlass(bool on, float t)
+        {
+            if (!on && _washGlass == null) return;
+            if (_washGlass == null)
+            {
+                if (glassPrefab == null) return;
+                _washGlass = Instantiate(glassPrefab, left.transform, false);
+                _washGlass.name = "WashGlass";
+                foreach (var c in _washGlass.GetComponentsInChildren<Collider>(true)) Destroy(c);
+                foreach (var r in _washGlass.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.gameObject.layer = left.gameObject.layer;
+                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (glassMaterial != null) r.sharedMaterials = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(glassMaterial, r.sharedMaterials.Length));
+                }
+            }
+            if (_washGlass.activeSelf != on) _washGlass.SetActive(on);
+            if (!on) return;
+            var f = PlayerWashClip.Sample(t);
+            var inv = Quaternion.Inverse(f.LeftRot);
+            _washGlass.transform.localPosition = inv * (f.GlassPos - f.LeftPos);
+            _washGlass.transform.localRotation = inv * f.GlassRot;
         }
 
         private GameObject _phone;

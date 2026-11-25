@@ -62,6 +62,16 @@ namespace BarOwner.EditorTools
             art.sliderTrack = Find<Sprite>("UI_Slider_Track"); art.sliderFill = Find<Sprite>("UI_Slider_Fill"); art.sliderKnob = Find<Sprite>("UI_Slider_Knob");
             art.tab = Find<Sprite>("UI_Tab"); art.tabOn = Find<Sprite>("UI_Tab_On");
             art.iconLock = Find<Sprite>("UI_Icon_Lock");
+            art.ribbon = Find<Sprite>("UI_Ribbon");
+            art.logoSquare = Find<Sprite>("UI_Logo_PintPullers_Square");
+            // The square badge is the game's icon (window, taskbar, the built .exe).
+            if (art.logoSquare != null)
+            {
+                var icon = art.logoSquare.texture;
+                var current = PlayerSettings.GetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, IconKind.Any);
+                if (current == null || current.Length == 0 || current[0] != icon)
+                    PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            }
 
             art.body = Find<Font>("UI_Font_Body");
             art.display = Find<Font>("UI_Font_Display");

@@ -350,6 +350,7 @@ namespace BarOwner.UI
                 bool locked = Locked((Tab)i);
                 _tabs[i].GetComponent<Image>().color = on ? new Color(1f, 1f, 1f, 0.16f) : new Color(1f, 1f, 1f, 0f);
                 _tabs[i].GetComponentInChildren<Text>().color = on ? Color.white : locked ? new Color(0.55f, 0.57f, 0.6f) : new Color(0.8f, 0.82f, 0.86f);
+                HudKit.LockBadge((RectTransform)_tabs[i].transform, locked, 18f);
                 var icon = _tabs[i].transform.Find("Icon");
                 if (icon != null && icon.TryGetComponent(out Image iconImage)) iconImage.color = new Color(1f, 1f, 1f, locked ? 0.35f : 1f) * (iconImage.sprite != null && iconImage.sprite != PubUi.RoundedSmall ? Color.white : DockColour((Tab)i));
             }

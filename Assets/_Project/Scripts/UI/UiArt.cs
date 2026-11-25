@@ -44,6 +44,8 @@ namespace BarOwner.UI
 
         [Header("Pass 6: controls")]
         public Sprite checkBox, checkTick, sliderTrack, sliderFill, sliderKnob, tab, tabOn, iconLock;
+        [Tooltip("Brass-framed plaque behind card titles; text area x 168..856, y 38..122 of 1024×160.")] public Sprite ribbon;
+        public Sprite logoSquare;
 
         /// <summary>Make sure <see cref="Current"/> is set by whoever wakes first (menus, HUD, laptop).</summary>
         public static void Publish(UiArt art)

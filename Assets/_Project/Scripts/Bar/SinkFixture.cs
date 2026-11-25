@@ -18,7 +18,7 @@ namespace BarOwner.Bar
         public HandAction HandAction => HandAction.Spray;
         public bool TryGetHandPoint(out Vector3 point)
         {
-            point = sprayVisual != null ? sprayVisual.transform.position + Vector3.up * 0.1f : transform.position + Vector3.up * 0.25f;
+            point = SprayTip + Vector3.up * 0.04f;
             return true;
         }
 
@@ -36,6 +36,40 @@ namespace BarOwner.Bar
 
         public int StaffWashers => _staffWashers.Count;
         public Vector3 StaffPosition => TryGetComponent(out BarFixture f) ? f.StaffPoint : transform.position;
+
+        private Transform _sprayPoint;
+
+        /// <summary>The tip of the spray head (art pass 6's SprayPoint; else just above the water).</summary>
+        public Vector3 SprayTip => _sprayPoint != null ? _sprayPoint.position
+            : sprayVisual != null ? sprayVisual.transform.position + Vector3.up * 0.12f : transform.position + Vector3.up * 0.3f;
+
+        private void Awake()
+        {
+            // The modelled tap (art pass 6) marks its nozzle with SprayPoint (local +Y = down the water): run the
+            // water from there instead of the greybox spot.
+            _sprayPoint = FindDeep(transform, "SprayPoint");
+            if (_sprayPoint != null && sprayVisual != null)
+            {
+                const float length = 0.2f;
+                Vector3 down = _sprayPoint.up;
+                var st = sprayVisual.transform;
+                st.position = _sprayPoint.position + down * (length / 2f);
+                st.rotation = Quaternion.FromToRotation(Vector3.up, down);
+                Vector3 parent = st.parent != null ? st.parent.lossyScale : Vector3.one;
+                st.localScale = new Vector3(0.03f / parent.x, length / 2f / parent.y, 0.03f / parent.z);
+            }
+        }
+
+        private static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                var found = FindDeep(c, name);
+                if (found != null) return found;
+            }
+            return null;
+        }
 
         public override void OnNetworkSpawn()
         {

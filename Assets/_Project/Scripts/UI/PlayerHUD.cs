@@ -402,6 +402,7 @@ namespace BarOwner.UI
                 return t;
             }
 
+            Text heading = null;
             var lines = report.Replace("\r", "").Split('\n');
             int last = lines.Length - 1;
             while (last > 0 && lines[last].Trim().Length == 0) last--;
@@ -420,6 +421,7 @@ namespace BarOwner.UI
                     // "DAY n REPORT" in the display font, without the server's size tag.
                     var head = Line(_reportRows, System.Text.RegularExpressions.Regex.Replace(line, "</?size[^>]*>", ""), 40, TextAnchor.MiddleCenter, _reportDisplay);
                     head.color = HudKit.Cream;
+                    heading = head;
                     continue;
                 }
                 if (i == last && lines.Length > 2)
@@ -456,6 +458,13 @@ namespace BarOwner.UI
             }
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(_reportRows);
+            if (heading != null)
+            {
+                // The heading on the brass plaque: a little extra height so it isn't crowded by the first row.
+                heading.gameObject.AddComponent<LayoutElement>().minHeight = 74f;
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_reportRows);
+                HudKit.Ribbon(heading);
+            }
             float inset = HudKit.FrameSprite != null ? HudKit.FrameInset : 30f;
             float h2 = Mathf.Min(_reportRows.rect.height, 900f);
             ((RectTransform)reportPanel.transform).sizeDelta = new Vector2(width + inset * 2f, h2 + inset * 2f);

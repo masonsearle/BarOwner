@@ -183,14 +183,19 @@ namespace BarOwner.EditorTools
                 string file = System.IO.Path.GetFileNameWithoutExtension(assetPath);
                 // 9-slices (borders from the pass-4 README): full-rect meshes so the middle stretches cleanly.
                 float border = file.StartsWith("UI_Button_") ? 32f : file == "UI_Panel" ? 96f : file == "UI_Pill" ? 30f
-                             : file == "UI_KeyCap" ? 28f : file == "UI_SpeechBubble" ? 48f : 0f;
-                if (border > 0f)
+                             : file == "UI_KeyCap" ? 28f : file == "UI_SpeechBubble" ? 48f
+                             : file == "UI_Check_Box" ? 20f : file == "UI_Tab" || file == "UI_Tab_On" ? 24f : 0f;
+                // (left, bottom, right, top): pass 6's slider bars only stretch along their length; the ribbon keeps its tails.
+                Vector4 borders = new Vector4(border, border, border, border);
+                if (file == "UI_Slider_Track" || file == "UI_Slider_Fill") borders = new Vector4(16f, 0f, 16f, 0f);
+                if (file == "UI_Ribbon") borders = new Vector4(240f, 40f, 240f, 40f);
+                if (borders.sqrMagnitude > 0f)
                 {
                     var settings = new TextureImporterSettings();
                     tex.ReadTextureSettings(settings);
                     settings.spriteMeshType = SpriteMeshType.FullRect;
                     tex.SetTextureSettings(settings);
-                    tex.spriteBorder = new Vector4(border, border, border, border);
+                    tex.spriteBorder = borders;
                 }
                 // The mouse pointer is a cursor texture, not a sprite.
                 if (file == "UI_Cursor")
