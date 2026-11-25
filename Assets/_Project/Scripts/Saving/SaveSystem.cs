@@ -33,6 +33,30 @@ namespace BarOwner.Saving
         public static int CurrentSlot { get; set; }
 
         public static string SlotPath(int slot) => Path.Combine(Application.persistentDataPath, $"save_slot{slot + 1}.json");
+
+        /// <summary>
+        /// The game was called BarOwner until Nov 2026, and the save folder is named after the game, so bring the old
+        /// pubs across the first time (copied, never moved: the old folder is left as it was).
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void BringOldSavesAcross()
+        {
+            try
+            {
+                string dir = Application.persistentDataPath;
+                var parent = Directory.GetParent(dir);
+                if (parent == null) return;
+                string old = Path.Combine(parent.FullName, "BarOwner");
+                if (string.Equals(Path.GetFullPath(old), Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase) || !Directory.Exists(old)) return;
+                Directory.CreateDirectory(dir);
+                foreach (var file in Directory.GetFiles(old, "save_slot*.json"))
+                {
+                    string target = Path.Combine(dir, Path.GetFileName(file));
+                    if (!File.Exists(target)) File.Copy(file, target);
+                }
+            }
+            catch (Exception e) { Debug.LogWarning($"[SaveSystem] Couldn't bring old saves across: {e.Message}"); }
+        }
         public static string SavePath => SlotPath(CurrentSlot);
         public static bool SlotExists(int slot) => File.Exists(SlotPath(slot));
 
@@ -221,6 +245,8 @@ namespace BarOwner.Saving
                 day = DayClock.Instance != null ? DayClock.Instance.Day : 1,
                 tillPence = BarTill.Instance != null ? BarTill.Instance.Pence : 0,
                 reputation = ledger != null ? ledger.Reputation : 1f,
+                loanPence = ledger != null ? ledger.LoanPence : 0,
+                nightsAtFloor = ledger != null ? ledger.NightsAtFloor : 0,
                 priceLager = ledger != null ? ledger.PricePence(DrinkType.Lager) : Drinks.PricePence(DrinkType.Lager),
                 priceBitter = ledger != null ? ledger.PricePence(DrinkType.Bitter) : Drinks.PricePence(DrinkType.Bitter),
                 priceCider = ledger != null ? ledger.PricePence(DrinkType.Cider) : Drinks.PricePence(DrinkType.Cider),
@@ -300,6 +326,7 @@ namespace BarOwner.Saving
             if (ledger != null)
             {
                 ledger.ServerSetReputation(data.reputation);
+                ledger.ServerSetLoan(data.loanPence, data.nightsAtFloor);
                 ledger.ServerSetPrice(DrinkType.Lager, data.priceLager);
                 ledger.ServerSetPrice(DrinkType.Bitter, data.priceBitter);
                 ledger.ServerSetPrice(DrinkType.Cider, data.priceCider);
@@ -368,6 +395,8 @@ namespace BarOwner.Saving
             public int version;
             public bool unlockAll;      // tutorial skipped (or an older pub): everything open from day 1
             public int milestones;      // tutorial milestones reached (DayClock.Milestone bits)
+            public int loanPence;       // owed on a brewery bail-out
+            public int nightsAtFloor;   // nights in a row stuck at the overdraft limit
             public string name;
             public bool fresh;          // just created: no pub state saved yet
             public string created;      // ISO 8601

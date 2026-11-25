@@ -583,7 +583,9 @@ namespace BarOwner.UI
             if (mainCard != null)
                 foreach (var text in mainCard.GetComponentsInChildren<Text>(true))
                 {
-                    if (text.text == "BAROWNER" && uiArt != null && uiArt.logo != null)
+                    bool title = text.text == "BAROWNER" || text.text == "PINT PULLERS";
+                    // (Only the Pint Pullers logo: an older scene can still carry the BarOwner one.)
+                    if (title && uiArt != null && uiArt.logo != null && uiArt.logo.name.Contains("PintPullers"))
                     {
                         // The wordmark (its O is a foaming pint) in place of the typed title.
                         var logoGo = new GameObject("Logo", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
@@ -599,12 +601,13 @@ namespace BarOwner.UI
                         logoGo.AddComponent<PopIn>().From = 0.85f;
                         text.gameObject.SetActive(false);
                     }
-                    else if (text.text == "BAROWNER")
+                    else if (title)
                     {
-                        text.text = "BarOwner";
-                        text.fontSize = 96;
+                        text.text = "Pint Pullers";
+                        text.fontSize = 92;
                         text.color = Cream;
-                        text.rectTransform.sizeDelta = new Vector2(520f, 120f);
+                        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+                        text.rectTransform.sizeDelta = new Vector2(640f, 120f);
                         var sh = text.gameObject.AddComponent<Shadow>();
                         sh.effectColor = new Color(0f, 0f, 0f, 0.55f);
                         sh.effectDistance = new Vector2(0f, -5f);

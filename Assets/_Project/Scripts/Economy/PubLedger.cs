@@ -29,6 +29,9 @@ namespace BarOwner.Economy
         private readonly NetworkVariable<int> _priceBitter = new(420);
         private readonly NetworkVariable<int> _priceCider = new(480);
         private readonly NetworkVariable<float> _reputation = new(1f);
+        /// <summary>What's still owed on a brewery bail-out loan (pence); paid back from takings.</summary>
+        private readonly NetworkVariable<int> _loan = new(0);
+        private int _nightsAtFloor;
 
         // Today's numbers (server only; summarised in the report).
         private int _sales, _tips, _deposits, _kegCosts, _wages, _skimmed, _decor, _entertainment, _building, _openingBalance;
@@ -38,6 +41,16 @@ namespace BarOwner.Economy
         private int _troubleStarted, _troubleUnresolved, _ejected, _cutOff, _regularsHappy, _newRegulars, _regularsLost;
 
         public float Reputation => _reputation.Value;
+        public int LoanPence => _loan.Value;
+        public int NightsAtFloor => _nightsAtFloor;
+
+        /// <summary>SERVER (loading a pub).</summary>
+        public void ServerSetLoan(int owed, int nightsAtFloor)
+        {
+            if (!IsServer) return;
+            _loan.Value = Mathf.Max(0, owed);
+            _nightsAtFloor = Mathf.Max(0, nightsAtFloor);
+        }
 
         /// <summary>The last few weeks' books (newest last), for the laptop's accounts page.</summary>
         public NetworkList<DaySummary> History => _history;
@@ -240,6 +253,14 @@ namespace BarOwner.Economy
         public void ServerRecordWronglyRefused() => _wronglyRefused++;
 
         [SerializeField, Tooltip("Nightly interest on a negative till balance (0.1 = 10%).")] private float overdraftInterest = 0.1f;
+        [Header("No game over: the brewery bails you out")]
+        [SerializeField, Tooltip("Nights in a row stuck at the overdraft limit before the brewery steps in.")] private int nightsBeforeBailout = 3;
+        [SerializeField, Tooltip("How close to the limit counts as stuck at it (pence).")] private int floorSlackPence = 5000;
+        [SerializeField, Tooltip("What the brewery puts in the till.")] private int bailoutPence = 150000;
+        [SerializeField, Tooltip("Their fee on top (0.1 = owe 10% more than you got).")] private float bailoutFee = 0.1f;
+        [SerializeField, Tooltip("Most you can owe them at once.")] private int maxLoanPence = 500000;
+        [SerializeField, Tooltip("Share of each night's takings that goes back to the brewery.")] private float repayShare = 0.2f;
+        [SerializeField, Tooltip("Reputation knock when word gets round you've been bailed out.")] private float bailoutReputationHit = 0.3f;
         [SerializeField, Tooltip("Fine if licensing catch you serving under-18s.")] private int underageFinePence = 15000;
         [SerializeField, Tooltip("Chance per under-18 served that licensing find out.")] private float licensingCatchChance = 0.3f;
 
@@ -268,6 +289,35 @@ namespace BarOwner.Economy
             {
                 interest = Mathf.CeilToInt(-BarTill.Instance.Pence * overdraftInterest / 10f) * 10;
                 BarTill.Instance.ServerSpend(interest, transform.position);
+            }
+
+            // The brewery loan: a share of tonight's takings goes back to them, then, if you've been stuck at the
+            // overdraft limit for nights on end, they bail you out. You can't go bust; it just gets embarrassing.
+            int takings = _sales + _foodSales + _tips + _gaming;
+            int repaid = 0;
+            var till = BarTill.Instance;
+            if (_loan.Value > 0 && till != null && takings > 0)
+            {
+                repaid = Mathf.Min(_loan.Value, Mathf.Max(0, Mathf.Min(till.Pence, Mathf.CeilToInt(takings * repayShare / 10f) * 10)));
+                if (repaid > 0)
+                {
+                    till.ServerSpend(repaid, transform.position);
+                    _loan.Value -= repaid;
+                }
+            }
+            int bailout = 0;
+            if (till != null)
+            {
+                bool stuck = till.Pence <= -till.OverdraftLimitPence + floorSlackPence;
+                _nightsAtFloor = stuck ? _nightsAtFloor + 1 : 0;
+                if (_nightsAtFloor >= nightsBeforeBailout && _loan.Value + bailoutPence <= maxLoanPence)
+                {
+                    bailout = bailoutPence;
+                    till.ServerDeposit(bailout, transform.position);
+                    _loan.Value += Mathf.CeilToInt(bailout * (1f + bailoutFee) / 10f) * 10;
+                    _nightsAtFloor = 0;
+                    _reputation.Value = Mathf.Max(0f, _reputation.Value - bailoutReputationHit);
+                }
             }
 
             float before = _reputation.Value;
@@ -323,9 +373,14 @@ namespace BarOwner.Economy
             if (_building > 0) sb.AppendLine($"Building work -{Money.Format(_building)}");
             if (fine > 0) sb.AppendLine($"Fines        -{Money.Format(fine)}");
             if (interest > 0) sb.AppendLine($"<color=#ff8866>Overdraft interest -{Money.Format(interest)}</color>");
+            if (repaid > 0) sb.AppendLine($"Brewery loan -{Money.Format(repaid)}  ({(_loan.Value > 0 ? $"{Money.Format(_loan.Value)} still owed" : "paid off!")})");
+            if (bailout > 0)
+                sb.AppendLine($"<color=#ffcc66>BAILED OUT   The brewery's lent you {Money.Format(bailout)} to keep the doors open. You owe them {Money.Format(_loan.Value)}, paid back from your takings. Word's got round...</color>");
+            else if (till != null && _nightsAtFloor > 0)
+                sb.AppendLine($"<color=#ff8866>Maxed out    {_nightsAtFloor} night{(_nightsAtFloor == 1 ? "" : "s")} at your overdraft limit. The brewery's watching.</color>");
             // Staff don't confess; the till just comes up short.
             if (_skimmed > 0) sb.AppendLine($"<color=#ff8866>Till short   -{Money.Format(_skimmed)}  (someone's light-fingered...)</color>");
-            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _foodCosts - _wages - _skimmed - _entertainment - _decor - _building - fine - interest)}</b>");
+            sb.AppendLine($"<b>Profit       {Money.Format(income - _kegCosts - _foodCosts - _wages - _skimmed - _entertainment - _decor - _building - fine - interest - repaid)}</b>");
             sb.AppendLine();
             sb.AppendLine($"Till         {Money.Format(_openingBalance)} -> {Money.Format(closing)}");
             if (Atmosphere.Instance != null) sb.AppendLine($"Ambience     {Atmosphere.Instance.Ambience:0}/{Atmosphere.Max:0}");
@@ -335,7 +390,7 @@ namespace BarOwner.Economy
 
             DayReportRpc(sb.ToString());
 
-            int costs = _kegCosts + _foodCosts + _wages + _skimmed + _entertainment + _decor + _building + fine + interest;
+            int costs = _kegCosts + _foodCosts + _wages + _skimmed + _entertainment + _decor + _building + fine + interest + repaid;
             if (_history.Count >= HistoryDays) _history.RemoveAt(0);
             _history.Add(new DaySummary
             {

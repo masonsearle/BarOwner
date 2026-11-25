@@ -13,11 +13,12 @@ namespace BarOwner.Day
         MoreDrinks,    // bitter and cider taps and kegs
         Toilets,       // cubicles, hand basins; customers start needing the loo
         Decor,         // decor, wall decor, comfier seating, floor and wall finishes, display boards
-        Staff,         // pintr, staff texts, the rota (bar staff and porters)
         Trouble,       // rowdy drunks who kick off
-        Games,         // darts, pool, the fruit machine
+        Staff,         // pintr, staff texts, the rota (bar staff and porters)
+        QuizNight,     // the theme nights app (quizzes only) and the mic stand
         IdChecks,      // under-18s with fake IDs turn up
-        ThemeNights,   // the theme nights app, the telly, mic stand and amp
+        Games,         // darts, pool, the fruit machine
+        ThemeNights,   // karaoke, live music and the match; the telly and amp
         MoreStaff,     // bouncers, cleaners, waiters
         Upgrades,      // night cleaner, glass trays, the glasswasher
         Kitchen,       // the kitchen, food, chefs
@@ -37,9 +38,10 @@ namespace BarOwner.Day
         public static int UnlockDay(Feature f) => f switch
         {
             Feature.Basics => 1,
-            Feature.MoreDrinks or Feature.Toilets or Feature.Decor => 2,
-            Feature.Staff or Feature.Trouble => 3,
-            Feature.Games or Feature.IdChecks => 4,
+            // (Days 1-3 are the demo: they carry the pub's big moments, chucking out, a keg change, a quiz, fake IDs.)
+            Feature.MoreDrinks or Feature.Toilets or Feature.Decor or Feature.Trouble => 2,
+            Feature.Staff or Feature.QuizNight or Feature.IdChecks => 3,
+            Feature.Games => 4,
             Feature.ThemeNights or Feature.MoreStaff or Feature.Upgrades => 5,
             Feature.Kitchen => 6,
             _ => 7,
@@ -78,7 +80,8 @@ namespace BarOwner.Day
         public static Feature For(DecorType t) => t switch
         {
             DecorType.FruitMachine => Feature.Games,
-            DecorType.Television or DecorType.MicStand or DecorType.Amplifier => Feature.ThemeNights,
+            DecorType.MicStand => Feature.QuizNight,
+            DecorType.Television or DecorType.Amplifier => Feature.ThemeNights,
             _ => Feature.Decor,
         };
 
@@ -110,7 +113,8 @@ namespace BarOwner.Day
             Feature.Trouble => "Trouble",
             Feature.Games => "Pub games",
             Feature.IdChecks => "ID checks",
-            Feature.ThemeNights => "Theme nights",
+            Feature.QuizNight => "Quiz night",
+            Feature.ThemeNights => "More theme nights",
             Feature.MoreStaff => "More staff roles",
             Feature.Upgrades => "Upgrades",
             Feature.Kitchen => "The kitchen",
@@ -127,7 +131,8 @@ namespace BarOwner.Day
             Feature.Trouble => "Some drinkers kick off when they've had a few. Look at them and press [E] to chuck them out before the room turns.",
             Feature.Games => "Dartboard and pool table (Furniture tab) and a fruit machine (Decor). Customers play, bet and watch; so can you.",
             Feature.IdChecks => "Under-18s start trying it on with fake IDs. Look at someone and press [F] to check their licence. Serving kids costs fines.",
-            Feature.ThemeNights => "Book quiz, karaoke, live music or sports nights on the laptop. They need kit: mic stand, amp or telly (Decor tab).",
+            Feature.QuizNight => "Book a quiz for any night on the laptop (Theme nights). Put a mic stand up (Decor tab), then host it yourself from the mic or let it run itself.",
+            Feature.ThemeNights => "Karaoke, live music and the match on the telly join the quiz. Each needs its kit: the mic stand, an amp or a telly (Decor tab).",
             Feature.MoreStaff => "Bouncers (keep the peace, check IDs), cleaners (spills, loos) and waiters (table service).",
             Feature.Upgrades => "The laptop's Upgrades app: a night cleaner and glass trays. The glasswasher is in the Bar tab.",
             Feature.Kitchen => "Build a kitchen: fridge, fryer / grill / oven and a pass (Kitchen tab). Order food on the laptop, then hire a chef.",

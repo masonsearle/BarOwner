@@ -32,7 +32,7 @@ namespace BarOwner.UI
         private static Feature? Needs(Tab t) => t switch
         {
             Tab.Staff or Tab.Hire or Tab.Messages => Feature.Staff,
-            Tab.Events => Feature.ThemeNights,
+            Tab.Events => Feature.QuizNight,
             Tab.Upgrades => Feature.Upgrades,
             _ => null,
         };
@@ -327,7 +327,7 @@ namespace BarOwner.UI
                     if (DayClock.Instance != null) sb.Append(DayClock.Instance.Day);
                     break;
                 case Tab.Accounts:
-                    if (PubLedger.Instance != null) sb.Append(PubLedger.Instance.History.Count).Append('|');
+                    if (PubLedger.Instance != null) sb.Append(PubLedger.Instance.History.Count).Append('|').Append(PubLedger.Instance.LoanPence).Append('|');
                     if (DayClock.Instance != null) sb.Append(DayClock.Instance.Day);
                     break;
                 case Tab.Upgrades:
@@ -577,6 +577,8 @@ namespace BarOwner.UI
             var ledger = PubLedger.Instance;
             if (ledger == null) return;
             var history = ledger.History;
+            if (ledger.LoanPence > 0)
+                AddLabel(Row(44), $"<color=#ffc15a><b>Brewery loan</b>   {Money.Format(ledger.LoanPence)} still owed · a fifth of each night's takings goes back to them</color>", 1200);
             if (history.Count == 0)
             {
                 AddLabel(Row(44), "<i>No days on the books yet. Finish a day and the figures show up here.</i>", 1200);

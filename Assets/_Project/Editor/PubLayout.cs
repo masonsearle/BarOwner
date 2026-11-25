@@ -798,7 +798,7 @@ namespace BarOwner.EditorTools
             name.fontSize = 68;
             name.alignment = TextAnchor.MiddleCenter;
             name.color = new Color(0.95f, 0.78f, 0.38f);
-            name.text = "THE BAROWNER  ·  FREE HOUSE";
+            name.text = "THE PINT PULLERS  ·  FREE HOUSE";
             var shadow = name.gameObject.AddComponent<Shadow>();
             shadow.effectColor = new Color(0f, 0f, 0f, 0.6f);
             shadow.effectDistance = new Vector2(3f, -3f);

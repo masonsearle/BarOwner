@@ -1045,7 +1045,7 @@ namespace BarOwner.EditorTools
             // --- Main menu.
             var main = MenuScreen("MainMenu");
             var mainCard = Card(main, new Vector2(560f, 660f));
-            Label(mainCard, "BAROWNER", 270f, 60, bold: true, height: 80f);
+            Label(mainCard, "PINT PULLERS", 270f, 60, bold: true, height: 80f);
             Label(mainCard, "Your own run-down local. Make it legendary.", 215f, 20);
             var playButton = MenuButton(mainCard, "Play (choose a save)", 120f, 420f);
             var joinField = MenuInput(mainCard, "Join code", 10f, 270f, -75f);

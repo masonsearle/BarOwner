@@ -54,11 +54,27 @@ namespace BarOwner.Events
 
         public ThemeNight ThemeFor(int weekday) => (ThemeNight)((_schedule.Value >> (weekday * 3)) & 0b111);
 
+        /// <summary>Can this night be booked yet (the first week: quizzes from day 3, the rest from day 5)?</summary>
+        public static bool Allowed(ThemeNight night) =>
+            night == ThemeNight.None || (night == ThemeNight.Quiz ? Progression.Has(Feature.QuizNight) : Progression.Has(Feature.ThemeNights));
+
+        /// <summary>Is this kind of night booked on any day this week?</summary>
+        public bool Booked(ThemeNight night)
+        {
+            for (int d = 0; d < 7; d++) if (ThemeFor(d) == night) return true;
+            return false;
+        }
+
         [Rpc(SendTo.Server)]
         public void RequestCycleRpc(int weekday)
         {
-            if (weekday < 0 || weekday > 6 || !Progression.Has(Feature.ThemeNights)) return;
-            var next = (ThemeNight)(((int)ThemeFor(weekday) + 1) % ThemeNights.Count);
+            if (weekday < 0 || weekday > 6 || !Progression.Has(Feature.QuizNight)) return;
+            var next = ThemeFor(weekday);
+            for (int i = 0; i < ThemeNights.Count; i++)
+            {
+                next = (ThemeNight)(((int)next + 1) % ThemeNights.Count);
+                if (Allowed(next)) break; // (skip the ones you can't book yet)
+            }
             int mask = ~(0b111 << (weekday * 3));
             _schedule.Value = (_schedule.Value & mask) | ((int)next << (weekday * 3));
         }
@@ -74,7 +90,7 @@ namespace BarOwner.Events
         {
             if (!IsServer) return;
             ThemeNight planned = ThemeFor(StaffNames.WeekdayOf(day));
-            if (planned == ThemeNight.None || !Progression.Has(Feature.ThemeNights)) { _tonight.Value = ThemeNight.None; return; }
+            if (planned == ThemeNight.None || !Allowed(planned)) { _tonight.Value = ThemeNight.None; return; }
 
             DecorType? needs = ThemeNights.Requires(planned);
             if (needs.HasValue && !HasInBarRoom(needs.Value))

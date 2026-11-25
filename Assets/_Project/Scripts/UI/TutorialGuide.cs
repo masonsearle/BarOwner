@@ -241,6 +241,8 @@ namespace BarOwner.UI
                 [3] = new[]
                 {
                     new Check { Label = "Hire someone on pintr (laptop, or phone [P])", Done = () => HiredAny(null) },
+                    new Check { Label = "Put a mic stand up (Decor tab)", Done = () => DecorOut(DecorType.MicStand), Tab = "Decor" },
+                    new Check { Label = "Book a quiz night (laptop: Theme nights)", Done = () => Events.EventSchedule.Instance != null && Events.EventSchedule.Instance.Booked(Events.ThemeNight.Quiz) },
                     new Check { Label = "A porter too: they change kegs and wash up", Done = () => HiredAny(StaffRole.Porter) },
                 },
                 [4] = new[]
@@ -250,8 +252,9 @@ namespace BarOwner.UI
                 },
                 [5] = new[]
                 {
-                    new Check { Label = "Book a theme night (laptop: Theme nights)", Done = () => Events.EventSchedule.Instance != null && Events.EventSchedule.Instance.PackedSchedule != 0 },
-                    new Check { Label = "Get its kit: telly, mic stand or amp (Decor tab)", Done = () => DecorOut(DecorType.Television) || DecorOut(DecorType.MicStand) || DecorOut(DecorType.Amplifier), Tab = "Decor" },
+                    new Check { Label = "Book karaoke, live music or the match (laptop: Theme nights)", Done = () => Events.EventSchedule.Instance != null
+                        && (Events.EventSchedule.Instance.Booked(Events.ThemeNight.Karaoke) || Events.EventSchedule.Instance.Booked(Events.ThemeNight.LiveMusic) || Events.EventSchedule.Instance.Booked(Events.ThemeNight.Sports)) },
+                    new Check { Label = "Get its kit: an amp for the band, a telly for the match (Decor tab)", Done = () => DecorOut(DecorType.Television) || DecorOut(DecorType.Amplifier), Tab = "Decor" },
                     new Check { Label = "Buy an upgrade (laptop: Upgrades)", Done = () => ExpansionManager.IsUnlocked(ExpansionId.Trays) || ExpansionManager.IsUnlocked(ExpansionId.NightCleaner) },
                 },
                 [6] = new[]
@@ -532,6 +535,7 @@ namespace BarOwner.UI
             _target = null;
             if (Progression.EverythingUnlocked) { Show(null); BuildMode.SetRecommendation(null, null); return; }
             int day = Progression.Day;
+            if (day <= Progression.LastUnlockDay && RefreshKegChange()) return;
             if (day == 1) RefreshDayOne();
             else if (day <= Progression.LastUnlockDay && _goals.TryGetValue(day, out var goals)) RefreshGoals(day, goals);
             else { Show(null); BuildMode.SetRecommendation(null, null); }
@@ -579,6 +583,62 @@ namespace BarOwner.UI
                 return;
             }
             Show("Today's goals", header, "<size=18><color=#c9b9a0>Optional: do them whenever suits.</color></size>", goals, done / (float)goals.Length);
+        }
+
+        // ---------------------------------------------------------------- a line's run dry (any day of the first week)
+
+        /// <summary>
+        /// A tap's keg is empty: walk them through changing it (it's the first week's big physical job, and it can
+        /// happen in the middle of anything). Returns true while it's showing.
+        /// </summary>
+        private bool RefreshKegChange()
+        {
+            KegSocket dry = null;
+            foreach (var s in KegSocket.All)
+                if (s != null && s.IsSpawned && !s.HasBeer && Drinks.Pours(s.Line)) { dry = s; break; }
+            if (dry == null) return false;
+
+            string drink = Drinks.Name(dry.Line).ToLowerInvariant();
+            var held = PlayerInteractor.Local != null ? PlayerInteractor.Local.Held : null;
+            var heldKeg = held != null ? held.GetComponent<Keg>() : null;
+            string body;
+            if (dry.IsConnected)
+            {
+                body = held == null
+                    ? $"Nobody gets a {drink} till it's changed. Go down to the cellar and unplug the empty {drink} keg [E]."
+                    : $"Put down what you're carrying, then unplug the empty {drink} keg in the cellar [E].";
+                _target = Pos(dry.transform);
+            }
+            else if (heldKeg != null && heldKeg.Drink == dry.Line && !heldKeg.IsEmpty)
+            {
+                body = $"Now plug it into the {drink} line [E]. Put the empty in the empties cage: you get the deposit back.";
+                _target = Pos(dry.transform);
+            }
+            else
+            {
+                Keg spare = null;
+                float best = float.MaxValue;
+                var me = PlayerMotor.LocalPlayer;
+                foreach (var k in Keg.All)
+                {
+                    if (k == null || !k.IsSpawned || k.Drink != dry.Line || k.IsEmpty || (k.Grabbable != null && k.Grabbable.IsHeld)) continue;
+                    float d = me != null ? (k.transform.position - me.transform.position).sqrMagnitude : 0f;
+                    if (d < best) { best = d; spare = k; }
+                }
+                if (spare != null)
+                {
+                    body = $"Grab a full {drink} keg [E] (spares live in the cellar, deliveries are left out front). It's heavy: you'll walk slower, and if you drop it on the stairs it'll roll.";
+                    _target = spare.transform.position + Vector3.up * 0.7f;
+                }
+                else
+                {
+                    body = $"No spare {drink} kegs left. Order one on the office laptop (Orders): it's left out front for you to carry down.";
+                    _target = Pos(_laptop);
+                }
+            }
+            BuildMode.SetRecommendation(null, null);
+            Show("Change the keg", $"THE {drink.ToUpperInvariant()} HAS RUN DRY", HudKit.KeyCaps(body));
+            return true;
         }
 
         // ---------------------------------------------------------------- the card

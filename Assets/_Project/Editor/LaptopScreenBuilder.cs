@@ -38,7 +38,7 @@ namespace BarOwner.EditorTools
             }
 
             // Pass 4: menus, HUD and the world UI.
-            art.logo = Find<Sprite>("UI_Logo");
+            art.logo = Find<Sprite>("UI_Logo_PintPullers"); // (the old BarOwner logo isn't used any more)
             art.buttonGold = Find<Sprite>("UI_Button_Gold"); art.buttonGoldPressed = Find<Sprite>("UI_Button_Gold_Pressed");
             art.buttonDark = Find<Sprite>("UI_Button_Dark"); art.buttonDarkPressed = Find<Sprite>("UI_Button_Dark_Pressed");
             art.buttonRed = Find<Sprite>("UI_Button_Red"); art.buttonRedPressed = Find<Sprite>("UI_Button_Red_Pressed");
