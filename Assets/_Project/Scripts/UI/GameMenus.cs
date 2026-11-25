@@ -87,6 +87,7 @@ namespace BarOwner.UI
             AddButtons();
             Restyle();
             BugReporter.Create(mainPanel.transform.parent, uiArt != null ? uiArt.body : null);
+            GameSettings.ApplyUiScale();
             // The build number, bottom left of the main menu (goes on every bug report too).
             var version = PubUi.Label(mainPanel.transform, $"{Application.productName} {Application.version}", Vector2.zero, new Vector2(400f, 26f), 15,
                 new Color(1f, 0.92f, 0.8f, 0.45f), TextAnchor.LowerLeft);
@@ -222,6 +223,8 @@ namespace BarOwner.UI
             _tipsToggle.SetIsOnWithoutNotify(GameSettings.Tips);
             _tipsToggle.onValueChanged.AddListener(GameSettings.SetTips);
 
+            AddComfortColumn();
+
             // Language (only once there's a translation to pick): click to step through them; the menu reloads.
             var languages = Loc.Available();
             if (languages.Count > 1)
@@ -250,6 +253,64 @@ namespace BarOwner.UI
                     t.rectTransform.anchoredPosition += new Vector2(0f, -45f);
                     t.rectTransform.sizeDelta = new Vector2(440f, 50f);
                 }
+        }
+
+        /// <summary>
+        /// Settings, second column (GDD L8): effects / voices / ambience volume, UI size, head bob, camera kicks.
+        /// The card widens and the builder's first column moves left to make room.
+        /// </summary>
+        private void AddComfortColumn()
+        {
+            var card = (RectTransform)settingsBackButton.transform.parent;
+            card.sizeDelta = new Vector2(980f, card.sizeDelta.y + 60f);
+            ((RectTransform)settingsBackButton.transform).anchoredPosition += new Vector2(0f, -40f);
+            Text volumeLabel = null, title = null;
+            foreach (Transform child in card)
+            {
+                var text = child.GetComponent<Text>();
+                if (text != null && text.text == "SETTINGS") { title = text; continue; }
+                if (child == settingsBackButton.transform) continue;
+                if (text != null && text.text == "Volume") volumeLabel = text;
+                ((RectTransform)child).anchoredPosition += new Vector2(-245f, 0f);
+            }
+            if (volumeLabel != null) volumeLabel.text = Loc.T("Master volume");
+
+            const float x = 245f;
+            float y = 120f;
+            void SliderRow(string label, float min, float max, float value, UnityEngine.Events.UnityAction<float> set)
+            {
+                if (volumeLabel != null)
+                {
+                    var l = Instantiate(volumeLabel, card);
+                    l.text = label;
+                    l.rectTransform.anchoredPosition = new Vector2(x, y + 26f);
+                }
+                var s = Instantiate(volumeSlider, card);
+                s.onValueChanged.RemoveAllListeners();
+                s.minValue = min;
+                s.maxValue = max;
+                s.SetValueWithoutNotify(value);
+                s.onValueChanged.AddListener(set);
+                ((RectTransform)s.transform).anchoredPosition = new Vector2(x + (((RectTransform)volumeSlider.transform).anchoredPosition.x + 245f), y);
+                y -= 72f;
+            }
+            void ToggleRow(string label, bool value, UnityEngine.Events.UnityAction<bool> set)
+            {
+                var t = Instantiate(fullscreenToggle, card);
+                t.onValueChanged.RemoveAllListeners();
+                t.GetComponentInChildren<Text>(true).text = label;
+                t.SetIsOnWithoutNotify(value);
+                t.onValueChanged.AddListener(set);
+                ((RectTransform)t.transform).anchoredPosition = new Vector2(x + (((RectTransform)fullscreenToggle.transform).anchoredPosition.x + 245f), y);
+                y -= 40f;
+            }
+            SliderRow(Loc.T("Effects"), 0f, 1f, GameSettings.EffectsVolume, GameSettings.SetEffectsVolume);
+            SliderRow(Loc.T("Voices"), 0f, 1f, GameSettings.VoicesVolume, GameSettings.SetVoicesVolume);
+            SliderRow(Loc.T("Ambience"), 0f, 1f, GameSettings.AmbienceVolume, GameSettings.SetAmbienceVolume);
+            SliderRow(Loc.T("UI size"), 0.8f, 1.3f, GameSettings.UiScale, v => { GameSettings.SetUiScale(v); GameSettings.ApplyUiScale(); });
+            y += 10f;
+            ToggleRow(Loc.T("Head bob"), GameSettings.HeadBob, GameSettings.SetHeadBob);
+            ToggleRow(Loc.T("Camera kicks on big moments"), GameSettings.CameraShake, GameSettings.SetCameraShake);
         }
 
         /// <summary>A copy of <paramref name="template"/> in its place; <paramref name="shift"/> move down a row.</summary>

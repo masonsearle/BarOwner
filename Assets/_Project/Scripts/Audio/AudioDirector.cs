@@ -70,7 +70,10 @@ namespace BarOwner.Audio
             float crowd = Mathf.Clamp01(Customers.Customer.All.Count / (float)Mathf.Max(1, fullCrowd));
             float target = crowd <= 0f ? 0f : Mathf.Lerp(0.12f, 0.85f, Mathf.Sqrt(crowd));
             _murmurVolume = Mathf.MoveTowards(_murmurVolume, target, Time.deltaTime * 0.15f);
-            _murmur.volume = _murmurVolume;
+            float ambience = UI.GameSettings.AmbienceVolume;
+            _murmur.volume = _murmurVolume * ambience;
+            if (_tone != null) _tone.volume = 0.35f * ambience;
+            if (_street != null) _street.volume = 0.5f * ambience;
             _murmur.pitch = Mathf.Lerp(0.97f, 1.04f, crowd); // a busier room gets a touch higher and livelier
         }
     }

@@ -135,6 +135,7 @@ namespace BarOwner.Economy
                 BarTill.Instance?.ServerDeposit(reward, transform.position);
                 sb.AppendLine(Loc.F("<color=#ffd166><b>{0}!</b>  Every goal done: the brewery sends {1}.</color>", PubGoals.TierName(tier), Money.Format(reward)));
                 Day.DayClock.Instance?.ServerAnnounce(Loc.F("{0}! The pub's moved up a league.", PubGoals.TierName(tier)), 5f);
+                Day.DayClock.Instance?.ServerMoment(Day.Moment.TierUp, transform.position);
             }
         }
 

@@ -22,6 +22,17 @@ namespace BarOwner.UI
         public static string PlayerName { get; private set; } = "Landlord";
         /// <summary>The guide: the first-week objectives, unlock cards and tips (off = none of it).</summary>
         public static bool Tips { get; private set; } = true;
+        /// <summary>Camera kicks for the big moments (off for anyone who gets motion-sick).</summary>
+        public static bool CameraShake { get; private set; } = true;
+        /// <summary>The camera's walking bob.</summary>
+        public static bool HeadBob { get; private set; } = true;
+        /// <summary>Volume groups (on top of the master volume).</summary>
+        public static float EffectsVolume { get; private set; } = 1f;
+        public static float VoicesVolume { get; private set; } = 1f;
+        public static float AmbienceVolume { get; private set; } = 1f;
+        /// <summary>Size of the HUD and menus (0.8-1.3).</summary>
+        public static float UiScale { get; private set; } = 1f;
+        private const string ShakeKey = "bo.cameraShake";
         private const string TipsKey = "bo.tips";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -33,6 +44,12 @@ namespace BarOwner.UI
             Fullscreen = PlayerPrefs.GetInt(FullscreenKey, 1) == 1;
             PlayerName = PlayerPrefs.GetString(NameKey, "Landlord");
             Tips = PlayerPrefs.GetInt(TipsKey, 1) == 1;
+            CameraShake = PlayerPrefs.GetInt(ShakeKey, 1) == 1;
+            HeadBob = PlayerPrefs.GetInt("bo.headBob", 1) == 1;
+            EffectsVolume = PlayerPrefs.GetFloat("bo.volEffects", 1f);
+            VoicesVolume = PlayerPrefs.GetFloat("bo.volVoices", 1f);
+            AmbienceVolume = PlayerPrefs.GetFloat("bo.volAmbience", 1f);
+            UiScale = Mathf.Clamp(PlayerPrefs.GetFloat("bo.uiScale", 1f), 0.8f, 1.3f);
             Apply();
         }
 
@@ -41,6 +58,12 @@ namespace BarOwner.UI
         public static void SetVolume(float v) { Volume = Mathf.Clamp01(v); Save(); }
         public static void SetFullscreen(bool v) { Fullscreen = v; Save(); }
         public static void SetTips(bool v) { Tips = v; Save(); }
+        public static void SetCameraShake(bool v) { CameraShake = v; Save(); }
+        public static void SetHeadBob(bool v) { HeadBob = v; Save(); }
+        public static void SetEffectsVolume(float v) { EffectsVolume = Mathf.Clamp01(v); Save(); }
+        public static void SetVoicesVolume(float v) { VoicesVolume = Mathf.Clamp01(v); Save(); }
+        public static void SetAmbienceVolume(float v) { AmbienceVolume = Mathf.Clamp01(v); Save(); }
+        public static void SetUiScale(float v) { UiScale = Mathf.Clamp(v, 0.8f, 1.3f); Save(); }
 
         /// <summary>The name other players see on your badge (set in the character screen).</summary>
         public static void SetPlayerName(string v)
@@ -59,6 +82,12 @@ namespace BarOwner.UI
             PlayerPrefs.SetInt(FullscreenKey, Fullscreen ? 1 : 0);
             PlayerPrefs.SetString(NameKey, PlayerName);
             PlayerPrefs.SetInt(TipsKey, Tips ? 1 : 0);
+            PlayerPrefs.SetInt(ShakeKey, CameraShake ? 1 : 0);
+            PlayerPrefs.SetInt("bo.headBob", HeadBob ? 1 : 0);
+            PlayerPrefs.SetFloat("bo.volEffects", EffectsVolume);
+            PlayerPrefs.SetFloat("bo.volVoices", VoicesVolume);
+            PlayerPrefs.SetFloat("bo.volAmbience", AmbienceVolume);
+            PlayerPrefs.SetFloat("bo.uiScale", UiScale);
             PlayerPrefs.Save();
             Apply();
             Changed?.Invoke();
@@ -67,7 +96,21 @@ namespace BarOwner.UI
         private static void Apply()
         {
             AudioListener.volume = Volume;
+            ApplyUiScale();
             if (!Application.isEditor) Screen.fullScreenMode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
+        }
+
+        private static readonly System.Collections.Generic.Dictionary<UnityEngine.UI.CanvasScaler, Vector2> BaseResolution = new();
+
+        /// <summary>Bigger or smaller HUD and menus: every screen canvas that scales with the screen.</summary>
+        public static void ApplyUiScale()
+        {
+            foreach (var cs in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.CanvasScaler>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (cs == null || cs.uiScaleMode != UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize) continue;
+                if (!BaseResolution.TryGetValue(cs, out var baseRes)) BaseResolution[cs] = baseRes = cs.referenceResolution;
+                cs.referenceResolution = baseRes / UiScale;
+            }
         }
     }
 }

@@ -215,6 +215,7 @@ namespace BarOwner.Events
             Day.DayClock.Instance?.ServerAnnounce(Loc.F("GOAL! {0}", Score), 3f);
             // The pub's behind the home side.
             ServerCrowd(home, home ? Loc.T("GOOOAAAL!") : Loc.T("Oh, NO!"), 10f);
+            if (home) Day.DayClock.Instance?.ServerMoment(Day.Moment.Goal, transform.position);
             ServerCrowdMood(home ? 0.04f : -0.02f, home ? Loc.T("a home goal") : Loc.T("an away goal"), 10f);
         }
 

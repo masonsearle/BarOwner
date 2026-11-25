@@ -71,7 +71,7 @@ namespace BarOwner.Audio
             var s = NextVoice();
             s.transform.position = position;
             s.clip = clip;
-            s.volume = Mathf.Clamp01(volume);
+            s.volume = Mathf.Clamp01(volume) * UI.GameSettings.EffectsVolume;
             s.pitch = 1f + Random.Range(-pitchJitter, pitchJitter);
             s.maxDistance = maxDistance;
             s.loop = false;
@@ -92,7 +92,7 @@ namespace BarOwner.Audio
                 _next = (_next + i + 1) % Pool.Count;
                 s.transform.position = position;
                 s.clip = clip;
-                s.volume = volume * Random.Range(0.8f, 1f);
+                s.volume = volume * Random.Range(0.8f, 1f) * UI.GameSettings.EffectsVolume;
                 s.pitch = Random.Range(0.9f, 1.1f);
                 s.maxDistance = 10f;
                 s.loop = false;
@@ -120,7 +120,7 @@ namespace BarOwner.Audio
         public static void Ui(AudioClip clip, float volume = 0.8f)
         {
             if (clip == null || _ui == null) return;
-            _ui.PlayOneShot(clip, volume);
+            _ui.PlayOneShot(clip, volume * UI.GameSettings.EffectsVolume);
         }
 
         /// <summary>A looping 3D source on a transform (pours, sizzles): enable/disable it, or set its volume.</summary>
@@ -132,7 +132,7 @@ namespace BarOwner.Audio
             s.clip = clip;
             s.loop = true;
             s.playOnAwake = false;
-            s.volume = volume;
+            s.volume = volume * UI.GameSettings.EffectsVolume;
             Spatial(s, 1f, maxDistance);
             s.time = Random.Range(0f, clip.length); // two fryers don't bubble in step
             return s;
@@ -166,7 +166,7 @@ namespace BarOwner.Audio
             var s = NextVoice();
             s.transform.position = head;
             s.clip = clip;
-            s.volume = volume;
+            s.volume = volume * UI.GameSettings.VoicesVolume;
             s.pitch = pitch * Random.Range(0.98f, 1.02f);
             s.maxDistance = maxDistance;
             s.loop = false;

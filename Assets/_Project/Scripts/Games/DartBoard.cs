@@ -367,7 +367,7 @@ namespace BarOwner.Games
             }
             DartFxRpc(shown, score, new FixedString32Bytes(label), fx, (byte)side);
             if (fx == 3 || fx == 4) Celebrate(side);
-            if (fx == 3) { ServerCrowd(true, Loc.T("ONE HUNDRED AND EIGHTY!")); DayClock.Instance?.ServerAnnounce(Loc.F("ONE HUNDRED AND EIGHTYYYY! ({0})", name), 4f); }
+            if (fx == 3) { ServerCrowd(true, Loc.T("ONE HUNDRED AND EIGHTY!")); DayClock.Instance?.ServerMoment(Moment.OneEighty, transform.position); DayClock.Instance?.ServerAnnounce(Loc.F("ONE HUNDRED AND EIGHTYYYY! ({0})", name), 4f); }
             else if (fx == 4 && Random.value < 0.6f) ServerCrowd(true, Random.value < 0.5f ? Loc.T("Ton!") : Loc.T("Lovely darts!"));
             else if (fx == 1 && Random.value < 0.5f) ServerCrowd(false, Loc.T("Bust! Unlucky."));
         }

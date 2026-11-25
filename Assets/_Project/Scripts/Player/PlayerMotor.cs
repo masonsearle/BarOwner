@@ -192,7 +192,7 @@ namespace BarOwner.Player
             {
                 int before = Mathf.FloorToInt(_bobPhase + 0.25f);
                 _bobPhase += planarSpeed * bobFrequency * Time.deltaTime;
-                target.y += Mathf.Sin(_bobPhase * Mathf.PI * 2f) * bobAmount;
+                if (UI.GameSettings.HeadBob) target.y += Mathf.Sin(_bobPhase * Mathf.PI * 2f) * bobAmount;
                 // A footstep at the bottom of each bob.
                 if (Mathf.FloorToInt(_bobPhase + 0.25f) != before) Audio.Sfx.Step(transform.position, _input.Sprint ? 0.4f : 0.3f);
             }

@@ -64,8 +64,12 @@ namespace BarOwner.Interaction
         }
 
         [Rpc(SendTo.Everyone)]
-        private void ImpactRpc(float strength) =>
+        private void ImpactRpc(float strength)
+        {
             Sfx.At(_sound, transform.position, Mathf.Lerp(0.25f, 1f, strength), 0.07f, 18f, 0.08f);
+            // A keg bouncing down the cellar stairs: feel every step of it.
+            if (strength > 0.35f && TryGetComponent<Bar.Keg>(out _)) Player.CameraShake.Kick(transform.position, strength * 0.55f, 7f);
+        }
 
         public override void OnNetworkSpawn()
         {

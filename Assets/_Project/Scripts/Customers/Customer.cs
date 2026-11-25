@@ -583,6 +583,7 @@ namespace BarOwner.Customers
             }
 
             _doorman.ServerSay(Identity.IsFake ? Loc.T("Nice try. This is fake. Off you go.") : Loc.T("Not tonight, pal."));
+            if (Identity.IsFake) DayClock.Instance?.ServerMoment(Moment.FakeIdBust, transform.position);
             ReactRpc(Identity.IsFake ? Loc.T("Aw, come ON! It's real!") : Loc.T("Seriously?!"));
             PubLedger.Instance?.ServerRecordRefusedAtDoor(Identity.IsUnderage);
             Leave(RegularsBook.VisitOutcome.Refused);
@@ -888,6 +889,7 @@ namespace BarOwner.Customers
             if (!IsServer || _state.Value == CustomerState.Leaving) return;
             ReactRpc(byBouncer ? Loc.T("Alright, alright, I'm going!") : Loc.T("Get your hands off me! I'm going!"));
             PubLedger.Instance?.ServerRecordEjected();
+            DayClock.Instance?.ServerMoment(Moment.ChuckedOut, transform.position);
             Gossip.Add(Loc.F("{0} got chucked out of here", FirstName));
             foreach (var c in All)
                 if (c != this && c.IsSpawned && c._state.Value == CustomerState.Drinking && (c.transform.position - transform.position).sqrMagnitude < 36f)
@@ -1193,6 +1195,7 @@ namespace BarOwner.Customers
             {
                 ReactRpc(Loc.T("Aw man... how did you know?"));
                 ledger?.ServerRecordRefusedUnderage();
+                if (Identity.IsFake) DayClock.Instance?.ServerMoment(Moment.FakeIdBust, transform.position);
             }
             else if (IsSloshed)
             {
