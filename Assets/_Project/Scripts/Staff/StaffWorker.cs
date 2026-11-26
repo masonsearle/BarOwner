@@ -30,7 +30,7 @@ namespace BarOwner.Staff
             ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood, Downtime,
             KegFetch, KegToSocket, KegToCage, CalmDown, RingUp, WalkToFridge }
 
-        private Bar.BarFridge _fridge;
+        private Bar.BarFridge _barFridge;
 
         [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
         [SerializeField, Tooltip("Where Pour_Loop wants them: this far behind the tap, facing it.")] private float pourStandBack = 0.45f;
@@ -262,11 +262,11 @@ namespace BarOwner.Staff
                         // A bottled drink: to the fridge and pour a bottle, no tap needed.
                         if (Drinks.IsBottled(_order))
                         {
-                            _fridge = Bar.BarFridge.Nearest(transform.position);
-                            if (_fridge == null || Drinks.BottlesOf(_order) <= 0) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
+                            _barFridge = Bar.BarFridge.Nearest(transform.position);
+                            if (_barFridge == null || Drinks.BottlesOf(_order) <= 0) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
                             _task = Task.WalkToFridge;
                             SetStatus(Loc.F("Getting a bottle of {0}", Drinks.Name(_order)));
-                            MoveTo(_fridge.StaffPoint);
+                            MoveTo(_barFridge.StaffPoint);
                             break;
                         }
                         _tap = TapFor(_order);
@@ -280,7 +280,7 @@ namespace BarOwner.Staff
                 case Task.WalkToFridge:
                     if (Arrived(0.3f))
                     {
-                        if (_fridge == null || !_fridge.ServerTakeBottle(_order)) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
+                        if (_barFridge == null || !_barFridge.ServerTakeBottle(_order)) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
                         _glassDrink.Value = _order;
                         _glassFill.Value = 1f;
                         _carrying.Value = true;
