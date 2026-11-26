@@ -61,10 +61,10 @@ namespace BarOwner.Day
 
         public static Feature For(FurnitureType t) => t switch
         {
-            FurnitureType.BarCounter or FurnitureType.BackBar or FurnitureType.TapLager or FurnitureType.Till
+            FurnitureType.BarCounter or FurnitureType.BackBar or FurnitureType.BackBarPlain or FurnitureType.TapLager or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Table or FurnitureType.Chair
                 or FurnitureType.Stool or FurnitureType.HighTable or FurnitureType.OfficeDesk => Feature.Basics,
-            FurnitureType.TapBitter or FurnitureType.TapCider => Feature.MoreDrinks,
+            FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.BarFridge => Feature.MoreDrinks,
             FurnitureType.ToiletCubicle or FurnitureType.HandBasin => Feature.Toilets,
             FurnitureType.Sofa or FurnitureType.Bench or FurnitureType.CoffeeTable => Feature.Decor,
             FurnitureType.StaffBoard or FurnitureType.OrderBoard or FurnitureType.EventsBoard or FurnitureType.PriceBoard

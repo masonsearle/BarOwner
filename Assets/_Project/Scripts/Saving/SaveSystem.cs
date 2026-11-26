@@ -254,6 +254,7 @@ namespace BarOwner.Saving
                 priceLager = ledger != null ? ledger.PricePence(DrinkType.Lager) : Drinks.PricePence(DrinkType.Lager),
                 priceBitter = ledger != null ? ledger.PricePence(DrinkType.Bitter) : Drinks.PricePence(DrinkType.Bitter),
                 priceCider = ledger != null ? ledger.PricePence(DrinkType.Cider) : Drinks.PricePence(DrinkType.Cider),
+                bottles = ledger != null ? ledger.BottleStocks().Select(b => new BottleSave { id = b.id, count = b.count }).ToArray() : null,
                 sockets = KegSocket.All.Select(s => new SocketData { line = (int)s.Line, connected = s.IsConnected, pints = s.Pints, drink = (int)s.Drink }).ToArray(),
                 drinks = (ledger != null ? ledger.DrinkList : Drinks.All).Select(r => new DrinkSave
                 {
@@ -337,6 +338,9 @@ namespace BarOwner.Saving
                 ledger.ServerSetLoan(data.loanPence, data.nightsAtFloor);
                 ledger.ServerSetRecord(data.record);
                 // The pub's drinks (GDD M27). Pubs saved before custom drinks had the three, with just their prices.
+                ledger.ServerClearBottles();
+                if (data.bottles != null)
+                    foreach (var b in data.bottles) ledger.ServerAddBottles((DrinkType)b.id, b.count);
                 if (data.drinks != null && data.drinks.Length > 0)
                     ledger.ServerSetDrinks(data.drinks.Select(d =>
                     {
@@ -430,6 +434,7 @@ namespace BarOwner.Saving
             public float reputation;
             public int priceLager, priceBitter, priceCider; // (before custom drinks; kept for older saves)
             public DrinkSave[] drinks;
+            public BottleSave[] bottles;
             public SocketData[] sockets;
             public KegData[] kegs;
             public int[] pendingDeliveries;
@@ -482,6 +487,12 @@ namespace BarOwner.Saving
             public bool connected;
             public float pints;
             public int drink; // what's on the line (0 in older saves: the line's own drink)
+        }
+
+        [Serializable]
+        private class BottleSave
+        {
+            public int id, count;
         }
 
         [Serializable]

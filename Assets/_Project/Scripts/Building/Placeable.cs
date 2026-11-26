@@ -59,6 +59,8 @@ namespace BarOwner.Building
         Hops = 46,
         WindowSaloon = 47,
         WindowLounge = 48,
+        BackBarPlain = 49, // a back bar with no bottle shelf (low: doesn't block the view)
+        BarFridge = 50,    // glass-door bottle fridge, a back-bar unit
     }
 
     /// <summary>Where something may go.</summary>
@@ -108,7 +110,7 @@ namespace BarOwner.Building
             FurnitureType.Table, FurnitureType.Chair, FurnitureType.Stool, FurnitureType.HighTable,
             FurnitureType.Sofa, FurnitureType.Bench, FurnitureType.CoffeeTable, FurnitureType.PicnicTable, FurnitureType.PoolTable, FurnitureType.Dartboard,
             FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.Window, FurnitureType.HalfWall,
-            FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.TapLager, FurnitureType.TapBitter,
+            FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.BackBarPlain, FurnitureType.BarFridge, FurnitureType.TapLager, FurnitureType.TapBitter,
             FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink, FurnitureType.Glasswasher,
             FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk,
             // (Display boards: the laptop runs the pub. The old catalogue and upgrades boards aren't sold any more.)
@@ -149,7 +151,7 @@ namespace BarOwner.Building
             FurnitureType.Wall or FurnitureType.Doorway or FurnitureType.Window or FurnitureType.HalfWall or FurnitureType.FoodHatch
                 or FurnitureType.WindowSaloon or FurnitureType.WindowLounge => PlacementKind.Structure,
             _ when IsWallDecor(type) => PlacementKind.WallMount,
-            FurnitureType.BarCounter or FurnitureType.BackBar => PlacementKind.BarPiece,
+            FurnitureType.BarCounter or FurnitureType.BackBar or FurnitureType.BackBarPlain or FurnitureType.BarFridge => PlacementKind.BarPiece,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Glasswasher => PlacementKind.Fixture,
             FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk => PlacementKind.Facility,
@@ -197,7 +199,9 @@ namespace BarOwner.Building
             FurnitureType.Doorway => Loc.T("Doorway"),
             FurnitureType.HalfWall => Loc.T("Half wall (1 m)"),
             FurnitureType.BarCounter => Loc.T("Bar counter (1 m)"),
-            FurnitureType.BackBar => Loc.T("Back bar (1 m)"),
+            FurnitureType.BackBar => Loc.T("Back bar with bottles (1 m)"),
+            FurnitureType.BackBarPlain => Loc.T("Back bar, plain (1 m)"),
+            FurnitureType.BarFridge => Loc.T("Bar fridge (1 m)"),
             // A tap pours whatever's on its cellar line (GDD M27); the three look different.
             FurnitureType.TapLager => Loc.T("Line 1 tap (lager font)"),
             FurnitureType.TapBitter => Loc.T("Line 2 tap (hand pull)"),
@@ -253,6 +257,8 @@ namespace BarOwner.Building
             FurnitureType.HalfWall => 1500,
             FurnitureType.BarCounter => 12000,
             FurnitureType.BackBar => 8000,
+            FurnitureType.BackBarPlain => 7000,
+            FurnitureType.BarFridge => 35000,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider => 15000,
             FurnitureType.Till => 6000,
             FurnitureType.GlassRack => 4000,
@@ -301,7 +307,9 @@ namespace BarOwner.Building
             FurnitureType.Window => Loc.T("cut into a wall piece (X bricks it back up); still counts as wall for the room"),
             FurnitureType.HalfWall => Loc.T("a waist-high partition: splits a room but you can see over it"),
             FurnitureType.BarCounter => Loc.T("customers order at the front, staff work behind it; holds a tap or the till"),
-            FurnitureType.BackBar => Loc.T("a cabinet behind the bar for the glass rack and sink"),
+            FurnitureType.BackBar => Loc.T("a cabinet behind the bar for the glass rack and sink, with optics and shelves of bottles"),
+            FurnitureType.BackBarPlain => Loc.T("the same cabinet without the bottle shelf: low, so it doesn't block the view"),
+            FurnitureType.BarFridge => Loc.T("glass-door fridge for bottled drinks (48 bottles); hold a clean glass and press E to pour one"),
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider => Loc.T("goes on a bar counter; fed from the cellar line"),
             FurnitureType.Till => Loc.T("goes on a bar counter"),
             FurnitureType.GlassRack or FurnitureType.GlassSink => Loc.T("goes on a bar counter or back bar"),

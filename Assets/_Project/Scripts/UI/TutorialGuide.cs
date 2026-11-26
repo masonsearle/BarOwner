@@ -121,7 +121,7 @@ namespace BarOwner.UI
         private void BuildSteps()
         {
             Func<FurnitureType, bool> counters = t => t == FurnitureType.BarCounter;
-            Func<FurnitureType, bool> backBar = t => t == FurnitureType.BackBar;
+            Func<FurnitureType, bool> backBar = t => t == FurnitureType.BackBar || t == FurnitureType.BackBarPlain;
             Func<FurnitureType, bool> fittings = t => t == FurnitureType.TapLager || t == FurnitureType.Till || t == FurnitureType.GlassRack || t == FurnitureType.GlassSink;
             Func<FurnitureType, bool> seating = t => t == FurnitureType.Table || t == FurnitureType.Chair || t == FurnitureType.Stool;
 
@@ -140,7 +140,7 @@ namespace BarOwner.UI
                 {
                     Title = Loc.T("Add a back bar"),
                     Body = () => Loc.T("Every counter or back bar holds <b>one</b> thing on top. You'll need four spaces (tap, till, glass rack, sink), so put a <b>back bar</b> behind the counter, facing it."),
-                    Done = () => Placeable.Count(FurnitureType.BarCounter) + Placeable.Count(FurnitureType.BackBar) >= 4,
+                    Done = () => Placeable.Count(FurnitureType.BarCounter) + Placeable.Count(FurnitureType.BackBar) + Placeable.Count(FurnitureType.BackBarPlain) >= 4,
                     Tab = "Bar", Items = backBar, BeforeOpening = true,
                 },
                 new()

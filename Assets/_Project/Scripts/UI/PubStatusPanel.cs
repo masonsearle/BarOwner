@@ -101,6 +101,11 @@ namespace BarOwner.UI
             var spares = new Dictionary<DrinkType, int>();
             foreach (var k in Keg.All)
                 if (k != null && k.IsSpawned && !k.IsEmpty) spares[k.Drink] = spares.TryGetValue(k.Drink, out int n) ? n + 1 : 1;
+            if (BarFridge.All.Count > 0 && PubLedger.Instance != null)
+            {
+                int bottles = PubLedger.Instance.TotalBottles;
+                _sb.Append(Loc.F("  Bottles: {0}\n", C(bottles == 0 ? Bad : bottles < 12 ? Warn : Good, bottles.ToString())));
+            }
             _sb.Append(Loc.T("  Spare kegs: "));
             if (spares.Count == 0) _sb.Append(C(Warn, Loc.T("none: order more on the laptop")));
             else

@@ -43,6 +43,7 @@ namespace BarOwner.Bar
         {
             int price = KegPricePence(drink);
             if (price <= 0 || BarTill.Instance == null) return;
+            if (Drinks.IsBottled(drink)) return; // bottles come by the crate (PubLedger.RequestOrderCrateRpc)
             if (!Drinks.TryGet(drink, out var recipe) || recipe.Retired)
             {
                 DayClock.Instance?.ServerAnnounce(Loc.F("{0} is off the menu: bring it back on the laptop to order it.", Drinks.Name(drink)), 3f);

@@ -256,6 +256,12 @@ namespace BarOwner.EditorTools
                     case FurnitureType.BackBar:
                         BuildBackBar(root, m, box);
                         break;
+                    case FurnitureType.BackBarPlain:
+                        BuildBackBar(root, m, box, bottles: false);
+                        break;
+                    case FurnitureType.BarFridge:
+                        BuildBarFridge(root, m, box);
+                        break;
                     case FurnitureType.TapLager:
                     case FurnitureType.TapBitter:
                     case FurnitureType.TapCider:
@@ -404,7 +410,7 @@ namespace BarOwner.EditorTools
         }
 
         /// <summary>1 m of back bar (a cabinet against the wall). Staff stand on its +Z side.</summary>
-        private static void BuildBackBar(GameObject root, Palette m, BoxCollider box)
+        private static void BuildBackBar(GameObject root, Palette m, BoxCollider box, bool bottles = true)
         {
             if (ArtProp(root.transform, "Prop_BackBar", Vector3.zero) == null)
             {
@@ -412,7 +418,7 @@ namespace BarOwner.EditorTools
                 Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 0.915f, 0f), new Vector3(1.0f, 0.03f, 0.47f), m.Wood, false);
             }
             // Optics on a brass rail and two shelves of bottles behind the bar (pass 4).
-            ArtProp(root.transform, "Prop_BackBarBottles", Vector3.zero);
+            if (bottles) ArtProp(root.transform, "Prop_BackBarBottles", Vector3.zero);
             box.center = new Vector3(0f, 0.465f, 0f); box.size = new Vector3(1f, 0.93f, 0.45f);
             var piece = root.AddComponent<BarPiece>();
             var so = new SerializedObject(piece);
@@ -420,6 +426,59 @@ namespace BarOwner.EditorTools
             so.FindProperty("staffPoint").objectReferenceValue = Child(root, "StaffPoint", new Vector3(0f, 0f, 0.65f), Quaternion.identity);
             so.FindProperty("fixtureSlot").objectReferenceValue = Child(root, "FixtureSlot", new Vector3(0f, 0.93f, 0f), Quaternion.identity);
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        /// <summary>
+        /// A glass-door bar fridge (1 m back-bar unit; art pass 7 swaps in Prop_BarFridge): cabinet, glass doors on the
+        /// staff side (+Z) with a cool light inside and two shelves of bottles that fill with the stock.
+        /// </summary>
+        private static void BuildBarFridge(GameObject root, Palette m, BoxCollider box)
+        {
+            var bottles = new List<GameObject>();
+            var art = ArtProp(root.transform, "Prop_BarFridge", Vector3.zero);
+            if (art == null)
+            {
+                Primitive(PrimitiveType.Cube, "Cabinet", root.transform, new Vector3(0f, 0.45f, -0.02f), new Vector3(1f, 0.9f, 0.43f), m.WoodDark, false);
+                Primitive(PrimitiveType.Cube, "Top", root.transform, new Vector3(0f, 0.915f, 0f), new Vector3(1.0f, 0.03f, 0.47f), m.Metal, false);
+                Primitive(PrimitiveType.Cube, "Inside", root.transform, new Vector3(0f, 0.47f, 0.18f), new Vector3(0.9f, 0.74f, 0.04f), m.Metal, false);
+                Primitive(PrimitiveType.Cube, "Doors", root.transform, new Vector3(0f, 0.47f, 0.215f), new Vector3(0.92f, 0.76f, 0.02f), m.Glass, false);
+                Primitive(PrimitiveType.Cube, "Handle", root.transform, new Vector3(0f, 0.8f, 0.232f), new Vector3(0.5f, 0.02f, 0.02f), m.Brass, false);
+                var glow = Child(root, "FridgeLight", new Vector3(0f, 0.78f, 0.12f), Quaternion.identity);
+                var light = glow.gameObject.AddComponent<Light>();
+                light.type = LightType.Point;
+                light.color = new Color(0.75f, 0.88f, 1f);
+                light.intensity = 0.6f;
+                light.range = 0.9f;
+                light.shadows = LightShadows.None;
+            }
+            // Bottles on two shelves behind the glass (art: children named Bottle_*), shown as the fridge fills.
+            if (art != null)
+                foreach (Transform t in art.GetComponentsInChildren<Transform>(true))
+                    if (t.name.StartsWith("Bottle_")) bottles.Add(t.gameObject);
+            if (bottles.Count == 0)
+                for (int shelf = 0; shelf < 2; shelf++)
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var b = Primitive(PrimitiveType.Cylinder, $"Bottle_{shelf}_{i}", root.transform,
+                            new Vector3(-0.37f + i * 0.105f, 0.22f + shelf * 0.34f, 0.12f), new Vector3(0.06f, 0.11f, 0.06f), shelf == 0 ? m.Brass : m.WoodDark, false);
+                        bottles.Add(b);
+                    }
+            box.center = new Vector3(0f, 0.465f, 0f); box.size = new Vector3(1f, 0.93f, 0.45f);
+            var piece = root.AddComponent<BarPiece>();
+            var so = new SerializedObject(piece);
+            so.FindProperty("kind").intValue = (int)BarPieceKind.BackBar;
+            var staffPoint = Child(root, "StaffPoint", new Vector3(0f, 0f, 0.65f), Quaternion.identity);
+            so.FindProperty("staffPoint").objectReferenceValue = staffPoint;
+            so.FindProperty("fixtureSlot").objectReferenceValue = Child(root, "FixtureSlot", new Vector3(0f, 0.93f, 0f), Quaternion.identity);
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            var fridge = root.AddComponent<BarFridge>();
+            var fso = new SerializedObject(fridge);
+            fso.FindProperty("staffPoint").objectReferenceValue = staffPoint;
+            var list = fso.FindProperty("shelfBottles");
+            list.arraySize = bottles.Count;
+            for (int i = 0; i < bottles.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = bottles[i];
+            fso.ApplyModifiedPropertiesWithoutUndo();
         }
 
         /// <summary>A beer tap on a counter: spout and drip tray face the staff side (-Z). Origin = counter top.</summary>

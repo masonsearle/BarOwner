@@ -78,6 +78,7 @@ namespace BarOwner.Economy
             _history = new NetworkList<DaySummary>();
             _reviews = new NetworkList<ReviewEntry>();
             _drinks = new NetworkList<DrinkRecipe>();
+            _bottles = new NetworkList<BottleStock>();
         }
 
         /// <summary>SERVER: a customer's left a review on their way out.</summary>

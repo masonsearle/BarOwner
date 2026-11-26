@@ -105,7 +105,7 @@ namespace BarOwner.Economy
         /// style's strength range and the menu size, then adds it at the going rate unless a price was given.
         /// </summary>
         [Rpc(SendTo.Server)]
-        public void RequestCreateDrinkRpc(FixedString32Bytes name, DrinkStyle style, byte abvTenths, int pricePence)
+        public void RequestCreateDrinkRpc(FixedString32Bytes name, DrinkStyle style, byte abvTenths, int pricePence, DrinkServe serve)
         {
             if (!Progression.Has(Feature.MoreDrinks))
             {
@@ -133,9 +133,92 @@ namespace BarOwner.Economy
 
             var (min, max) = Drinks.AbvRange(style);
             int abv = Mathf.Clamp(abvTenths, min, max);
-            int price = pricePence > 0 ? pricePence : Drinks.GoingRatePence(style, abv);
-            _drinks.Add(Drinks.Make(id, clean, style, abv, Mathf.Clamp(price, MinPricePence, MaxPricePence)));
-            DayClock.Instance?.ServerAnnounce(Loc.F("New on the menu: {0}. Order a keg on the laptop and plug it into a line.", clean), 3.5f);
+            int price = pricePence > 0 ? pricePence : Drinks.GoingRatePence(style, abv, serve);
+            _drinks.Add(Drinks.Make(id, clean, style, abv, Mathf.Clamp(price, MinPricePence, MaxPricePence), serve));
+            DayClock.Instance?.ServerAnnounce(serve == DrinkServe.Bottle
+                ? Loc.F("New in the fridge: {0}. Order a crate on the laptop (you need a bar fridge).", clean)
+                : Loc.F("New on the menu: {0}. Order a keg on the laptop and plug it into a line.", clean), 3.5f);
+        }
+
+        // ---------------------------------------------------------------- bottles in the fridges
+
+        /// <summary>Bottles of one drink across the pub's fridges.</summary>
+        public struct BottleStock : INetworkSerializable, System.IEquatable<BottleStock>
+        {
+            public byte Id;
+            public short Count;
+            public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter { s.SerializeValue(ref Id); s.SerializeValue(ref Count); }
+            public bool Equals(BottleStock o) => Id == o.Id && Count == o.Count;
+        }
+
+        private NetworkList<BottleStock> _bottles;
+        public const int BottlesPerFridge = 48;
+
+        public int BottleCount(DrinkType id)
+        {
+            if (_bottles == null) return 0;
+            foreach (var b in _bottles) if (b.Id == (byte)id) return b.Count;
+            return 0;
+        }
+
+        public int TotalBottles
+        {
+            get { int n = 0; if (_bottles != null) foreach (var b in _bottles) n += b.Count; return n; }
+        }
+
+        public int BottleSpace => BarFridge.All.Count * BottlesPerFridge;
+
+        /// <summary>SERVER: change the stock of a drink (a crate in, a bottle out). Returns false if there wasn't one.</summary>
+        public bool ServerAddBottles(DrinkType id, int delta)
+        {
+            if (!IsServer) return false;
+            for (int i = 0; i < _bottles.Count; i++)
+            {
+                if (_bottles[i].Id != (byte)id) continue;
+                var b = _bottles[i];
+                if (b.Count + delta < 0) return false;
+                b.Count = (short)Mathf.Clamp(b.Count + delta, 0, 9999);
+                if (b.Count == 0) _bottles.RemoveAt(i); else _bottles[i] = b;
+                return true;
+            }
+            if (delta <= 0) return false;
+            _bottles.Add(new BottleStock { Id = (byte)id, Count = (short)Mathf.Min(delta, 9999) });
+            return true;
+        }
+
+        public void ServerClearBottles() { if (IsServer) _bottles.Clear(); }
+
+        /// <summary>(drink id, bottles) for every drink in the fridges (saving).</summary>
+        public List<(int id, int count)> BottleStocks()
+        {
+            var list = new List<(int, int)>();
+            if (_bottles != null) foreach (var b in _bottles) list.Add((b.Id, b.Count));
+            return list;
+        }
+
+        /// <summary>
+        /// Any client: a crate of 24 of a bottled drink, paid from the till and put straight in the fridges by the
+        /// driver (needs at least one fridge, and room in them).
+        /// </summary>
+        [Rpc(SendTo.Server)]
+        public void RequestOrderCrateRpc(DrinkType id)
+        {
+            if (!Drinks.TryGet(id, out var r) || r.Serve != DrinkServe.Bottle || r.Retired || BarTill.Instance == null) return;
+            if (BarFridge.All.Count == 0) { DayClock.Instance?.ServerAnnounce(Loc.T("Put a bar fridge behind the bar first (build mode, Bar tab)."), 3f); return; }
+            if (TotalBottles + Drinks.CrateSize > BottleSpace)
+            {
+                DayClock.Instance?.ServerAnnounce(Loc.F("The fridges are full ({0} bottles): another fridge holds {1} more.", TotalBottles, BottlesPerFridge), 3f);
+                return;
+            }
+            int price = Drinks.CratePricePence(id);
+            if (!BarTill.Instance.ServerTrySpend(price, BarFridge.All[0].transform.position, allowOverdraft: true))
+            {
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford a crate of {0} ({1}).", Drinks.Name(id), Money.Format(price)), 3f);
+                return;
+            }
+            ServerRecordKegPurchase(price);
+            ServerAddBottles(id, Drinks.CrateSize);
+            DayClock.Instance?.ServerAnnounce(Loc.F("A crate of {0} is in the fridge ({1} bottles).", Drinks.Name(id), BottleCount(id)), 2.5f);
         }
 
         /// <summary>Any client: rename a drink (the pump clips, menus and customers follow).</summary>

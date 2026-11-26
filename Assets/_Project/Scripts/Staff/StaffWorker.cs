@@ -28,7 +28,9 @@ namespace BarOwner.Staff
     {
         private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder,
             ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood, Downtime,
-            KegFetch, KegToSocket, KegToCage, CalmDown, RingUp }
+            KegFetch, KegToSocket, KegToCage, CalmDown, RingUp, WalkToFridge }
+
+        private Bar.BarFridge _fridge;
 
         [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
         [SerializeField, Tooltip("Where Pour_Loop wants them: this far behind the tap, facing it.")] private float pourStandBack = 0.45f;
@@ -257,11 +259,34 @@ namespace BarOwner.Staff
                         _carrying.Value = true;
                         _glassFill.Value = 0f;
                         _glassDrink.Value = DrinkType.None;
+                        // A bottled drink: to the fridge and pour a bottle, no tap needed.
+                        if (Drinks.IsBottled(_order))
+                        {
+                            _fridge = Bar.BarFridge.Nearest(transform.position);
+                            if (_fridge == null || Drinks.BottlesOf(_order) <= 0) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
+                            _task = Task.WalkToFridge;
+                            SetStatus(Loc.F("Getting a bottle of {0}", Drinks.Name(_order)));
+                            MoveTo(_fridge.StaffPoint);
+                            break;
+                        }
                         _tap = TapFor(_order);
                         if (_tap == null) { SetStatus(Loc.T("Where's the tap for that?!")); DropTask(); break; }
                         _task = Task.WalkToTap;
                         SetStatus(Loc.F("Pulling a pint of {0}", Drinks.Name(_order)));
                         MoveTo(_tap.StaffPoint);
+                    }
+                    break;
+
+                case Task.WalkToFridge:
+                    if (Arrived(0.3f))
+                    {
+                        if (_fridge == null || !_fridge.ServerTakeBottle(_order)) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
+                        _glassDrink.Value = _order;
+                        _glassFill.Value = 1f;
+                        _carrying.Value = true;
+                        _pintReadyAt = Time.time;
+                        if (CustomerStillWaiting()) HeadToCustomerWithPint();
+                        else LookForAnotherTaker();
                     }
                     break;
 
@@ -485,6 +510,7 @@ namespace BarOwner.Staff
             foreach (var c in Customer.All)
             {
                 if (!IsWaiting(c) || _manager.IsCustomerClaimed(c)) continue;
+                if (Drinks.IsBottled(c.WantsDrink) && Drinks.BottlesOf(c.WantsDrink) <= 0) continue;
                 var tap = TapFor(c.WantsDrink);
                 if (tap != null && !tap.HasBeer) { dry = c.WantsDrink; continue; }
                 float d = HorizontalDistance(c.transform.position);
@@ -536,8 +562,12 @@ namespace BarOwner.Staff
             foreach (var c in Customer.All)
             {
                 if (c == null || !c.IsSpawned || !c.IsWaitingAtTable || _manager.IsCustomerClaimed(c)) continue;
-                var tap = TapFor(c.WantsDrink);
-                if (tap == null || !tap.HasBeer) continue;
+                if (Drinks.IsBottled(c.WantsDrink)) { if (Drinks.BottlesOf(c.WantsDrink) <= 0) continue; }
+                else
+                {
+                    var tap = TapFor(c.WantsDrink);
+                    if (tap == null || !tap.HasBeer) continue;
+                }
                 float d = HorizontalDistance(c.transform.position);
                 if (d < bestDistance) { best = c; bestDistance = d; }
             }

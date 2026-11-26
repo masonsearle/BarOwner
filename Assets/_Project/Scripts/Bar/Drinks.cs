@@ -34,8 +34,8 @@ namespace BarOwner.Bar
         // their own way of being served (DrinkRecipe.Serve), so draught code doesn't need to change.
     }
 
-    /// <summary>How it's served. Only draught for now (taps fed from the cellar).</summary>
-    public enum DrinkServe : byte { Draught = 0 }
+    /// <summary>How it's served: draught from a tap on a cellar line, or a bottle from a bar fridge poured into a glass.</summary>
+    public enum DrinkServe : byte { Draught = 0, Bottle = 1 }
 
     /// <summary>
     /// One of the pub's drinks (GDD M27): the landlord names it, picks a style and a strength, and sets the price.
@@ -97,9 +97,9 @@ namespace BarOwner.Bar
             _ => default,
         };
 
-        public static DrinkRecipe Make(byte id, string name, DrinkStyle style, int abvTenths, int price) => new()
+        public static DrinkRecipe Make(byte id, string name, DrinkStyle style, int abvTenths, int price, DrinkServe serve = DrinkServe.Draught) => new()
         {
-            Id = id, Name = new FixedString32Bytes(Clean(name)), Style = style, Serve = DrinkServe.Draught,
+            Id = id, Name = new FixedString32Bytes(Clean(name)), Style = style, Serve = serve,
             AbvTenths = (byte)Mathf.Clamp(abvTenths, 1, 255), PricePence = price,
         };
 
@@ -156,7 +156,7 @@ namespace BarOwner.Bar
 
         /// <summary>"Golden Lager (lager, 4.2%)".</summary>
         public static string Describe(DrinkType id) => TryGet(id, out var r)
-            ? Loc.F("{0} ({1}, {2:0.0}%)", Name(id), StyleName(r.Style).ToLowerInvariant(), r.Abv) : Name(id);
+            ? Loc.F("{0} ({1}{2}, {3:0.0}%)", Name(id), r.Serve == DrinkServe.Bottle ? Loc.T("bottled ") : "", StyleName(r.Style).ToLowerInvariant(), r.Abv) : Name(id);
 
         public static string StyleName(DrinkStyle s) => s switch
         {
@@ -260,7 +260,28 @@ namespace BarOwner.Bar
         public static int GoingRatePence(DrinkStyle s, int abvTenths) =>
             Mathf.Max(150, Mathf.RoundToInt((StyleRatePence(s) + (abvTenths - TypicalAbv(s)) * 6f) / 10f) * 10);
 
-        public static int GoingRatePence(DrinkType id) => TryGet(id, out var r) ? GoingRatePence(r.Style, r.AbvTenths) : 0;
+        public static int GoingRatePence(DrinkType id) => TryGet(id, out var r) ? GoingRatePence(r.Style, r.AbvTenths, r.Serve) : 0;
+
+        /// <summary>A bottle (330 ml) goes for about 85% of a pint.</summary>
+        public static int GoingRatePence(DrinkStyle s, int abvTenths, DrinkServe serve) =>
+            serve == DrinkServe.Bottle ? Mathf.RoundToInt(GoingRatePence(s, abvTenths) * 0.085f) * 10 : GoingRatePence(s, abvTenths);
+
+        // ---------------------------------------------------------------- bottles (GDD M27 phase 2)
+
+        public const int CrateSize = 24;
+
+        public static bool IsBottled(DrinkType id) => TryGet(id, out var r) && r.Serve == DrinkServe.Bottle;
+
+        /// <summary>What a bottle costs the pub: three quarters of a pint's cost.</summary>
+        public static int BottleCostPence(DrinkStyle s, int abvTenths) => Mathf.RoundToInt(PintCostPence(s, abvTenths) * 0.75f);
+
+        /// <summary>A crate of 24 bottles (pence, to 50p).</summary>
+        public static int CratePricePence(DrinkStyle s, int abvTenths) => Mathf.RoundToInt(BottleCostPence(s, abvTenths) * CrateSize / 50f) * 50;
+
+        public static int CratePricePence(DrinkType id) => TryGet(id, out var r) ? CratePricePence(r.Style, r.AbvTenths) : 0;
+
+        /// <summary>Bottles of it in the fridges (synced on the pub's ledger).</summary>
+        public static int BottlesOf(DrinkType id) => Economy.PubLedger.Instance != null ? Economy.PubLedger.Instance.BottleCount(id) : 0;
 
         /// <summary>Old name: the going rate (the price customers compare yours against).</summary>
         public static int PricePence(DrinkType id) => GoingRatePence(id);
@@ -273,8 +294,10 @@ namespace BarOwner.Bar
         /// <summary>Does the pub have a tap pouring this drink (so customers will ask for it)?</summary>
         public static bool Pours(DrinkType drink)
         {
+            if (drink == DrinkType.None) return false;
+            if (IsBottled(drink)) return BarFridge.All.Count > 0 && BottlesOf(drink) > 0;
             foreach (var tap in BeerTap.All)
-                if (tap != null && tap.Drink == drink && drink != DrinkType.None) return true;
+                if (tap != null && tap.Drink == drink) return true;
             return false;
         }
 
@@ -285,6 +308,10 @@ namespace BarOwner.Bar
             into.Clear();
             foreach (var tap in BeerTap.All)
                 if (tap != null && tap.Drink != DrinkType.None && !into.Contains(tap.Drink)) into.Add(tap.Drink);
+            // Bottles in the fridge count too (if there's a fridge to get them from).
+            if (BarFridge.All.Count > 0)
+                foreach (var r in All)
+                    if (r.Serve == DrinkServe.Bottle && !r.Retired && BottlesOf(r.Type) > 0 && !into.Contains(r.Type)) into.Add(r.Type);
             return into;
         }
 
