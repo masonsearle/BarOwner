@@ -92,10 +92,12 @@ namespace BarOwner.UI
                 if (t.transform.IsChildOf(content.parent)) t.font = PubUi.Font;
             textTemplate.font = PubUi.Font;
             title.font = UiArt.Display;
-            MakeScrollable();
             var pricesLabel = _tabs[(int)Tab.Prices].GetComponentInChildren<Text>();
             if (pricesLabel != null) pricesLabel.text = Loc.T("Drinks & prices");
             Restyle();
+            // After the restyle: it lays the menu bar, dock and window out around content.parent (the screen) and
+            // sets the content's final margins, which the scrolling viewport then takes over.
+            MakeScrollable();
             PhoneScreen.Create(transform, PubUi.Font);
         }
 
