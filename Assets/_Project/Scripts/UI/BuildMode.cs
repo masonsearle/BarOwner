@@ -224,6 +224,7 @@ namespace BarOwner.UI
         }
 
         private Text _help;
+        private float _fixtureTurn;
 
         /// <summary>The key help and the Done button in the player's own keys (they can be rebound, GDD L8).</summary>
         private void RefreshKeyHints()
@@ -625,8 +626,9 @@ namespace BarOwner.UI
 
             bool free = kb.leftAltKey.isPressed || kb.rightAltKey.isPressed;
             float step = _structure ? 90f : free ? 5f : 45f;
-            if (GameInput.Pressed(GameAction.RotateLeft)) _yaw -= step;
-            if (GameInput.Pressed(GameAction.RotateRight)) _yaw += step;
+            if (GameInput.Pressed(GameAction.RotateLeft)) { _yaw -= step; _fixtureTurn -= 90f; }
+            if (GameInput.Pressed(GameAction.RotateRight)) { _yaw += step; _fixtureTurn += 90f; }
+            _fixtureTurn = Mathf.Repeat(_fixtureTurn, 360f);
             _yaw = Mathf.Repeat(_yaw, 360f);
 
             if (mouse.rightButton.wasPressedThisFrame) { CancelGhost(); return; }
@@ -662,8 +664,10 @@ namespace BarOwner.UI
                 if (host != null)
                 {
                     point = host.SlotPosition;
-                    yaw = _yaw = host.transform.eulerAngles.y;
-                    rotation = host.transform.rotation;
+                    // The till turns (Q/R, 90° steps) to face whichever way your bar needs; other fixtures follow the bar.
+                    float turn = type == FurnitureType.Till ? _fixtureTurn : 0f;
+                    rotation = host.transform.rotation * Quaternion.Euler(0f, turn, 0f);
+                    yaw = _yaw = rotation.eulerAngles.y;
                     _ghost.transform.SetPositionAndRotation(point, rotation);
                 }
                 _ghostValid = host != null;

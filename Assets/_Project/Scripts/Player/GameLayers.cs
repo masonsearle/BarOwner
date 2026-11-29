@@ -25,6 +25,8 @@ namespace BarOwner.Player
         {
             int player = Player, npc = Npc;
             if (player >= 0 && npc >= 0) Physics.IgnoreLayerCollision(player, npc, true);
+            // Players walk through each other too (bumping in a busy bar just gets you stuck).
+            if (player >= 0) Physics.IgnoreLayerCollision(player, player, true);
         }
     }
 }

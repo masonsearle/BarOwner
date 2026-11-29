@@ -161,6 +161,22 @@ namespace BarOwner.Player
         /// Dress the body in this player's character (their pick from the character screen; a fixed random one for
         /// anyone who joined with an old build that doesn't send one), find the head and chest, put the name badge on.
         /// </summary>
+        /// <summary>
+        /// Re-dressing swaps body parts (another player's real look arrives a moment after they spawn on your
+        /// screen, replacing the stand-in), so the outline shells made for the old parts go and new ones are made for
+        /// what's showing now. (Stale shells were hiding the joining player's head on the host's screen.)
+        /// </summary>
+        private void RebuildBodyOutline()
+        {
+            if (model == null || IsOwner) return;
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+                if (t.name == "Outline") { t.name = "OutlineOld"; t.gameObject.SetActive(false); Destroy(t.gameObject); }
+            var parts = new List<Renderer>();
+            foreach (var r in model.GetComponentsInChildren<Renderer>(false))
+                if (r.enabled && r.name != "Outline" && r.name != "OutlineOld") parts.Add(r);
+            PlayerOutline.AddTo(parts, outlineMaterial, Colour, bodyOutline);
+        }
+
         private void ApplyLook()
         {
             var look = _look.Value;
@@ -193,6 +209,7 @@ namespace BarOwner.Player
         {
             if (model == null || !model.HasModel || previous.Equals(current)) return;
             ApplyLook();
+            RebuildBodyOutline();
             if (IsOwner && _badgeText != null)
             {
                 int own = LayerMask.NameToLayer(GameLayers.OwnBodyName);

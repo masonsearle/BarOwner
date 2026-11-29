@@ -106,7 +106,7 @@ namespace BarOwner.Building
                     return;
                 }
                 position = host.SlotPosition;
-                rotation = host.transform.rotation;
+                rotation = FixtureRotation(type, host, yaw);
             }
             else if (!BuildRules.CanPlace(furniturePrefabs[(int)type].GetComponent<BoxCollider>(), position, rotation, null, out string reason, placement))
             {
@@ -153,6 +153,14 @@ namespace BarOwner.Building
             QueueNavRebuild();
         }
 
+        /// <summary>Fixtures face the way the bar does; the till can be turned in 90° steps (yaw is what was asked for).</summary>
+        private static Quaternion FixtureRotation(FurnitureType type, Bar.BarPiece host, float yaw)
+        {
+            if (type != FurnitureType.Till) return host.transform.rotation;
+            float turn = Mathf.Round(Mathf.DeltaAngle(host.transform.eulerAngles.y, yaw) / 90f) * 90f;
+            return host.transform.rotation * Quaternion.Euler(0f, turn, 0f);
+        }
+
         [Rpc(SendTo.Server)]
         public void RequestMoveRpc(NetworkObjectReference target, Vector3 position, float yaw)
         {
@@ -171,7 +179,7 @@ namespace BarOwner.Building
                     DayClock.Instance?.ServerAnnounce(Loc.F("Can't put that there: {0}", why), 2f);
                     return;
                 }
-                placeable.ServerMoveTo(host.SlotPosition, host.transform.rotation);
+                placeable.ServerMoveTo(host.SlotPosition, FixtureRotation(placeable.Furniture, host, yaw));
                 return;
             }
             if (!BuildRules.CanPlace(placeable.Footprint, position, rotation, obj.gameObject, out string reason, placeable.Placement))

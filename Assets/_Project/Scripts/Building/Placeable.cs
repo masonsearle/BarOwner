@@ -450,6 +450,13 @@ namespace BarOwner.Building
         {
             All.Add(this);
             Localization.Loc.TranslateTree(transform); // (boards, signs: text baked into the prefab)
+            // Stage kit and big decor stand firm: nobody knocks the jukebox or the mic stand over (build mode still
+            // moves them). Plants and rugs stay physical.
+            if (isDecor && TryGetComponent(out Decor.DecorItem item) && item.Type != Decor.DecorType.Plant && item.Type != Decor.DecorType.Rug)
+            {
+                if (TryGetComponent(out Rigidbody body)) { if (!body.isKinematic) { body.linearVelocity = Vector3.zero; body.angularVelocity = Vector3.zero; } body.isKinematic = true; }
+                if (TryGetComponent(out Interaction.Grabbable grab)) grab.enabled = false;
+            }
             _finish.OnValueChanged += ApplyFinish;
             ApplyFinish(0, _finish.Value);
             SeatsChanged?.Invoke();
