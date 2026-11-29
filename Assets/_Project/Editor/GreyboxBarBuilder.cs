@@ -749,6 +749,8 @@ namespace BarOwner.EditorTools
             if (heldDart != null) SetRef(customer, "heldDart", heldDart);
             if (heldKnife != null) SetRef(customer, "heldKnife", heldKnife);
             if (heldFork != null) SetRef(customer, "heldFork", heldFork);
+            var heldBottle = Held("Prop_Bottle");
+            if (heldBottle != null) SetRef(customer, "heldBottle", heldBottle);
             var heldCashNote = Held("Prop_CashNote");
             if (heldCashNote != null) SetRef(customer, "heldCashNote", heldCashNote);
             var heldPhone = Held("Prop_Phone");

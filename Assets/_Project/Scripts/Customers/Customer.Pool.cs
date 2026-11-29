@@ -375,11 +375,11 @@ namespace BarOwner.Customers
         /// <summary>A copy of the pint in their hand (same drink colour), stood upright where they put it down.</summary>
         private GameObject MakeGlassDownVisual()
         {
-            var copy = Instantiate(heldPint, transform);
+            var copy = Instantiate(HandDrink, transform);
             copy.name = "PintPutDown";
-            Vector3 lossy = heldPint.transform.lossyScale, parent = transform.lossyScale;
+            Vector3 lossy = HandDrink.transform.lossyScale, parent = transform.lossyScale;
             copy.transform.localScale = new Vector3(lossy.x / parent.x, lossy.y / parent.y, lossy.z / parent.z);
-            var from = heldPint.GetComponentsInChildren<Renderer>(true);
+            var from = HandDrink.GetComponentsInChildren<Renderer>(true);
             var to = copy.GetComponentsInChildren<Renderer>(true);
             var block = new MaterialPropertyBlock();
             for (int i = 0; i < from.Length && i < to.Length; i++)

@@ -66,6 +66,7 @@ namespace BarOwner.Customers
         [SerializeField] private RectTransform patienceFill;
         [SerializeField] private Image patienceImage;
         [SerializeField] private GameObject heldPint;
+        [SerializeField, Tooltip("Prop_Bottle in the hand while they drink a bottled drink.")] private GameObject heldBottle;
         [SerializeField] private Renderer heldPintRenderer;
         [SerializeField] private GameObject nameTagRoot;
         [SerializeField] private Text nameTag;
@@ -269,6 +270,7 @@ namespace BarOwner.Customers
             StyleOverheads();
             ApplyLook();
             if (model != null && heldPint != null) model.Attach(heldPint.transform); // in the hand of whichever body is shown
+            if (model != null && heldBottle != null) model.Attach(heldBottle.transform);
             if (model != null && heldCue != null) model.Attach(heldCue.transform);
             if (model != null && heldDart != null) model.Attach(heldDart.transform);
             if (model != null && heldKnife != null) model.Attach(heldKnife.transform);
@@ -701,6 +703,9 @@ namespace BarOwner.Customers
             PubLedger.Instance?.ServerRecordWalkout();
             Leave(RegularsBook.VisitOutcome.WalkedOut);
         }
+
+        /// <summary>Whatever's in their hand: the bottle for a bottled drink, otherwise the pint.</summary>
+        private GameObject HandDrink => heldBottle != null && Drinks.IsBottled(_holding.Value) ? heldBottle : heldPint;
 
         private void FinishDrink(bool closing)
         {
@@ -1657,8 +1662,11 @@ namespace BarOwner.Customers
                 patienceRoot.SetActive(_state.Value == CustomerState.Queueing || _state.Value == CustomerState.Ordering || _state.Value == CustomerState.WaitingAtTable);
 
             bool holding = _holding.Value != DrinkType.None;
-            if (heldPint != null) heldPint.SetActive(holding && !HandsBusy && !GlassPutDown); // a cue or a dart in their hand, or it's on the side
-            if (holding && heldPintRenderer != null)
+            bool bottle = holding && heldBottle != null && Drinks.IsBottled(_holding.Value);
+            bool inHand = holding && !HandsBusy && !GlassPutDown; // a cue or a dart in their hand, or it's on the side
+            if (heldPint != null && heldPint.activeSelf != (inHand && !bottle)) heldPint.SetActive(inHand && !bottle);
+            if (heldBottle != null && heldBottle.activeSelf != (inHand && bottle)) heldBottle.SetActive(inHand && bottle);
+            if (holding && !bottle && heldPintRenderer != null)
             {
                 heldPintRenderer.GetPropertyBlock(_props);
                 _props.SetColor("_BaseColor", Drinks.LiquidColour(_holding.Value));

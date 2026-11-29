@@ -65,6 +65,7 @@ namespace BarOwner.UI
 
         private void OnDestroy()
         {
+            ClearIcons();
             if (_instance == this) _instance = null;
         }
 
@@ -84,6 +85,7 @@ namespace BarOwner.UI
         {
             if (_fridge != null) _fridge.ClientSetDoor(false);
             _fridge = null;
+            ClearIcons();
             LastClosedFrame = Time.frameCount;
             _card.SetActive(false);
             Cursor.lockState = CursorLockMode.Locked;
@@ -93,6 +95,7 @@ namespace BarOwner.UI
         private void Build()
         {
             _built = true;
+            ClearIcons();
             PubUi.Clear(_list);
             var ledger = PubLedger.Instance;
             int total = ledger != null ? ledger.TotalBottles : 0;
@@ -104,18 +107,100 @@ namespace BarOwner.UI
                     if (count <= 0) continue;
                     var drink = (DrinkType)id;
                     int col = shown % 3, row = shown / 3;
-                    if (row >= 4) break;
-                    var pos = new Vector2(-232f + col * 232f, 160f - row * 105f);
-                    var b = PubUi.Btn(_list, "", pos, new Vector2(220f, 95f), new Color(0.16f, 0.2f, 0.24f, 0.95f), Cream, 20, () => Take(drink));
-                    PubUi.Img(b.transform, "Band", new Vector2(-98f, 0f), new Vector2(10f, 80f), Drinks.BandColour(drink), PubUi.RoundedSmall);
-                    PubUi.Label(b.transform, Drinks.Name(drink), new Vector2(8f, 18f), new Vector2(190f, 34f), 22, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-                    PubUi.Label(b.transform, Loc.F("{0} · {1:0.0}%  ·  x{2}", Drinks.StyleName(Drinks.StyleOf(drink)), Drinks.Abv(drink), count),
-                        new Vector2(8f, -20f), new Vector2(190f, 30f), 16, Muted, TextAnchor.MiddleLeft);
+                    if (row >= 3) break;
+                    var pos = new Vector2(-232f + col * 232f, 135f - row * 132f);
+                    var tile = new Color(0.16f, 0.2f, 0.24f, 0.95f);
+                    var b = PubUi.Btn(_list, "", pos, new Vector2(220f, 122f), tile, Cream, 20, () => Take(drink));
+                    if (!AddBottleIcon(b.transform, new Vector2(-72f, 0f), new Vector2(56f, 112f), drink, tile, shown))
+                        PubUi.Img(b.transform, "Band", new Vector2(-98f, 0f), new Vector2(10f, 100f), Drinks.BandColour(drink), PubUi.RoundedSmall);
+                    PubUi.Label(b.transform, Drinks.Name(drink), new Vector2(28f, 26f), new Vector2(150f, 50f), 21, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    PubUi.Label(b.transform, Loc.F("{0} · {1:0.0}%", Drinks.StyleName(Drinks.StyleOf(drink)), Drinks.Abv(drink)),
+                        new Vector2(28f, -14f), new Vector2(150f, 28f), 16, Muted, TextAnchor.MiddleLeft);
+                    PubUi.Label(b.transform, Loc.F("x{0} left", count), new Vector2(28f, -38f), new Vector2(150f, 26f), 16, Muted, TextAnchor.MiddleLeft);
                     shown++;
                 }
             if (shown == 0)
                 PubUi.Label(_list, Loc.T("Nothing in here. Order crates of bottled drinks on the laptop (Orders) and stock it."),
                     Vector2.zero, new Vector2(600f, 120f), 22, Muted, TextAnchor.MiddleCenter);
+        }
+
+        // ---------------------------------------------------------------- bottle pictures
+
+        private const int IconLayer = 31; // nothing else draws on this layer; the icons sit far below the pub
+        private readonly System.Collections.Generic.List<Object> _iconJunk = new();
+        private readonly System.Collections.Generic.List<Camera> _iconCams = new();
+        private int _iconFrames;
+
+        /// <summary>A picture of the fridge's bottle (its own label colour), rendered once by a little camera.</summary>
+        private bool AddBottleIcon(Transform parent, Vector2 pos, Vector2 size, DrinkType drink, Color background, int index)
+        {
+            var src = _fridge != null && _fridge.BottlePrefab != null ? _fridge.BottlePrefab.gameObject : null;
+            if (src == null) return false;
+            var root = new GameObject("FridgeIcon");
+            root.transform.position = new Vector3(index * 3f, -500f, 0f);
+            var block = new MaterialPropertyBlock();
+            var renderers = new System.Collections.Generic.List<Renderer>();
+            foreach (var mr in src.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var mf = mr.GetComponent<MeshFilter>();
+                if (mf == null || mf.sharedMesh == null) continue;
+                var go = new GameObject("Mesh", typeof(MeshFilter), typeof(MeshRenderer)) { layer = IconLayer };
+                go.transform.SetParent(root.transform, false);
+                go.transform.localPosition = src.transform.InverseTransformPoint(mr.transform.position);
+                go.transform.localRotation = Quaternion.Inverse(src.transform.rotation) * mr.transform.rotation;
+                go.transform.localScale = mr.transform.lossyScale;
+                go.GetComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                var r = go.GetComponent<MeshRenderer>();
+                r.sharedMaterials = mr.sharedMaterials;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                for (int i = 0; i < r.sharedMaterials.Length; i++)
+                {
+                    var mat = r.sharedMaterials[i];
+                    if (mat == null || !mat.name.Contains("Label")) continue;
+                    block.Clear();
+                    block.SetColor("_BaseColor", Drinks.BandColour(drink));
+                    r.SetPropertyBlock(block, i);
+                }
+                renderers.Add(r);
+            }
+            if (renderers.Count == 0) { Destroy(root); return false; }
+            root.transform.rotation = Quaternion.Euler(0f, 30f, 0f);
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+
+            var rt = new RenderTexture(128, 256, 16) { name = "FridgeIconRT" };
+            var cam = new GameObject("FridgeIconCamera").AddComponent<Camera>();
+            cam.transform.position = bounds.center + Vector3.back * 1.5f;
+            cam.transform.rotation = Quaternion.identity;
+            cam.orthographic = true;
+            cam.orthographicSize = bounds.extents.y * 1.12f;
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 3f;
+            cam.cullingMask = 1 << IconLayer;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(background.r, background.g, background.b, 1f);
+            cam.targetTexture = rt;
+            _iconCams.Add(cam);
+            _iconJunk.Add(root); _iconJunk.Add(cam.gameObject); _iconJunk.Add(rt);
+
+            var img = PubUi.Box("Bottle", parent, pos, size).gameObject.AddComponent<RawImage>();
+            img.texture = rt;
+            img.raycastTarget = false;
+            _iconFrames = 0;
+            return true;
+        }
+
+        private void ClearIcons()
+        {
+            foreach (var o in _iconJunk)
+            {
+                if (o == null) continue;
+                if (o is RenderTexture rt) { rt.Release(); }
+                Destroy(o);
+            }
+            _iconJunk.Clear();
+            _iconCams.Clear();
         }
 
         private void Take(DrinkType drink)
@@ -130,6 +215,9 @@ namespace BarOwner.UI
             if (_fridge == null) return;
             if (!_fridge.IsSpawned) { Hide(); return; }
             if (!_built && Time.time >= _showAt) { Build(); _card.SetActive(true); }
+            // The bottle pictures only need drawing once: switch their cameras off after a few frames.
+            if (_iconCams.Count > 0 && ++_iconFrames == 3)
+                foreach (var c in _iconCams) if (c != null) c.enabled = false;
 
             var cam = Camera.main;
             if (cam != null && (cam.transform.position - _fridge.transform.position).sqrMagnitude > 9f) { Hide(); return; }

@@ -23,6 +23,7 @@ namespace BarOwner.Bar
         [SerializeField, Tooltip("The bottle a player takes out (BeerBottle network prefab).")] private NetworkObject bottlePrefab;
         [SerializeField, Tooltip("Bottles shown behind the glass (switched on with the stock).")] private GameObject[] shelfBottles;
 
+        public NetworkObject BottlePrefab => bottlePrefab;
         public Vector3 StaffPoint => staffPoint != null ? staffPoint.position : transform.position + transform.forward * 0.6f;
 
         public override void OnNetworkSpawn()
