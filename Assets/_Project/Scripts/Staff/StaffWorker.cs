@@ -31,6 +31,7 @@ namespace BarOwner.Staff
             KegFetch, KegToSocket, KegToCage, CalmDown, RingUp, WalkToFridge }
 
         private Bar.BarFridge _barFridge;
+        private float _bottleTakenAt;
 
         [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
         [SerializeField, Tooltip("Where Pour_Loop wants them: this far behind the tap, facing it.")] private float pourStandBack = 0.45f;
@@ -45,6 +46,7 @@ namespace BarOwner.Staff
         [SerializeField, Tooltip("Mop in the hand while cleaning (Prop_Mop, grip at the origin).")] private GameObject heldMop;
         [SerializeField, Tooltip("Art pass 3 hand props (grip at the origin): a fag on a smoke break, the spatula at the grill, the fryer basket, a note when taking money.")]
         private GameObject heldCigarette, heldSpatula, heldFryBasket, heldCashNote;
+        [SerializeField, Tooltip("Prop_Bottle in the right hand while they pour one from the bar fridge (Pour_Bottle).")] private GameObject heldBottle;
         [SerializeField, Tooltip("A pint glass in the left hand while polishing (art pass 4).")] private GameObject heldPolishGlass;
         [SerializeField, Tooltip("Seconds a finished pint waits for someone to want it before going down the sink.")]
         private float pintShelfLife = 12f;
@@ -264,6 +266,7 @@ namespace BarOwner.Staff
                         {
                             _barFridge = Bar.BarFridge.Nearest(transform.position);
                             if (_barFridge == null || Drinks.BottlesOf(_order) <= 0) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
+                            _bottleTakenAt = 0f;
                             _task = Task.WalkToFridge;
                             SetStatus(Loc.F("Getting a bottle of {0}", Drinks.Name(_order)));
                             MoveTo(_barFridge.StaffPoint);
@@ -278,10 +281,24 @@ namespace BarOwner.Staff
                     break;
 
                 case Task.WalkToFridge:
+                    if (_bottleTakenAt > 0f)
+                    {
+                        // Crouch, grab, pour (Pour_Bottle, 1.8 s), then off with the glass.
+                        FaceTowards(_barFridge != null ? _barFridge.transform.position - transform.position : transform.forward);
+                        if (Time.time - _bottleTakenAt < 1.8f) break;
+                        _bottleTakenAt = 0f;
+                        _glassFill.Value = 1f;
+                        _carrying.Value = true;
+                        _pintReadyAt = Time.time;
+                        if (CustomerStillWaiting()) HeadToCustomerWithPint();
+                        else LookForAnotherTaker();
+                        break;
+                    }
                     if (Arrived(0.3f))
                     {
                         if (_barFridge == null || !_barFridge.ServerTakeBottle(_order)) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
                         _glassDrink.Value = _order;
+                        if (model != null && model.HasClip("Pour_Bottle")) { _bottleTakenAt = Time.time; OneShotRpc(3); break; }
                         _glassFill.Value = 1f;
                         _carrying.Value = true;
                         _pintReadyAt = Time.time;
@@ -1050,7 +1067,7 @@ namespace BarOwner.Staff
             if (carriedGlass != null) model.Attach(carriedGlass.transform);
             if (carriedPlate != null) model.Attach(carriedPlate.transform);
             if (heldMop != null) model.Attach(heldMop.transform);
-            foreach (var held in new[] { heldCigarette, heldSpatula, heldFryBasket, heldCashNote })
+            foreach (var held in new[] { heldCigarette, heldSpatula, heldFryBasket, heldCashNote, heldBottle })
                 if (held != null) model.Attach(held.transform);
             if (heldPolishGlass != null) model.AttachLeft(heldPolishGlass.transform);
         }
@@ -1066,6 +1083,7 @@ namespace BarOwner.Staff
             Show(heldSpatula, work == WorkAnim.CookGrill);
             Show(heldFryBasket, work == WorkAnim.CookFryer);
             Show(heldCashNote, takingCash);
+            Show(heldBottle, Time.time < _oneShotUntil && _oneShot == "Pour_Bottle" && Time.time > _oneShotUntil - 1.4f);
             Show(heldPolishGlass, work == WorkAnim.PolishGlass && model != null && model.HasClip("Staff_PolishGlass"));
             if (model == null) return;
             bool tray = _carryCount.Value >= 2;
@@ -1111,8 +1129,9 @@ namespace BarOwner.Staff
         [Rpc(SendTo.Everyone)]
         private void OneShotRpc(byte which)
         {
-            _oneShot = which == 2 ? "Plate_Up" : "Take_Cash";
-            _oneShotUntil = Time.time + (which == 2 ? 1.0f : 0.8f);
+            _oneShot = which == 3 ? "Pour_Bottle" : which == 2 ? "Plate_Up" : "Take_Cash";
+            _oneShotUntil = Time.time + (which == 3 ? 1.8f : which == 2 ? 1.0f : 0.8f);
+            if (which == 3) return; // (the pour has no sound of its own yet)
             Vector3 hands = transform.position + Vector3.up * 1.1f + transform.forward * 0.4f;
             if (which == 2) Sfx.At(Sfx.Plate, hands, 0.6f, 0.05f, 14f); // plate on the steel
             else Sfx.At(Sfx.CashNote, hands, 0.6f, 0.1f, 12f);

@@ -443,14 +443,15 @@ namespace BarOwner.EditorTools
                 Primitive(PrimitiveType.Cube, "Inside", root.transform, new Vector3(0f, 0.47f, 0.18f), new Vector3(0.9f, 0.74f, 0.04f), m.Metal, false);
                 Primitive(PrimitiveType.Cube, "Doors", root.transform, new Vector3(0f, 0.47f, 0.215f), new Vector3(0.92f, 0.76f, 0.02f), m.Glass, false);
                 Primitive(PrimitiveType.Cube, "Handle", root.transform, new Vector3(0f, 0.8f, 0.232f), new Vector3(0.5f, 0.02f, 0.02f), m.Brass, false);
-                var glow = Child(root, "FridgeLight", new Vector3(0f, 0.78f, 0.12f), Quaternion.identity);
-                var light = glow.gameObject.AddComponent<Light>();
-                light.type = LightType.Point;
-                light.color = new Color(0.75f, 0.88f, 1f);
-                light.intensity = 0.6f;
-                light.range = 0.9f;
-                light.shadows = LightShadows.None;
             }
+            // The cool glow spilling out of the glass (the art's strip light is emissive only).
+            var glow = Child(root, "FridgeLight", new Vector3(0f, 0.78f, 0.12f), Quaternion.identity);
+            var light = glow.gameObject.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(0.75f, 0.88f, 1f);
+            light.intensity = 0.6f;
+            light.range = 0.9f;
+            light.shadows = LightShadows.None;
             // Bottles on two shelves behind the glass (art: children named Bottle_*), shown as the fridge fills.
             if (art != null)
                 foreach (Transform t in art.GetComponentsInChildren<Transform>(true))

@@ -490,6 +490,7 @@ namespace BarOwner.EditorTools
             var heldSpatula = StaffHeld("Prop_Spatula");
             var heldFryBasket = StaffHeld("Prop_FryBasket");
             var staffCashNote = StaffHeld("Prop_CashNote");
+            var staffBottle = StaffHeld("Prop_Bottle");
             var polishGlass = StaffHeld("Prop_PintGlass"); // in the left hand while polishing (Staff_PolishGlass)
 
             var worker = root.AddComponent<StaffWorker>();
@@ -498,6 +499,7 @@ namespace BarOwner.EditorTools
             if (heldSpatula != null) SetRef(worker, "heldSpatula", heldSpatula);
             if (heldFryBasket != null) SetRef(worker, "heldFryBasket", heldFryBasket);
             if (staffCashNote != null) SetRef(worker, "heldCashNote", staffCashNote);
+            if (staffBottle != null) SetRef(worker, "heldBottle", staffBottle);
             if (polishGlass != null) SetRef(worker, "heldPolishGlass", polishGlass);
             SetRef(worker, "carriedPlate", carriedPlate);
             SetRef(worker, "carriedPlateFood", plateFood.GetComponent<Renderer>());
