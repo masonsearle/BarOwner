@@ -79,6 +79,7 @@ namespace BarOwner.Staff
         private float _nextThinkAt;
         private float _pintReadyAt;
         private float _nextRepath;
+        private bool _hasStockBottle; // a bottle out of the fridge (back in stock if the order falls through)
         private bool _hasStockGlass;  // a clean glass from the rack (it goes back to stock if the order falls through)
         private int _dirtyCount;      // empties collected from the pub, on their way to the sink
         private int _cleanCount;      // washed glasses from the drainer, on their way to the rack
@@ -261,17 +262,6 @@ namespace BarOwner.Staff
                         _carrying.Value = true;
                         _glassFill.Value = 0f;
                         _glassDrink.Value = DrinkType.None;
-                        // A bottled drink: to the fridge and pour a bottle, no tap needed.
-                        if (Drinks.IsBottled(_order))
-                        {
-                            _barFridge = Bar.BarFridge.Nearest(transform.position);
-                            if (_barFridge == null || Drinks.BottlesOf(_order) <= 0) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
-                            _bottleTakenAt = 0f;
-                            _task = Task.WalkToFridge;
-                            SetStatus(Loc.F("Getting a bottle of {0}", Drinks.Name(_order)));
-                            MoveTo(_barFridge.StaffPoint);
-                            break;
-                        }
                         _tap = TapFor(_order);
                         if (_tap == null) { SetStatus(Loc.T("Where's the tap for that?!")); DropTask(); break; }
                         _task = Task.WalkToTap;
@@ -298,6 +288,7 @@ namespace BarOwner.Staff
                     {
                         if (_barFridge == null || !_barFridge.ServerTakeBottle(_order)) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); break; }
                         _glassDrink.Value = _order;
+                        _hasStockBottle = true;
                         if (model != null && model.HasClip("Pour_Bottle")) { _bottleTakenAt = Time.time; OneShotRpc(3); break; }
                         _glassFill.Value = 1f;
                         _carrying.Value = true;
@@ -469,9 +460,7 @@ namespace BarOwner.Staff
                         FaceTowards(_customer.transform.position - transform.position);
                         _customer.ServerOrderTaken();
                         _order = _customer.WantsDrink;
-                        _task = Task.FetchGlass;
-                        SetStatus(Loc.F("One {0} for table service", Drinks.Name(_order)));
-                        MoveTo(_manager.GlassReturnPositionNear(transform.position));
+                        BeginFetch(Loc.F("One {0} for table service", Drinks.Name(_order)));
                     }
                     break;
 
@@ -534,13 +523,11 @@ namespace BarOwner.Staff
                 if (d < bestDistance) { best = c; bestDistance = d; }
             }
 
-            if (best != null && haveGlasses && _manager.TryClaimCustomer(best))
+            if (best != null && (haveGlasses || Drinks.IsBottled(best.WantsDrink)) && _manager.TryClaimCustomer(best))
             {
                 _customer = best;
                 _order = best.WantsDrink;
-                _task = Task.FetchGlass;
-                SetStatus(Loc.T("Coming, love!"));
-                MoveTo(_manager.GlassReturnPositionNear(transform.position));
+                BeginFetch(Loc.T("Coming, love!"));
                 return;
             }
 
@@ -881,7 +868,7 @@ namespace BarOwner.Staff
 
         private void HandOver()
         {
-            if (_customer.ServerServeByStaff(_order, _glassFill.Value, this)) _hasStockGlass = false; // the glass is theirs now
+            if (_customer.ServerServeByStaff(_order, _glassFill.Value, this)) { _hasStockGlass = false; _hasStockBottle = false; } // the glass is theirs now
             EmptyHands();
             SetStatus("");
             DropTask();
@@ -914,6 +901,26 @@ namespace BarOwner.Staff
             MoveTo(_manager.IdlePosition(_slot));
         }
 
+        /// <summary>Start an order: bottled drinks straight to the fridge (no glass), everything else a glass first.</summary>
+        private void BeginFetch(string status)
+        {
+            if (Drinks.IsBottled(_order))
+            {
+                _barFridge = Bar.BarFridge.Nearest(transform.position);
+                if (_barFridge == null || Drinks.BottlesOf(_order) <= 0) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); return; }
+                _bottleTakenAt = 0f;
+                _carrying.Value = false;
+                _glassFill.Value = 0f;
+                _task = Task.WalkToFridge;
+                SetStatus(Loc.F("Getting a bottle of {0}", Drinks.Name(_order)));
+                MoveTo(_barFridge.StaffPoint);
+                return;
+            }
+            _task = Task.FetchGlass;
+            SetStatus(status);
+            MoveTo(_manager.GlassReturnPositionNear(transform.position));
+        }
+
         /// <summary>Whatever glass we're holding goes back into the stock (poured-in = needs washing).</summary>
         private void ReturnGlassToStock()
         {
@@ -923,6 +930,8 @@ namespace BarOwner.Staff
                 if (_glassFill.Value > 0.01f) sink?.ServerAddDirty();
                 else sink?.ServerAddClean();
             }
+            if (_hasStockBottle) Economy.PubLedger.Instance?.ServerAddBottles(_glassDrink.Value, 1); // back in the fridge
+            _hasStockBottle = false;
             for (int i = 0; i < _dirtyCount; i++) sink?.ServerAddDirty();
             for (int i = 0; i < _cleanCount; i++) sink?.ServerAddClean();
             _hasStockGlass = false;
@@ -1083,7 +1092,8 @@ namespace BarOwner.Staff
             Show(heldSpatula, work == WorkAnim.CookGrill);
             Show(heldFryBasket, work == WorkAnim.CookFryer);
             Show(heldCashNote, takingCash);
-            Show(heldBottle, Time.time < _oneShotUntil && _oneShot == "Pour_Bottle" && Time.time > _oneShotUntil - 1.4f);
+            Show(heldBottle, Time.time < _oneShotUntil && _oneShot == "Pour_Bottle" && Time.time > _oneShotUntil - 1.4f
+                             || _carrying.Value && _carryCount.Value < 2 && Drinks.IsBottled(_glassDrink.Value));
             Show(heldPolishGlass, work == WorkAnim.PolishGlass && model != null && model.HasClip("Staff_PolishGlass"));
             if (model == null) return;
             bool tray = _carryCount.Value >= 2;
@@ -1145,7 +1155,7 @@ namespace BarOwner.Staff
             if (trayGlasses != null)
                 for (int i = 0; i < trayGlasses.Length; i++)
                     if (trayGlasses[i] != null) trayGlasses[i].SetActive(tray && i < count);
-            if (carriedGlass != null) carriedGlass.SetActive(_carrying.Value && !tray);
+            if (carriedGlass != null) carriedGlass.SetActive(_carrying.Value && !tray && !Drinks.IsBottled(_glassDrink.Value));
             if (carriedLiquid == null) return;
 
             float fill = _glassFill.Value;

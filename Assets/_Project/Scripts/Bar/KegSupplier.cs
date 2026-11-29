@@ -17,6 +17,7 @@ namespace BarOwner.Bar
         public static KegSupplier Instance { get; private set; }
 
         [SerializeField] private NetworkObject kegPrefab;
+        [SerializeField, Tooltip("A crate of bottles (BottleCrate network prefab); bottled drinks come in these.")] private NetworkObject cratePrefab;
         [SerializeField] private Transform deliveryPoint;
         [SerializeField, Tooltip("Real seconds from order to delivery.")] private float deliverySeconds = 30f;
         [SerializeField] private int emptyKegDepositPence = 500;
@@ -27,6 +28,7 @@ namespace BarOwner.Bar
 
         public int PendingDeliveries => _pendingCount.Value;
         public int EmptyKegDepositPence => emptyKegDepositPence;
+        public float DeliverySeconds => deliverySeconds;
 
         /// <summary>Price of a full keg in pence: set by the drink's style and strength (Drinks.KegPricePence).</summary>
         public static int KegPricePence(DrinkType drink) => Drinks.KegPricePence(drink);
@@ -66,7 +68,7 @@ namespace BarOwner.Bar
             DayClock.Instance?.ServerAnnounce(Loc.F("Ordered a {0} keg. Delivery in {1:0}s", Drinks.Name(drink), deliverySeconds), 2.5f);
         }
 
-        /// <summary>SERVER: a keg is on its way (already paid for).</summary>
+        /// <summary>SERVER: a keg (or, for a bottled drink, a crate) is on its way (already paid for).</summary>
         public void ServerQueueDelivery(DrinkType drink, float inSeconds)
         {
             if (!IsServer) return;
@@ -94,6 +96,18 @@ namespace BarOwner.Bar
             return keg;
         }
 
+        /// <summary>SERVER: spawn a loose crate of bottles (deliveries).</summary>
+        public BottleCrate ServerSpawnCrate(DrinkType drink, int bottles, Vector3 position, Quaternion rotation)
+        {
+            if (!IsServer || cratePrefab == null) return null;
+            NetworkObject crateObject = Instantiate(cratePrefab, position, rotation);
+            crateObject.DontDestroyWithOwner = true;
+            crateObject.Spawn();
+            var crate = crateObject.GetComponent<BottleCrate>();
+            crate.ServerSetContents(drink, bottles);
+            return crate;
+        }
+
         private void Update()
         {
             if (!IsServer || _pending.Count == 0) return;
@@ -114,6 +128,12 @@ namespace BarOwner.Bar
             Vector3 offset = new((_dropIndex % 3 - 1) * 0.55f, 0.1f * (_dropIndex / 3 % 3), (_dropIndex / 3 % 2) * 0.55f);
             _dropIndex++;
 
+            if (Drinks.IsBottled(drink))
+            {
+                ServerSpawnCrate(drink, Drinks.CrateSize, basePos + offset, Quaternion.identity);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Brewery delivery! A crate of {0} is out front: carry it to a bar fridge.", Drinks.Name(drink)), 3f);
+                return;
+            }
             ServerSpawnKeg(drink, Keg.Capacity, basePos + offset, Quaternion.identity);
             DayClock.Instance?.ServerAnnounce(Loc.F("Brewery delivery! A {0} keg is out front.", Drinks.Name(drink)), 3f);
         }

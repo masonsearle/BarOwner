@@ -217,8 +217,10 @@ namespace BarOwner.Economy
                 return;
             }
             ServerRecordKegPurchase(price);
-            ServerAddBottles(id, Drinks.CrateSize);
-            DayClock.Instance?.ServerAnnounce(Loc.F("A crate of {0} is in the fridge ({1} bottles).", Drinks.Name(id), BottleCount(id)), 2.5f);
+            var supplier = KegSupplier.Instance;
+            if (supplier == null) { ServerAddBottles(id, Drinks.CrateSize); return; }
+            supplier.ServerQueueDelivery(id, supplier.DeliverySeconds);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Ordered a crate of {0}. Delivery out front in {1:0}s", Drinks.Name(id), supplier.DeliverySeconds), 2.5f);
         }
 
         /// <summary>Any client: rename a drink (the pump clips, menus and customers follow).</summary>

@@ -66,6 +66,8 @@ namespace BarOwner.EditorTools
             PrepareArtMaterials(mats);
             GameObject playerPrefab = BuildPlayerPrefab(mats);
             GameObject glassPrefab = BuildGlassPrefab(mats);
+            _bottlePrefab = BuildBottlePrefab(mats);
+            _cratePrefab = BuildCratePrefab(mats);
             GameObject customerPrefab = BuildCustomerPrefab(mats);
             GameObject kegPrefab = BuildKegPrefab(mats);
             GameObject staffPrefab = BuildStaffPrefab(mats);
@@ -75,7 +77,7 @@ namespace BarOwner.EditorTools
             _spillPrefab = BuildSpillPrefab(mats);
             _performerPrefab = BuildPerformerPrefab(mats);
             NetworkPrefabsList prefabList = GetOrCreatePrefabList();
-            foreach (var prefab in new[] { playerPrefab, glassPrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab, foodPrefab, _performerPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
+            foreach (var prefab in new[] { playerPrefab, glassPrefab, _bottlePrefab, _cratePrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab, foodPrefab, _performerPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
             {
                 if (prefab == null || prefabList.Contains(prefab)) continue;
                 prefabList.Add(new NetworkPrefab { Prefab = prefab });
@@ -197,6 +199,58 @@ namespace BarOwner.EditorTools
         // ------------------------------------------------------------------ room
 
         // ------------------------------------------------------------------ M2: pint glass, taps, rack, till, customer
+
+        private const string BottlePrefabPath = PrefabDir + "/BeerBottle.prefab";
+        private static GameObject _bottlePrefab;
+
+        /// <summary>A bottle out of the bar fridge (Prop_Bottle art, origin at its centre; a block if the art's missing).</summary>
+        private static GameObject BuildBottlePrefab(Palette m)
+        {
+            var root = new GameObject("BeerBottle");
+            Renderer label = null;
+            var art = ArtProp(root.transform, "Prop_Bottle", Vector3.zero);
+            if (art != null)
+            {
+                foreach (var r in art.GetComponentsInChildren<Renderer>())
+                    foreach (var mat in r.sharedMaterials)
+                        if (label == null && mat != null && mat.name.Contains("Label")) label = r;
+            }
+            else
+            {
+                var body = Primitive(PrimitiveType.Cylinder, "Bottle", root.transform, Vector3.zero, new Vector3(0.06f, 0.11f, 0.06f), m.Brass, false);
+                Primitive(PrimitiveType.Cylinder, "Neck", root.transform, new Vector3(0f, 0.14f, 0f), new Vector3(0.025f, 0.03f, 0.025f), m.Brass, false);
+                label = body.GetComponent<Renderer>();
+            }
+            var capsule = root.AddComponent<CapsuleCollider>();
+            capsule.direction = 1;
+            capsule.radius = 0.032f;
+            capsule.height = 0.22f;
+            AddNetworkPhysics(root, 0.45f, "Bottle");
+            var bottle = root.AddComponent<BeerBottle>();
+            if (label != null) SetRef(bottle, "labelRenderer", label);
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, BottlePrefabPath);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        private const string CratePrefabPath = PrefabDir + "/BottleCrate.prefab";
+        private static GameObject _cratePrefab;
+
+        /// <summary>A crate of 24 bottles (Prop_BottleCrate, origin on the floor; a block if the art's missing).</summary>
+        private static GameObject BuildCratePrefab(Palette m)
+        {
+            var root = new GameObject("BottleCrate");
+            if (ArtProp(root.transform, "Prop_BottleCrate", Vector3.zero) == null)
+                Primitive(PrimitiveType.Cube, "Crate", root.transform, new Vector3(0f, 0.135f, 0f), new Vector3(0.4f, 0.27f, 0.3f), m.Wood, false);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0.135f, 0f);
+            box.size = new Vector3(0.4f, 0.27f, 0.3f);
+            AddNetworkPhysics(root, 9f, "Crate of bottles");
+            root.AddComponent<BottleCrate>();
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, CratePrefabPath);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
 
         private static GameObject BuildGlassPrefab(Palette m)
         {

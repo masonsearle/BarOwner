@@ -704,7 +704,7 @@ namespace BarOwner.Customers
 
         private void FinishDrink(bool closing)
         {
-            _director.ServerSpawnEmptyGlass(_glassDropPoint);
+            if (!Drinks.IsBottled(_holding.Value)) _director.ServerSpawnEmptyGlass(_glassDropPoint); // bottles go in the recycling
             DrinkType had = _holding.Value;
             _holding.Value = DrinkType.None;
             _drinksHad++;
@@ -941,8 +941,8 @@ namespace BarOwner.Customers
             EndActivity(goBackToSeat: false);
             if (_holding.Value != DrinkType.None)
             {
-                // Leaving mid-pint: they put the glass down where they are.
-                _director.ServerSpawnEmptyGlass(transform.position + transform.forward * 0.35f + Vector3.up * 0.1f);
+                // Leaving mid-pint: they put the glass down where they are (a bottle just goes with them).
+                if (!Drinks.IsBottled(_holding.Value)) _director.ServerSpawnEmptyGlass(transform.position + transform.forward * 0.35f + Vector3.up * 0.1f);
                 _holding.Value = DrinkType.None;
             }
             _mingleTarget = null;
@@ -1251,6 +1251,8 @@ namespace BarOwner.Customers
 
             var glass = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
             if (glass != null) return $"Serve {glass.Describe()}";
+            var heldBottle = interactor.Held != null ? interactor.Held.GetComponent<BeerBottle>() : null;
+            if (heldBottle != null) return Loc.F("Serve {0}", heldBottle.Describe());
             if (IsSloshed) return Loc.T("Cut them off (they've had enough)");
             return null;
         }
@@ -1260,7 +1262,9 @@ namespace BarOwner.Customers
             if (_state.Value == CustomerState.CausingTrouble) { ChuckOutRpc(); return; }
             if (InteractFood(interactor)) return;
             var glass = interactor.Held != null ? interactor.Held.GetComponent<PintGlass>() : null;
+            var bottle = interactor.Held != null ? interactor.Held.GetComponent<BeerBottle>() : null;
             if (glass != null) ServeRpc(glass.NetworkObject);
+            else if (bottle != null) ServeBottleRpc(bottle.NetworkObject);
             else if (IsSloshed) CutOffRpc();
         }
 
@@ -1312,6 +1316,23 @@ namespace BarOwner.Customers
             float fill = glass.Fill;
             glassObject.Despawn(); // it's theirs now; the empty comes back later
             ServerCompleteServe(wanted, fill, null, rpcParams.Receive.SenderClientId);
+        }
+
+        [Rpc(SendTo.Server)]
+        private void ServeBottleRpc(NetworkObjectReference bottleRef, RpcParams rpcParams = default)
+        {
+            if (!WantsServing || !bottleRef.TryGet(out NetworkObject obj) || !obj.TryGetComponent(out BeerBottle bottle)) return;
+            if (bottle.Grabbable.HolderId != rpcParams.Receive.SenderClientId) return;
+            if (Vector3.Distance(bottle.transform.position, transform.position) > serveRange) return;
+            DrinkType wanted = _wants.Value;
+            if (bottle.Drink != wanted)
+            {
+                _patience.Value = Mathf.Max(0.05f, _patience.Value - refusePenalty);
+                ReactRpc(Loc.F("I asked for {0}!", Drinks.Name(wanted)));
+                return;
+            }
+            obj.Despawn(); // theirs now (the empty goes in the recycling, no glass to wash)
+            ServerCompleteServe(wanted, 1f, null, rpcParams.Receive.SenderClientId);
         }
 
         /// <summary>SERVER: a member of staff hands over a pint they poured.</summary>

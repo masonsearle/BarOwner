@@ -476,6 +476,7 @@ namespace BarOwner.EditorTools
             var fridge = root.AddComponent<BarFridge>();
             var fso = new SerializedObject(fridge);
             fso.FindProperty("staffPoint").objectReferenceValue = staffPoint;
+            if (_bottlePrefab != null) fso.FindProperty("bottlePrefab").objectReferenceValue = _bottlePrefab.GetComponent<NetworkObject>();
             var list = fso.FindProperty("shelfBottles");
             list.arraySize = bottles.Count;
             for (int i = 0; i < bottles.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = bottles[i];
