@@ -233,6 +233,7 @@ namespace BarOwner.Staff
                     _ => WorkAnim.None,
                 };
                 if (_work.Value != (byte)work) _work.Value = (byte)work;
+                FaceStationWhileCooking();
             }
             if (!IsServer || !IsSpawned || _manager == null) return;
             ServerPourPosition();

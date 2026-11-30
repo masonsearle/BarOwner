@@ -120,10 +120,31 @@ namespace BarOwner.Staff
         /// <summary>A chef stood at a station with their food on it: tending it (not just standing there).</summary>
         private WorkAnim ChefWatchAnim()
         {
+            var s = TendingStation();
+            return s != null ? CookAnim(s) : WorkAnim.None;
+        }
+
+        /// <summary>The station this chef is stood at with their food on it, if any.</summary>
+        private CookingStation TendingStation()
+        {
             foreach (var s in CookingStation.All)
                 if (s != null && s.IsSpawned && s.Cook == this && s.Dish != DishType.None && HorizontalDistance(s.StandPosition) < 1.0f)
-                    return CookAnim(s);
-            return WorkAnim.None;
+                    return s;
+            return null;
+        }
+
+        /// <summary>SERVER, every frame: a chef working a station faces it square on (the clips are made facing the counter).</summary>
+        private void FaceStationWhileCooking()
+        {
+            if (_role.Value != StaffRole.Chef) return;
+            var s = _task is Task.ChefToStation or Task.ChefTakeOut ? _station : _task == Task.None ? TendingStation() : null;
+            if (s == null || HorizontalDistance(s.StandPosition) > 1.0f) return;
+            Vector3 dir = s.transform.position - s.StandPosition;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.001f) dir = s.transform.position - transform.position;
+            // Stood at it: stop the agent steering (it would turn them back along their path) and square up.
+            if (_agent != null && _agent.enabled && _agent.isOnNavMesh && _agent.hasPath && _agent.remainingDistance < 0.5f) _agent.ResetPath();
+            FaceTowards(dir);
         }
 
         private CookingStation NearestFreeStation(StationKind kind)

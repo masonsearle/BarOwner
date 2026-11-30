@@ -396,13 +396,13 @@ namespace BarOwner.Customers
             // Their pint, put down while they play.
             bool down = GlassPutDown && _holding.Value != DrinkType.None;
             if (down && _glassDownVisual == null && heldPint != null) _glassDownVisual = MakeGlassDownVisual();
+            if (!down && _glassDownVisual != null) { Destroy(_glassDownVisual); _glassDownVisual = null; } // next one may be a bottle
             if (_glassDownVisual != null)
             {
                 if (_glassDownVisual.activeSelf != down) _glassDownVisual.SetActive(down);
                 if (down) _glassDownVisual.transform.SetPositionAndRotation(_glassDown.Value, Quaternion.Euler(0f, _seed.Value % 360, 0f));
             }
-            bool inHand = _holding.Value != DrinkType.None && !HandsBusy && !GlassPutDown;
-            if (heldPint != null && heldPint.activeSelf != inHand) heldPint.SetActive(inHand);
+            // (The pint / bottle in the hand itself is switched in Customer's visuals.)
 
             // The cue's in their hand while they wait; lining up and striking, the table's cue lies along the shot
             // instead (PoolTable.UpdateNpcCue), so it's on the line whatever the clip does with the hands.
