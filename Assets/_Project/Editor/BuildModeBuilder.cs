@@ -884,7 +884,7 @@ namespace BarOwner.EditorTools
 
         /// <summary>The build manager (server), the overhead camera and the floor grid.</summary>
         private static void BuildBuildSystem(Palette m, IEnumerable<BuildManager.FurnitureSave> defaultLayout,
-            IEnumerable<BuildManager.FurnitureSave> classicLayout)
+            IEnumerable<BuildManager.FurnitureSave> classicLayout, IEnumerable<BuildManager.FurnitureSave> starterLayout = null)
         {
             var go = new GameObject("BuildManager");
             go.AddComponent<NetworkObject>();
@@ -906,6 +906,7 @@ namespace BarOwner.EditorTools
             }
             WriteLayout("defaultLayout", defaultLayout);
             WriteLayout("classicLayout", classicLayout);
+            if (starterLayout != null) WriteLayout("starterLayout", starterLayout);
             so.ApplyModifiedPropertiesWithoutUndo();
 
             var camGo = new GameObject("BuildCamera");

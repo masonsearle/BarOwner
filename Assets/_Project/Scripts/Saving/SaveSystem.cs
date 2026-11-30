@@ -126,11 +126,11 @@ namespace BarOwner.Saving
         }
 
         /// <summary>Start a brand-new pub in this slot (overwrites anything there).</summary>
-        public static void CreateSlot(int slot, string name, bool skipTutorial = false)
+        public static void CreateSlot(int slot, string name, bool skipTutorial = false, bool emptyPub = false)
         {
             var data = new SaveData
             {
-                version = Version, fresh = true, day = 1, name = CleanName(name, slot), unlockAll = skipTutorial,
+                version = Version, fresh = true, day = 1, name = CleanName(name, slot), unlockAll = skipTutorial, emptyPub = emptyPub,
                 created = DateTime.Now.ToString("o"), lastPlayed = DateTime.Now.ToString("o"),
             };
             File.WriteAllText(SlotPath(slot), JsonUtility.ToJson(data, true));
@@ -323,6 +323,7 @@ namespace BarOwner.Saving
             DayClock.Instance?.ServerSetProgress(data.unlockAll || (!data.fresh && data.version < 3), data.milestones);
             if (data.fresh)
             {
+                if (!data.emptyPub) BuildManager.Instance?.ServerPlaceStarterBar();
                 // A brand-new pub: nothing to load yet (the first save happens at the end of day 1).
                 // (A tutorial pub gets the guide's welcome instead.)
                 if (data.unlockAll) DayClock.Instance?.ServerAnnounce(Loc.F("Welcome to {0}! Day 1", _name), 4f);
@@ -432,6 +433,7 @@ namespace BarOwner.Saving
             public PubRecord record;    // lifetime numbers and pub goals done
             public string name;
             public bool fresh;          // just created: no pub state saved yet
+            public bool emptyPub;       // started with no bar ("build it all yourself")
             public string created;      // ISO 8601
             public string lastPlayed;   // ISO 8601
             public double playSeconds;

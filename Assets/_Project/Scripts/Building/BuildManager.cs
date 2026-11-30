@@ -25,6 +25,9 @@ namespace BarOwner.Building
         private FurnitureSave[] defaultLayout;
         [SerializeField, Tooltip("The old ready-made bar: saves from before the bar was placeable get it from here.")]
         private FurnitureSave[] classicLayout;
+        [SerializeField, Tooltip("A new pub's starter bar: 3 counters, a back bar, lager tap, till, rack, sink, a table and stools.")]
+        private FurnitureSave[] starterLayout;
+        private bool _defaultsDone, _starterPending;
         [SerializeField, Tooltip("Share of the price you get back when selling.")] private float sellBack = 0.5f;
 
         [Serializable]
@@ -63,7 +66,24 @@ namespace BarOwner.Building
             if (_layoutLoaded) yield break;
             _layoutLoaded = true;
             foreach (var f in defaultLayout ?? Array.Empty<FurnitureSave>()) SpawnFurniture((FurnitureType)f.type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
+            _defaultsDone = true;
+            if (_starterPending) SpawnStarter();
             QueueNavRebuild();
+        }
+
+        /// <summary>SERVER (a brand-new pub, unless "empty pub" was picked): put the starter bar in, free.</summary>
+        public void ServerPlaceStarterBar()
+        {
+            if (!IsServer) return;
+            _starterPending = true;
+            if (_defaultsDone) { SpawnStarter(); QueueNavRebuild(); }
+        }
+
+        private void SpawnStarter()
+        {
+            _starterPending = false;
+            foreach (var f in starterLayout ?? Array.Empty<FurnitureSave>())
+                SpawnFurniture((FurnitureType)f.type, f.position, Quaternion.Euler(0f, f.yaw, 0f));
         }
 
         private void Update()

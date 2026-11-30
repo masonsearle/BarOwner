@@ -161,7 +161,7 @@ namespace BarOwner.EditorTools
             // through to rooms you build) and the office desk. The bar, tables, toilets... are up to you.
             var defaults = new List<BuildManager.FurnitureSave>(BarRoomEastWall()) { OfficeDesk() };
             // No boards: you put them up yourself before the first night (the first of each is free).
-            BuildBuildSystem(m, defaults, BarDefaults());
+            BuildBuildSystem(m, defaults, BarDefaults(), StarterBar());
 
             Prop(furniture, "rugDoormat", new Vector3(-5f, 0.005f, -5.4f), 0f, new Vector3(1.2f, 0.02f, 0.7f), m.Dark, collider: false);
         }
@@ -397,6 +397,29 @@ namespace BarOwner.EditorTools
         /// The starting bar, as placeable pieces: five counters with a return at the west end (customers on
         /// the south side), a back bar against the north wall, three taps, the till, a glass rack and a sink.
         /// </summary>
+        /// <summary>
+        /// A new pub's starter bar (tutorial or not, unless "empty pub"): three counters (customers on the south
+        /// side), one back bar behind, the lager tap and till on the counters, a glass rack and the sink, and a
+        /// table with two stools out front. All normal placeables: move them, sell them, build on.
+        /// </summary>
+        private static IEnumerable<BuildManager.FurnitureSave> StarterBar()
+        {
+            BuildManager.FurnitureSave F(FurnitureType t, Vector3 p, float yaw) => new() { type = (int)t, position = p, yaw = yaw };
+            const float counterTop = 1.11f, backTop = 0.93f;
+            var list = new List<BuildManager.FurnitureSave>();
+            foreach (float x in new[] { -5.5f, -4.5f, -3.5f })
+                list.Add(F(FurnitureType.BarCounter, new Vector3(x, 0f, 1.2f), 180f));
+            list.Add(F(FurnitureType.BackBar, new Vector3(-5.5f, 0f, 2.67f), 180f));
+            list.Add(F(FurnitureType.TapLager, new Vector3(-5.5f, counterTop, 1.2f), 180f));
+            list.Add(F(FurnitureType.GlassRack, new Vector3(-4.5f, counterTop, 1.2f), 180f));
+            list.Add(F(FurnitureType.Till, new Vector3(-3.5f, counterTop, 1.2f), 180f));
+            list.Add(F(FurnitureType.GlassSink, new Vector3(-5.5f, backTop, 2.67f), 180f));
+            list.Add(F(FurnitureType.Table, new Vector3(-4.5f, 0f, -2.5f), 0f));
+            list.Add(F(FurnitureType.Stool, new Vector3(-5.3f, 0f, -2.5f), 90f));
+            list.Add(F(FurnitureType.Stool, new Vector3(-3.7f, 0f, -2.5f), 270f));
+            return list;
+        }
+
         private static IEnumerable<BuildManager.FurnitureSave> BarDefaults()
         {
             BuildManager.FurnitureSave F(FurnitureType t, Vector3 p, float yaw) => new() { type = (int)t, position = p, yaw = yaw };

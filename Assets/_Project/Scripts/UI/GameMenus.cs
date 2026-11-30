@@ -73,7 +73,7 @@ namespace BarOwner.UI
         private bool _settingsFromPause;
         private bool _leaving;
         private Button _characterButton, _saveButton;
-        private Toggle _skipTutorial, _tipsToggle;
+        private Toggle _skipTutorial, _tipsToggle, _emptyPub;
         private Button _languageButton;
         private RectTransform _netPill;
         private CharacterCreator _creator;
@@ -220,6 +220,16 @@ namespace BarOwner.UI
             var skipLabel = _skipTutorial.GetComponentInChildren<Text>(true);
             skipLabel.text = Loc.T("New pub: skip the tutorial");
             skipLabel.fontSize = 19;
+
+            // New pubs start with a small working bar; this starts with an empty room instead.
+            _emptyPub = Instantiate(_skipTutorial, _skipTutorial.transform.parent);
+            _emptyPub.name = "EmptyPubToggle";
+            _emptyPub.onValueChanged.RemoveAllListeners();
+            _emptyPub.SetIsOnWithoutNotify(false);
+            var ert = (RectTransform)_emptyPub.transform;
+            ert.anchoredPosition = srt.anchoredPosition + new Vector2(0f, -32f);
+            ert.sizeDelta = new Vector2(380f, 30f);
+            _emptyPub.GetComponentInChildren<Text>(true).text = Loc.T("Empty pub: build it all yourself");
 
             // Settings: turn the guide (objectives, unlock cards, tips) off and on.
             _tipsToggle = Instantiate(fullscreenToggle, fullscreenToggle.transform.parent);
@@ -522,7 +532,7 @@ namespace BarOwner.UI
         private async Task PlaySlot(int slot)
         {
             SaveSystem.CurrentSlot = slot;
-            if (!SaveSystem.SlotExists(slot)) SaveSystem.CreateSlot(slot, slotNames[slot].text, _skipTutorial != null && _skipTutorial.isOn);
+            if (!SaveSystem.SlotExists(slot)) SaveSystem.CreateSlot(slot, slotNames[slot].text, _skipTutorial != null && _skipTutorial.isOn, _emptyPub != null && _emptyPub.isOn);
             RefreshSlots();
             await StartGame();
         }

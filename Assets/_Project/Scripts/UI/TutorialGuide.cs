@@ -86,6 +86,7 @@ namespace BarOwner.UI
         private float _nextTick;
         private int _lastDay = -1;
         private bool _introShown;
+        private float _lookRoundUntil = 15f;
         private bool _goalsDoneAnnounced;
         private float _hideCardAt = -1f;
         private readonly Queue<(string title, string body, string button)> _modals = new();
@@ -118,6 +119,13 @@ namespace BarOwner.UI
 
         // ================================================================ the tutorial
 
+        private static bool BrewedOwn()
+        {
+            int own = 0;
+            foreach (var r in Drinks.All) if (r.Serve != DrinkServe.Mixed) own++;
+            return own > Drinks.Lines;
+        }
+
         private void BuildSteps()
         {
             Func<FurnitureType, bool> counters = t => t == FurnitureType.BarCounter;
@@ -127,6 +135,15 @@ namespace BarOwner.UI
 
             _dayOne = new List<Step>
             {
+                new()
+                {
+                    Title = Loc.T("Have a look round"),
+                    Body = () => Placeable.Count(FurnitureType.BarCounter) > 0
+                        ? Loc.T("This is your pub. The bar's set up: a <b>lager tap</b>, the <b>till</b>, a <b>glass rack</b> and a <b>sink</b>. Have a wander.")
+                        : Loc.T("This is your pub: an empty room for now. Have a wander, then we'll build a bar."),
+                    Done = () => Time.time > _lookRoundUntil || Reached(Milestone.CellarVisited),
+                    BeforeOpening = true,
+                },
                 new()
                 {
                     Title = Loc.T("Build the bar"),
@@ -173,25 +190,10 @@ namespace BarOwner.UI
                 },
                 new()
                 {
-                    Title = Loc.T("Back on your feet"),
-                    Body = () => Loc.T("That'll do for tonight: you can come back and build more whenever you're closed. Press [B] to leave build mode."),
-                    Done = () => !BuildMode.IsActive,
-                    BeforeOpening = true,
-                },
-                new()
-                {
                     Title = Loc.T("Check the cellar"),
                     Body = () => Loc.T("Your beer's in the cellar, through the staff door and down the stairs. The kegs are already plugged in: go and have a look at the lager line."),
                     Done = () => Reached(Milestone.CellarVisited),
                     Target = () => Pos(_lagerSocket),
-                    BeforeOpening = true,
-                },
-                new()
-                {
-                    Title = Loc.T("Meet the laptop"),
-                    Body = () => Loc.T("The laptop on the office desk runs the pub: order kegs and glasses, set your prices, and later hire staff. Look at it and press [E]. ([Tab] closes it.)"),
-                    Done = () => Reached(Milestone.LaptopOpened),
-                    Target = () => Pos(_laptop),
                     BeforeOpening = true,
                 },
                 new()
@@ -238,7 +240,10 @@ namespace BarOwner.UI
                     new Check { Label = Loc.T("Build a toilet cubicle"), Done = () => Placeable.Any(FurnitureType.ToiletCubicle), Tab = "FitOut", Items = t => t == FurnitureType.ToiletCubicle },
                     new Check { Label = Loc.T("And a hand basin"), Done = () => Placeable.Any(FurnitureType.HandBasin), Tab = "FitOut", Items = t => t == FurnitureType.HandBasin },
                     new Check { Label = Loc.T("Add a second tap (line 2 or 3)"), Done = () => Placeable.Any(FurnitureType.TapBitter) || Placeable.Any(FurnitureType.TapCider), Tab = "Bar", Items = t => t == FurnitureType.TapBitter || t == FurnitureType.TapCider },
-                    new Check { Label = Loc.T("Brew your own drink (laptop: Drinks & prices)"), Done = () => Drinks.All.Count > Drinks.Lines },
+                    new Check { Label = Loc.T("Make it yours: build mode [B] (while closed)"), Done = () => BuildMode.EverOpened || Placeable.Count(FurnitureType.BarCounter) > 3, Tab = "Bar", Items = t => t == FurnitureType.BarCounter },
+                    new Check { Label = Loc.T("More seats: four chairs or stools"), Done = () => Placeable.Count(FurnitureType.Chair) + Placeable.Count(FurnitureType.Stool) >= 4, Tab = "Furniture", Items = t => t == FurnitureType.Chair || t == FurnitureType.Stool },
+                    new Check { Label = Loc.T("Open the laptop in the office [E]: orders, prices, staff"), Done = () => Reached(Milestone.LaptopOpened) },
+                    new Check { Label = Loc.T("Brew your own drink (laptop: Drinks & prices)"), Done = BrewedOwn },
                     new Check { Label = Loc.T("Make it cosy: a bit of decor"), Done = AnyDecorOut, Tab = "Decor", Items = FurnitureCatalog.IsWallDecor },
                 },
                 [3] = new[]
@@ -482,10 +487,10 @@ namespace BarOwner.UI
                 if (firstWeek && day == 1 && !Reached(Milestone.Opened) && !_introShown)
                 {
                     _introShown = true;
+                    _lookRoundUntil = Time.time + 15f;
                     _modals.Enqueue((Loc.T("Welcome to your pub"),
-                        Loc.T("It's yours: an empty room, a cellar full of beer and £2,000 in the till. Tonight's your opening night.\n\n") +
-                        Loc.T("This first week the pub opens up a bit more every morning: bitter and cider, toilets, staff, games, theme nights, food and more. ") +
-                        Loc.T("Tonight it's just you, a bar and some lager. The guide on the left takes you through it.\n\n") +
+                        Loc.T("Tonight's your opening night: a bar, a cellar of lager and £2,000 in the till. Each morning this week something new opens up.\n\n") +
+                        Loc.T("The guide on the left takes you through it.\n\n") +
                         Loc.T("<size=19><color=#c9b9a0>[F1] hides the guide · Settings turns it off</color></size>"), Loc.T("Let's go")));
                 }
                 else if (firstWeek && day >= 2 && day <= Progression.LastUnlockDay && !GoalsDone(day))

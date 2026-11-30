@@ -60,6 +60,8 @@ namespace BarOwner.UI
         [SerializeField] private Vector2 siteMax = new(17f, 15f);
 
         public static bool IsActive => _instance != null && _instance._active;
+        /// <summary>Has this player been in build mode this session (the day 2 "make it yours" goal)?</summary>
+        public static bool EverOpened { get; private set; }
         /// <summary>The camera build mode looks through (null when not building).</summary>
         public static Camera ActiveCamera => IsActive ? _instance.buildCamera : null;
 
@@ -308,6 +310,7 @@ namespace BarOwner.UI
             if (BuildManager.Instance == null || buildCamera == null) return;
 
             _active = true;
+            EverOpened = true;
             _playerCamera = PlayerMotor.LocalPlayer.GetComponentInChildren<Camera>();
             if (_playerCamera != null) _playerCamera.enabled = false;
             buildCamera.cullingMask &= ~(1 << hiddenLayer);
