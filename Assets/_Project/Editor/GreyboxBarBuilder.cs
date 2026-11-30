@@ -105,6 +105,7 @@ namespace BarOwner.EditorTools
 
             AddSceneToBuildSettings(ScenePath);
             AssetDatabase.SaveAssets();
+            ThumbnailBuilder.BuildAll(); // build-mode pictures of every placeable
 
             Debug.Log("[BarOwner] Pub built. Press Play and use the main menu.");
         }

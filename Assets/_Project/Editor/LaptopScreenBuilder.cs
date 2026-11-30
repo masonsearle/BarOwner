@@ -76,6 +76,20 @@ namespace BarOwner.EditorTools
                     PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
             }
 
+            // Build-mode thumbnails (ThumbnailBuilder) and tab icons (art: UI_TabIcon_<Tab>).
+            int furnitureCount = 0, decorCount = 0;
+            foreach (int v in System.Enum.GetValues(typeof(BarOwner.Building.FurnitureType))) furnitureCount = Mathf.Max(furnitureCount, v + 1);
+            foreach (int v in System.Enum.GetValues(typeof(BarOwner.Decor.DecorType))) decorCount = Mathf.Max(decorCount, v + 1);
+            art.furnitureThumbs = new Sprite[furnitureCount];
+            foreach (BarOwner.Building.FurnitureType t in System.Enum.GetValues(typeof(BarOwner.Building.FurnitureType)))
+                art.furnitureThumbs[(int)t] = AssetDatabase.LoadAssetAtPath<Sprite>($"{ThumbnailBuilder.ThumbDir}/Furniture_{t}.png");
+            art.decorThumbs = new Sprite[decorCount];
+            foreach (BarOwner.Decor.DecorType t in System.Enum.GetValues(typeof(BarOwner.Decor.DecorType)))
+                art.decorThumbs[(int)t] = AssetDatabase.LoadAssetAtPath<Sprite>($"{ThumbnailBuilder.ThumbDir}/Decor_{t}.png");
+            string[] tabs = { "Furniture", "Walls", "Bar", "FitOut", "Decor", "Rooms", "Floors", "Kitchen" };
+            art.tabIcons = new Sprite[tabs.Length];
+            for (int i = 0; i < tabs.Length; i++) art.tabIcons[i] = Find<Sprite>("UI_TabIcon_" + tabs[i]);
+
             art.body = Find<Font>("UI_Font_Body");
             art.display = Find<Font>("UI_Font_Display");
             art.iconMessages = Find<Sprite>("UI_Icon_Messages");

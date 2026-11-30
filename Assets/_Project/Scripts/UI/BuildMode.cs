@@ -139,6 +139,7 @@ namespace BarOwner.UI
             _instance = this;
             panel.SetActive(false);
             buttonTemplate.gameObject.SetActive(false);
+            PictureCards();
             MakeResponsive();
             RefreshKeyHints();
             GameInput.Changed += RefreshKeyHints;
@@ -486,7 +487,9 @@ namespace BarOwner.UI
                                 () => PlayerHUD.ShowLocalMessage($"{DecorCatalog.Name(t)}: {Progression.LockedText(f).ToLowerInvariant()}", 2f), Locked);
                             continue;
                         }
-                        AddItem($"{DecorCatalog.Name(t)}\n<size=17>{Money.Format(DecorCatalog.PricePence(t))}</size>", () => StartBuying(null, t));
+                        float decorAmbience = DecorCatalog.Ambience(t);
+                        AddItem($"{DecorCatalog.Name(t)}\n<size=17>{Money.Format(DecorCatalog.PricePence(t))}{(decorAmbience > 0f ? $"  · +{decorAmbience:0} ambience" : "")}</size>",
+                            () => StartBuying(null, t), null, UiArt.Thumb(t));
                     }
                     // Wall decor (fireplace, frames, mirror, brasses, hooks, hops, radiator).
                     foreach (var type in FurnitureCatalog.All)
@@ -531,20 +534,76 @@ namespace BarOwner.UI
             {
                 var f = Progression.For(t);
                 AddItem($"{FurnitureCatalog.Name(t)}\n<size=17>{Progression.LockedText(f)}</size>",
-                    () => PlayerHUD.ShowLocalMessage($"{FurnitureCatalog.Name(t)}: {Progression.LockedText(f).ToLowerInvariant()}", 2f), Locked);
+                    () => PlayerHUD.ShowLocalMessage($"{FurnitureCatalog.Name(t)}: {Progression.LockedText(f).ToLowerInvariant()}", 2f), Locked, UiArt.Thumb(t));
                 return;
             }
             int price = BuildManager.CurrentPrice(t);
             string cost = price == 0 ? Loc.T("<color=#1d6b3a><b>FREE</b> (your first)</color>") : Money.Format(price);
             bool suggested = Recommend != null && Recommend(t);
-            AddItem($"{(suggested ? "<b>> </b>" : "")}{FurnitureCatalog.Name(t)}\n<size=17>{cost}</size>", () => StartBuying(t, null), suggested ? Suggested : null);
+            float ambience = FurnitureCatalog.Ambience(t);
+            AddItem($"{(suggested ? "<b>> </b>" : "")}{FurnitureCatalog.Name(t)}\n<size=17>{cost}{(ambience > 0f ? $"  · +{ambience:0} ambience" : "")}</size>",
+                () => StartBuying(t, null), suggested ? Suggested : null, UiArt.Thumb(t));
         }
 
-        private void AddItem(string label, Action onClick, Color? tint = null)
+        private const float CardHeight = 126f, ThumbSize = 74f;
+
+        /// <summary>Taller catalogue cards with room for a picture on top, and icons on the tabs (if the art's in).</summary>
+        private void PictureCards()
+        {
+            var t = (RectTransform)buttonTemplate.transform;
+            t.sizeDelta = new Vector2(t.sizeDelta.x, CardHeight);
+            catalogueContent.sizeDelta = new Vector2(catalogueContent.sizeDelta.x, CardHeight + 4f);
+            catalogueContent.anchoredPosition = new Vector2(catalogueContent.anchoredPosition.x, catalogueContent.anchoredPosition.y + 6f);
+            var tabs = new[] { furnitureTab, wallsTab, barTab, fitOutTab, decorTab, roomsTab, floorsTab, kitchenTab };
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                var icon = UiArt.TabIcon(i);
+                if (tabs[i] == null || icon == null) continue;
+                var img = new GameObject("Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                var irt = img.rectTransform;
+                irt.SetParent(tabs[i].transform, false);
+                irt.anchorMin = irt.anchorMax = irt.pivot = new Vector2(0f, 0.5f);
+                irt.anchoredPosition = new Vector2(6f, 0f);
+                irt.sizeDelta = new Vector2(26f, 26f);
+                img.sprite = icon;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                img.color = new Color(0.12f, 0.07f, 0.03f);
+                var label = tabs[i].GetComponentInChildren<Text>().rectTransform;
+                label.offsetMin = new Vector2(label.offsetMin.x + 28f, label.offsetMin.y);
+            }
+        }
+
+        private void AddItem(string label, Action onClick, Color? tint = null, Sprite thumb = null)
         {
             var b = Instantiate(buttonTemplate, catalogueContent);
             b.gameObject.SetActive(true);
-            b.GetComponentInChildren<Text>().text = label;
+            var text = b.GetComponentInChildren<Text>();
+            text.text = label;
+            if (thumb != null)
+            {
+                // The picture on top, the name and price underneath.
+                var img = new GameObject("Thumb", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                var irt = img.rectTransform;
+                irt.SetParent(b.transform, false);
+                irt.anchorMin = irt.anchorMax = irt.pivot = new Vector2(0.5f, 1f);
+                irt.anchoredPosition = new Vector2(0f, -3f);
+                irt.sizeDelta = new Vector2(ThumbSize, ThumbSize);
+                img.sprite = thumb;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                if (tint == Locked) img.color = new Color(1f, 1f, 1f, 0.45f);
+                var trt = text.rectTransform;
+                trt.anchorMin = new Vector2(0f, 0f);
+                trt.anchorMax = new Vector2(1f, 0f);
+                trt.pivot = new Vector2(0.5f, 0f);
+                trt.anchoredPosition = new Vector2(0f, 3f);
+                trt.sizeDelta = new Vector2(-8f, CardHeight - ThumbSize - 8f);
+                text.resizeTextForBestFit = true;
+                text.resizeTextMinSize = 11;
+                text.resizeTextMaxSize = 18;
+                text.lineSpacing = 0.9f;
+            }
             b.onClick.AddListener(() => onClick());
             if (tint.HasValue && b.TryGetComponent(out Image img)) img.color = tint.Value;
             if (tint == Locked) b.GetComponentInChildren<Text>().color = new Color(0.75f, 0.72f, 0.68f);

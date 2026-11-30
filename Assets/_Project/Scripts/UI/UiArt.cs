@@ -47,6 +47,20 @@ namespace BarOwner.UI
         [Tooltip("Brass-framed plaque behind card titles; text area x 168..856, y 38..122 of 1024×160.")] public Sprite ribbon;
         public Sprite logoSquare;
 
+        [Header("Build mode (thumbnails rendered by BarOwner > Build Thumbnails; tab icons from the art)")]
+        public Sprite[] furnitureThumbs;
+        public Sprite[] decorThumbs;
+        [Tooltip("Furniture, Walls, Bar, FitOut, Decor, Rooms, Floors, Kitchen (UI_TabIcon_<Tab>).")] public Sprite[] tabIcons;
+
+        public static Sprite Thumb(Building.FurnitureType t) =>
+            Current != null && Current.furnitureThumbs != null && (int)t < Current.furnitureThumbs.Length ? Current.furnitureThumbs[(int)t] : null;
+
+        public static Sprite Thumb(Decor.DecorType t) =>
+            Current != null && Current.decorThumbs != null && (int)t < Current.decorThumbs.Length ? Current.decorThumbs[(int)t] : null;
+
+        public static Sprite TabIcon(int i) =>
+            Current != null && Current.tabIcons != null && i >= 0 && i < Current.tabIcons.Length ? Current.tabIcons[i] : null;
+
         /// <summary>Make sure <see cref="Current"/> is set by whoever wakes first (menus, HUD, laptop).</summary>
         public static void Publish(UiArt art)
         {
