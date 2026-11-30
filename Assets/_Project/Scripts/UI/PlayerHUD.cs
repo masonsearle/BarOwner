@@ -44,6 +44,11 @@ namespace BarOwner.UI
         private float _announcementUntil;
         private float _reportUntil;
         private string _lastClock;
+        // The top bar: separate pills (day & time, open/closed, tonight's theme, reputation, ambience).
+        private RectTransform _topRow;
+        private Text _phaseText, _themeText, _repText, _ambienceText;
+        private RectTransform _phasePill, _themePill, _repPill, _ambiencePill;
+        private Image _phaseDot;
 
         private void Awake()
         {
@@ -155,6 +160,7 @@ namespace BarOwner.UI
                 clockText.supportRichText = true;
                 _clockPill = HudKit.Pillify(clockText, HudKit.PillDark, new Vector2(22f, 8f));
                 HudKit.Icon(_clockPill, UiArt.Get(a => a.hudClock), HudKit.Cream, 24f);
+                BuildTopRow(display);
             }
             if (promptText != null)
             {
@@ -270,11 +276,85 @@ namespace BarOwner.UI
             }
         }
 
+        /// <summary>The top bar as a row of pills, each with its icon, laid out left to right where the clock was.</summary>
+        private void BuildTopRow(Font display)
+        {
+            var go = new GameObject("TopBar", typeof(RectTransform));
+            _topRow = (RectTransform)go.transform;
+            _topRow.SetParent(_clockPill.parent, false);
+            _topRow.SetSiblingIndex(_clockPill.GetSiblingIndex());
+            _topRow.anchorMin = _clockPill.anchorMin;
+            _topRow.anchorMax = _clockPill.anchorMax;
+            _topRow.pivot = _clockPill.pivot;
+            _topRow.anchoredPosition = _clockPill.anchoredPosition;
+            var row = go.AddComponent<HorizontalLayoutGroup>();
+            row.spacing = 10f;
+            row.childAlignment = _clockPill.pivot.x < 0.4f ? TextAnchor.UpperLeft : _clockPill.pivot.x > 0.6f ? TextAnchor.UpperRight : TextAnchor.UpperCenter;
+            row.childControlWidth = row.childControlHeight = true;
+            row.childForceExpandWidth = row.childForceExpandHeight = false;
+            var fit = go.AddComponent<ContentSizeFitter>();
+            fit.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            _clockPill.SetParent(_topRow, false);
+
+            Text Make(string name, out RectTransform pill, Sprite icon)
+            {
+                var t = new GameObject(name, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+                t.transform.SetParent(_topRow, false);
+                t.font = display != null ? display : clockText.font;
+                t.fontSize = 24;
+                t.supportRichText = true;
+                t.color = HudKit.Cream;
+                t.alignment = TextAnchor.MiddleCenter;
+                t.raycastTarget = false;
+                pill = HudKit.Pillify(t, HudKit.PillDark, new Vector2(18f, 8f));
+                if (icon != null) HudKit.Icon(pill, icon, HudKit.Cream, 24f);
+                return t;
+            }
+            _phaseText = Make("Phase", out _phasePill, null);
+            _phaseDot = HudKit.Icon(_phasePill, PubUi.Rounded, HudKit.Cream, 14f);
+            _themeText = Make("Theme", out _themePill, UiArt.Get(a => a.hudPeople));
+            _repText = Make("Reputation", out _repPill, UiArt.Get(a => a.hudStar));
+            _ambienceText = Make("Ambience", out _ambiencePill, UiArt.Get(a => a.hudAmbience));
+        }
+
+        private static void SetPill(RectTransform pill, Text text, string value)
+        {
+            bool show = !string.IsNullOrEmpty(value);
+            if (pill != null && pill.gameObject.activeSelf != show) pill.gameObject.SetActive(show);
+            if (show && text != null && text.text != value) text.text = value;
+        }
+
         private void UpdateClock()
         {
             if (clockText == null) return;
             var clock = DayClock.Instance;
             string text = "";
+            if (_topRow != null)
+            {
+                bool live = clock != null && clock.IsSpawned;
+                if (_topRow.gameObject.activeSelf != live) _topRow.gameObject.SetActive(live);
+                if (!live) return;
+                string day = Loc.F("<color={0}>{1} · Day {2}</color>", HudKit.DimHex, Staff.StaffNames.Weekdays[Staff.StaffNames.WeekdayOf(clock.Day)], clock.Day);
+                text = clock.Phase == PubPhase.Closed ? day : $"{day}   <size=28>{clock.ClockText}</size>";
+                if (text != _lastClock) { _lastClock = text; clockText.text = text; }
+                (string label, Color colour) phase = clock.Phase switch
+                {
+                    PubPhase.Closed => (Loc.T("CLOSED"), new Color(0.93f, 0.36f, 0.32f)),
+                    PubPhase.Open => (Loc.T("OPEN"), new Color(0.45f, 0.88f, 0.5f)),
+                    PubPhase.LastOrders => (Loc.T("LAST ORDERS"), new Color(1f, 0.72f, 0.28f)),
+                    _ => (Loc.T("CLOSING"), new Color(0.93f, 0.36f, 0.32f)),
+                };
+                SetPill(_phasePill, _phaseText, phase.label);
+                if (_phaseText.color != phase.colour) _phaseText.color = phase.colour;
+                if (_phaseDot != null && _phaseDot.color != phase.colour) _phaseDot.color = phase.colour;
+                var tonight = EventSchedule.Instance != null ? EventSchedule.Instance.Tonight : ThemeNight.None;
+                SetPill(_themePill, _themeText, tonight != ThemeNight.None ? $"<color={HudKit.GoldHex}>{ThemeNights.Name(tonight).ToUpperInvariant()}</color>" : null);
+                SetPill(_repPill, _repText, PubLedger.Instance != null && PubLedger.Instance.IsSpawned ? PubLedger.Instance.Reputation.ToString("0.0") : null);
+                SetPill(_ambiencePill, _ambienceText, Atmosphere.Instance != null && Atmosphere.Instance.IsSpawned
+                    ? Loc.F("{0:0}<color={1}>/{2:0}</color>", Atmosphere.Instance.Ambience, HudKit.DimHex, Atmosphere.Max) : null);
+                return;
+            }
             if (clock != null && clock.IsSpawned)
             {
                 // Chips: the day (dim), the time (big), whether you're open (coloured), tonight's theme, reputation, ambience.
