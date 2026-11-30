@@ -285,7 +285,16 @@ namespace BarOwner.Player
             // Look up and down with the head (after the clip has posed it).
             if (_head == null || pivot == null) return;
             float pitch = Mathf.DeltaAngle(0f, pivot.localEulerAngles.x);
-            _head.localRotation *= Quaternion.Euler(Mathf.Clamp(pitch, -60f, 60f) * 0.6f, 0f, 0f);
+            // If the animator didn't pose the head this frame (culled, e.g. your own hidden body), it still holds last
+            // frame's result: tilt from the pose we tilted last time, not on top of it, or it keeps turning.
+            Quaternion pose = _headTilted && _head.localRotation == _headLastTilt ? _headPose : _head.localRotation;
+            _headPose = pose;
+            _head.localRotation = pose * Quaternion.Euler(Mathf.Clamp(pitch, -60f, 60f) * 0.6f, 0f, 0f);
+            _headLastTilt = _head.localRotation;
+            _headTilted = true;
         }
+
+        private Quaternion _headPose, _headLastTilt;
+        private bool _headTilted;
     }
 }
