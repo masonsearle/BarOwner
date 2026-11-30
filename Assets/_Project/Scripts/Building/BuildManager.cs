@@ -184,17 +184,69 @@ namespace BarOwner.Building
             return host.transform.rotation * Quaternion.Euler(0f, turn, 0f);
         }
 
+        /// <summary>Any client: lay a roof over a dragged rectangle (Roof view). It sits on the highest room under it.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestAddRoofRpc(Vector3 cornerA, Vector3 cornerB, RoofStyle style)
+        {
+            if (!BuildingAllowed || RoomBuilder.Instance == null || RoomPainter.Instance == null) return;
+            int x0 = RoomPainter.CellX(Mathf.Min(cornerA.x, cornerB.x)), x1 = RoomPainter.CellX(Mathf.Max(cornerA.x, cornerB.x));
+            int z0 = RoomPainter.CellZ(Mathf.Min(cornerA.z, cornerB.z)), z1 = RoomPainter.CellZ(Mathf.Max(cornerA.z, cornerB.z));
+            if (x1 - x0 > 60 || z1 - z0 > 60) return;
+            int level = RoomBuilder.Instance.RoofLevelFor(x0, z0, x1, z1);
+            if (!RoofAllowed(x0, z0, x1, z1, level, style)) return;
+            RoomPainter.Instance.ServerAddRoof(new RoofPiece { X0 = (short)x0, Z0 = (short)z0, X1 = (short)x1, Z1 = (short)z1, Style = style, Level = (byte)level });
+            QueueNavRebuild();
+        }
+
+        /// <summary>Any client: change the shape of the roof at this point (or take it off).</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestRoofEditRpc(Vector3 point, RoofStyle style, bool remove)
+        {
+            if (!BuildingAllowed || RoomPainter.Instance == null) return;
+            int index = RoomPainter.RoofIndexAt(RoomPainter.CellX(point.x), RoomPainter.CellZ(point.z));
+            if (index < 0) return;
+            var p = RoomPainter.RoofAt(index);
+            if (remove) RoomPainter.Instance.ServerRemoveRoof(index);
+            else
+            {
+                if (!RoofAllowed(p.X0, p.Z0, p.X1, p.Z1, p.Level, style)) return;
+                RoomPainter.Instance.ServerRestyleRoof(index, style);
+            }
+            QueueNavRebuild();
+        }
+
+        private bool RoofAllowed(int x0, int z0, int x1, int z1, int level, RoofStyle style)
+        {
+            bool Over(Vector3 w) { int x = RoomPainter.CellX(w.x), z = RoomPainter.CellZ(w.z); return x >= x0 && x <= x1 && z >= z0 && z <= z1; }
+            if (level == 0 && !UpperFloor.Open)
+                for (int x = x0; x <= x1; x++)
+                    for (int z = z0; z <= z1; z++)
+                        if (PubZones.InFixedBuilding(new Vector3((x + 0.5f) * RoomPainter.Cell, 1f, (z + 0.5f) * RoomPainter.Cell)))
+                        {
+                            DayClock.Instance?.ServerAnnounce(Loc.T("The pub's own roof can change once you've bought the First floor upgrade"), 2.5f);
+                            return false;
+                        }
+            // A pitched roof can't go where stairs come out onto the ground floor's roof deck.
+            if (level == 0 && style != RoofStyle.Flat)
+                foreach (var s in Staircase.All)
+                    if (s != null && Over(s.transform.TransformPoint(s.ExitLocal)))
+                    {
+                        DayClock.Instance?.ServerAnnounce(Loc.T("Stairs come out there: only a flat roof"), 2.5f);
+                        return false;
+                    }
+            return true;
+        }
+
         /// <summary>Any client: swap a staircase for another shape (straight / turn left / turn right) where it stands.</summary>
         [Rpc(SendTo.Server)]
-        public void RequestReshapeStairsRpc(NetworkObjectReference target, FurnitureType shape)
+        public void RequestReshapeStairsRpc(NetworkObjectReference target, FurnitureType shape, Vector3 position, float yaw)
         {
             if (!BuildingAllowed || !target.TryGet(out NetworkObject obj) || !obj.TryGetComponent(out Placeable old)) return;
             if (old.GetComponent<Staircase>() == null) return;
             if (shape != FurnitureType.Staircase && shape != FurnitureType.StaircaseLeft && shape != FurnitureType.StaircaseRight) return;
             var prefab = FurniturePrefab(shape);
             if (prefab == null) return;
-            Vector3 position = old.transform.position;
-            Quaternion rotation = old.transform.rotation;
+            Quaternion rotation = Quaternion.Euler(0f, yaw, 0f);
             if (!BuildRules.CanPlace(prefab.GetComponent<BoxCollider>(), position, rotation, obj.gameObject, out string why, PlacementKind.Facility))
             {
                 DayClock.Instance?.ServerAnnounce(why ?? Loc.T("That shape doesn't fit there"), 2f);

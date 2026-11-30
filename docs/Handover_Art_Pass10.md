@@ -47,3 +47,13 @@ name from `Art/Props`; then run **Build Pub Scene**.
 
 ## Notes
 - Same export rules and licence notes as before (`claude/Licences.md`).
+
+### 2026-11-30: wired in (code chat)
+- Copied into `Art/Props`: the three staircases, `Prop_Doorway` (split), `Prop_Balustrade`, the four roof-dressing
+  pieces, `Prop_UpstairsFront`, and the re-exported `Prop_Roof` / `Prop_PubFront`; the two textures into `Art/Textures`.
+- Stairs use the new models. Joined doorways hide `Jamb_L` / `Jamb_R` and keep the art.
+- The deck uses `TexC_Prop_RoofFelt` (a tile every 2 m); `Prop_RoofDressing_Coping` runs along every parapet top;
+  `Prop_Balustrade` lines every stairwell edge (open where the stairs arrive, with a collider).
+- `Prop_UpstairsFront` appears at (−5, 3.3, −6.1) once you've built walls along most of the front edge upstairs.
+- Chimney stack, roof hatch and roof vent are buyable in build mode (Furniture tab) for the roof terrace.
+- The pitched `Prop_Roof` hides when the First floor upgrade is bought.

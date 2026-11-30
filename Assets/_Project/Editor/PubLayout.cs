@@ -156,7 +156,15 @@ namespace BarOwner.EditorTools
             so.FindProperty("ceilingMaterial").objectReferenceValue = m.Nicotine;
             so.FindProperty("parapetMaterial").objectReferenceValue = m.Brick;
             so.FindProperty("ceilingLayer").intValue = BuildHiddenLayerIndex;
+            so.FindProperty("balustrade").objectReferenceValue = ArtAsset("Prop_Balustrade");
+            so.FindProperty("coping").objectReferenceValue = ArtAsset("Prop_RoofDressing_Coping");
+            // The street front's upper storey (shown once you've walled in the front edge upstairs).
+            var front = ArtProp(floorGo.transform, "Prop_UpstairsFront", new Vector3(-5f, UpperFloor.Height, -6.1f));
+            if (front != null) { front.SetActive(false); so.FindProperty("upstairsFront").objectReferenceValue = front; }
             so.ApplyModifiedPropertiesWithoutUndo();
+            // Real roof felt on the deck (world-metre UVs: one tile every 2 m).
+            var felt = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Project/Art/Textures/TexC_Prop_RoofFelt.png");
+            if (felt != null) { m.RoofFelt.SetTexture("_BaseMap", felt); m.RoofFelt.SetColor("_BaseColor", Color.white); m.RoofFelt.mainTextureScale = new Vector2(0.5f, 0.5f); }
             Unlocked(ExpansionId.FirstFloor, floorGo);
         }
 
@@ -681,6 +689,7 @@ namespace BarOwner.EditorTools
             rb.FindProperty("floorMaterial").objectReferenceValue = m.Floorboards;
             rb.FindProperty("ceilingMaterial").objectReferenceValue = m.Nicotine;
             rb.FindProperty("roofMaterial").objectReferenceValue = m.RoofFelt;
+            rb.FindProperty("slateMaterial").objectReferenceValue = m.RoofSlate;
             rb.FindProperty("parapetMaterial").objectReferenceValue = m.Brick;
             rb.FindProperty("ceilingLayer").intValue = BuildHiddenLayerIndex;
             rb.ApplyModifiedPropertiesWithoutUndo();

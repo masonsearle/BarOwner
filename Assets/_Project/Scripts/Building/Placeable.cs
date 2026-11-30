@@ -65,6 +65,9 @@ namespace BarOwner.Building
         Staircase = 52,    // ground floor to the first floor (needs the First floor upgrade, GDD M28)
         StaircaseLeft = 53,  // the same, turning left at a half landing ([T] in build mode cycles the shapes)
         StaircaseRight = 54, // ... turning right
+        RoofChimney = 55,  // roof dressing for the deck (art pass 10)
+        RoofHatch = 56,
+        RoofVent = 57,
     }
 
     /// <summary>Where something may go.</summary>
@@ -76,6 +79,7 @@ namespace BarOwner.Building
         Fixture = 3,    // taps, till, rack, sink: on top of a bar piece
         Facility = 4,   // toilets, basins, office desk: anywhere indoors except behind the bar
         WallMount = 5,  // noticeboards, price board, dartboard: hung on a wall inside
+        Roof = 6,       // chimneys, hatches, vents: on a roof (build mode's Roof view)
     }
 
     /// <summary>How a wall piece is finished (build mode's Floors &amp; walls tab).</summary>
@@ -124,6 +128,7 @@ namespace BarOwner.Building
             FurnitureType.WindowSaloon, FurnitureType.WindowLounge,
             FurnitureType.Fireplace, FurnitureType.FrameSmall, FurnitureType.FrameWide, FurnitureType.BreweryMirror,
             FurnitureType.HorseBrasses, FurnitureType.Radiator, FurnitureType.CoatHooks, FurnitureType.Hops,
+            FurnitureType.RoofChimney, FurnitureType.RoofHatch, FurnitureType.RoofVent,
         };
 
         /// <summary>Decor that's furniture (hung on or stood against a wall): listed in the Decor tab and adds ambience.</summary>
@@ -162,6 +167,7 @@ namespace BarOwner.Building
                 or FurnitureType.StaircaseLeft or FurnitureType.StaircaseRight => PlacementKind.Facility,
             FurnitureType.KitchenFridge or FurnitureType.Fryer or FurnitureType.Grill or FurnitureType.Oven or FurnitureType.KitchenPass => PlacementKind.Facility,
             FurnitureType.Dartboard or FurnitureType.MenuBoard => PlacementKind.WallMount,
+            FurnitureType.RoofChimney or FurnitureType.RoofHatch or FurnitureType.RoofVent => PlacementKind.Roof,
             _ when IsBoard(type) => PlacementKind.WallMount,
             _ => PlacementKind.Furniture,
         };
@@ -217,6 +223,9 @@ namespace BarOwner.Building
             FurnitureType.GlassSink => Loc.T("Glass-washing sink"),
             FurnitureType.ToiletCubicle => Loc.T("Toilet cubicle"),
             FurnitureType.Staircase => Loc.T("Staircase"),
+            FurnitureType.RoofChimney => Loc.T("Chimney stack"),
+            FurnitureType.RoofHatch => Loc.T("Roof hatch"),
+            FurnitureType.RoofVent => Loc.T("Roof vent"),
             FurnitureType.StaircaseLeft => Loc.T("Staircase (turns left)"),
             FurnitureType.StaircaseRight => Loc.T("Staircase (turns right)"),
             FurnitureType.HandBasin => Loc.T("Hand basin + mirror"),
@@ -275,6 +284,9 @@ namespace BarOwner.Building
             FurnitureType.GlassSink => 10000,
             FurnitureType.ToiletCubicle => 25000,
             FurnitureType.Staircase or FurnitureType.StaircaseLeft or FurnitureType.StaircaseRight => 90000,
+            FurnitureType.RoofChimney => 12000,
+            FurnitureType.RoofHatch => 6000,
+            FurnitureType.RoofVent => 5000,
             FurnitureType.HandBasin => 8000,
             FurnitureType.OfficeDesk => 12000,
             FurnitureType.PoolTable => 50000,
@@ -326,6 +338,7 @@ namespace BarOwner.Building
             FurnitureType.Till => Loc.T("goes on a bar counter"),
             FurnitureType.GlassRack or FurnitureType.GlassSink => Loc.T("goes on a bar counter or back bar"),
             FurnitureType.ToiletCubicle => Loc.T("customers queue outside the door; back it against a wall"),
+            FurnitureType.RoofChimney or FurnitureType.RoofHatch or FurnitureType.RoofVent => Loc.T("roof dressing for the roof terrace upstairs"),
             FurnitureType.Staircase or FurnitureType.StaircaseLeft or FurnitureType.StaircaseRight =>
                 Loc.T("up to the first floor (needs the First floor upgrade): on the ground floor, climbing away from you. [T] changes the shape: straight, turn left, turn right"),
             FurnitureType.HandBasin => Loc.T("where customers wash their hands after the loo; back it against a wall"),
@@ -564,6 +577,13 @@ namespace BarOwner.Building
                     break;
                 case PlacementKind.Fixture:
                     return true; // checked against its bar piece instead (see CanMount)
+                case PlacementKind.Roof:
+                    if (!RoofSurface.Under(position))
+                    {
+                        reason = Loc.T("Goes on a roof (build mode: the Roof view)");
+                        return false;
+                    }
+                    break;
                 case PlacementKind.WallMount:
                     if (!PubZones.IsIndoorOpen(position + rotation * Vector3.forward * 0.35f + Vector3.up * 1.5f))
                     {
@@ -604,7 +624,7 @@ namespace BarOwner.Building
                 var other = hit.GetComponentInParent<Placeable>();
                 if (hit.isTrigger && (other == null || other.Footprint != hit)) continue;
                 if (hit.GetComponentInParent<Bar.Spill>() != null) continue; // a puddle doesn't stop you building
-                if (hit.GetComponentInParent<UpperFloor>() != null) continue; // the stairs go up through it
+                if (RoofSurface.IsRoof(hit)) continue; // the stairs go up through the deck; roof items sit on roofs
                 // Flat things (rugs) don't block.
                 if (other != null && other.Footprint != null && other.Footprint.size.y * other.transform.lossyScale.y < 0.1f) continue;
                 // Walls can meet and cross other walls (corners, T-junctions), just not sit exactly on one.

@@ -266,6 +266,20 @@ namespace BarOwner.EditorTools
                     case FurnitureType.SpiritsBar:
                         BuildSpiritsBar(root, m, box);
                         break;
+                    case FurnitureType.RoofChimney:
+                    case FurnitureType.RoofHatch:
+                    case FurnitureType.RoofVent:
+                    {
+                        // Roof dressing (art pass 10): set dressing for the deck. Origins on the floor at the centre.
+                        Vector3 size = type == FurnitureType.RoofChimney ? new Vector3(0.8f, 1.86f, 0.6f)
+                            : type == FurnitureType.RoofHatch ? new Vector3(1f, 0.32f, 1f) : new Vector3(0.45f, 0.62f, 0.45f);
+                        string art = type == FurnitureType.RoofChimney ? "Prop_RoofDressing_Chimney" : type == FurnitureType.RoofHatch ? "Prop_RoofDressing_Hatch" : "Prop_RoofDressing_Vent";
+                        if (ArtProp(root.transform, art, Vector3.zero) == null)
+                            Block("Body", root.transform, new Vector3(0f, size.y * 0.5f, 0f), size, type == FurnitureType.RoofChimney ? m.Brick : m.Metal);
+                        box.center = new Vector3(0f, size.y * 0.5f, 0f);
+                        box.size = size;
+                        break;
+                    }
                     case FurnitureType.Staircase:
                     case FurnitureType.StaircaseLeft:
                     case FurnitureType.StaircaseRight:

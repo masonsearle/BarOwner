@@ -288,6 +288,7 @@ namespace BarOwner.Saving
                 hasFurniture = BuildManager.Instance != null,
                 layoutVersion = BuildManager.LayoutVersion,
                 rooms = RoomPainter.Instance != null ? RoomPainter.Instance.ServerExport() : Array.Empty<RoomCell>(),
+                roofPieces = RoomPainter.Instance != null ? RoomPainter.Instance.ServerExportRoofs() : Array.Empty<RoofPiece>(),
                 furniture = BuildManager.Instance != null ? BuildManager.Instance.ServerExport() : Array.Empty<BuildManager.FurnitureSave>(),
                 history = ledger != null ? ledger.ServerGetHistory() : Array.Empty<DaySummary>(),
                 reviews = ledger != null ? ledger.ServerGetReviews().Select(r => new ReviewSave { name = r.Name.ToString(), stars = r.Stars, text = r.Text.ToString(), day = r.Day }).ToArray() : Array.Empty<ReviewSave>(),
@@ -409,6 +410,7 @@ namespace BarOwner.Saving
             GlassSink.Instance?.ServerSetOwned(data.glassesOwned);
             if (data.hasFurniture) BuildManager.Instance?.ServerImport(data.furniture, data.layoutVersion); // older saves keep the default layout
             RoomPainter.Instance?.ServerImport(data.rooms);
+            RoomPainter.Instance?.ServerImportRoofs(data.roofPieces);
             PubLedger.Instance?.ServerSetHistory(data.history);
             PubLedger.Instance?.ServerSetReviews((data.reviews ?? Array.Empty<ReviewSave>()).Select(r => new ReviewEntry
             {
@@ -465,6 +467,7 @@ namespace BarOwner.Saving
             public bool hasFurniture;
             public int layoutVersion; // what the furniture list already knows about (older saves get new pieces added)
             public RoomCell[] rooms;
+            public RoofPiece[] roofPieces;
             public BuildManager.FurnitureSave[] furniture;
             public DaySummary[] history;
             public ReviewSave[] reviews;

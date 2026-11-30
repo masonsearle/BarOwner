@@ -59,6 +59,30 @@ namespace BarOwner.Building
         };
     }
 
+    /// <summary>Roof shapes (build mode's Roof view).</summary>
+    public enum RoofStyle : byte { Flat = 0, Gable = 1, GableTurned = 2, Hipped = 3, LeanTo = 4, LeanToTurned = 5 }
+
+    /// <summary>A roof you've dragged out in the Roof view: a rectangle of half-metre cells, a shape and the storey it sits on.</summary>
+    [Serializable]
+    public struct RoofPiece : INetworkSerializable, IEquatable<RoofPiece>
+    {
+        public short X0, Z0, X1, Z1; // inclusive cell range (RoomPainter cells)
+        public RoofStyle Style;
+        public byte Level;           // sits on top of this storey's walls (0 = ground floor, 1 = first)
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref X0); serializer.SerializeValue(ref Z0);
+            serializer.SerializeValue(ref X1); serializer.SerializeValue(ref Z1);
+            serializer.SerializeValue(ref Style); serializer.SerializeValue(ref Level);
+        }
+
+        public bool Contains(int x, int z) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
+        public bool Equals(RoofPiece o) => X0 == o.X0 && Z0 == o.Z0 && X1 == o.X1 && Z1 == o.Z1 && Style == o.Style && Level == o.Level;
+        public override bool Equals(object obj) => obj is RoofPiece o && Equals(o);
+        public override int GetHashCode() => (X0 << 16) ^ Z0 ^ (X1 << 8) ^ Z1;
+    }
+
     [Serializable]
     public struct RoomCell : INetworkSerializable, IEquatable<RoomCell>
     {
@@ -102,12 +126,65 @@ namespace BarOwner.Building
         private readonly Dictionary<int, FloorFinish> _floors = new();
         private MeshFilter[] _floorMeshes;
 
-        private void Awake() => _cells = new NetworkList<RoomCell>();
+        private void Awake()
+        {
+            _cells = new NetworkList<RoomCell>();
+            _roofs = new NetworkList<RoofPiece>();
+        }
+
+        // ---------------------------------------------------------------- roofs (pieces you drag out in the Roof view)
+
+        private NetworkList<RoofPiece> _roofs;
+        /// <summary>Raised on every machine when a roof is added, changed or taken off (RoomBuilder redraws the roofs).</summary>
+        public static event Action RoofsChanged;
+
+        public static int RoofCount => Instance != null ? Instance._roofs.Count : 0;
+        public static RoofPiece RoofAt(int index) => Instance._roofs[index];
+
+        /// <summary>The roof piece over this cell (topmost if several), or -1.</summary>
+        public static int RoofIndexAt(int x, int z)
+        {
+            if (Instance == null) return -1;
+            int best = -1;
+            for (int i = 0; i < Instance._roofs.Count; i++)
+                if (Instance._roofs[i].Contains(x, z) && (best < 0 || Instance._roofs[i].Level >= Instance._roofs[best].Level)) best = i;
+            return best;
+        }
+
+        public void ServerAddRoof(RoofPiece piece) { if (IsServer && _roofs.Count < 200) _roofs.Add(piece); }
+
+        public void ServerRestyleRoof(int index, RoofStyle style)
+        {
+            if (!IsServer || index < 0 || index >= _roofs.Count) return;
+            var p = _roofs[index];
+            p.Style = style;
+            _roofs[index] = p;
+        }
+
+        public void ServerRemoveRoof(int index) { if (IsServer && index >= 0 && index < _roofs.Count) _roofs.RemoveAt(index); }
+
+        public RoofPiece[] ServerExportRoofs()
+        {
+            var result = new RoofPiece[_roofs.Count];
+            for (int i = 0; i < _roofs.Count; i++) result[i] = _roofs[i];
+            return result;
+        }
+
+        public void ServerImportRoofs(RoofPiece[] pieces)
+        {
+            if (!IsServer) return;
+            _roofs.Clear();
+            if (pieces != null) foreach (var p in pieces) _roofs.Add(p);
+        }
+
+        private void OnRoofsChanged(NetworkListEvent<RoofPiece> change) => RoofsChanged?.Invoke();
 
         public override void OnNetworkSpawn()
         {
             Instance = this;
             _cells.OnListChanged += OnCellsChanged;
+            _roofs.OnListChanged += OnRoofsChanged;
+            OnRoofsChanged(default);
             Staircase.Changed += RebuildFloors;
             RebuildLookup();
         }
@@ -115,6 +192,7 @@ namespace BarOwner.Building
         public override void OnNetworkDespawn()
         {
             _cells.OnListChanged -= OnCellsChanged;
+            _roofs.OnListChanged -= OnRoofsChanged;
             Staircase.Changed -= RebuildFloors;
             if (Instance == this) Instance = null;
         }

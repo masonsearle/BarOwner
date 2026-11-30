@@ -30,6 +30,7 @@ namespace BarOwner.Building
         [SerializeField] private Material ceilingMaterial;
         [SerializeField, Tooltip("The flat roof over built rooms (seen from outside): felt / lead grey.")] private Material roofMaterial;
         [SerializeField, Tooltip("The parapet wall round the edge of a built room's roof.")] private Material parapetMaterial;
+        [SerializeField, Tooltip("Pitched roofs (slate).")] private Material slateMaterial;
         [SerializeField] private float ceilingHeight = 3.15f;
         [SerializeField, Tooltip("Layer for the ceilings (hidden from the build-mode camera).")] private int ceilingLayer = 10;
 
@@ -53,6 +54,7 @@ namespace BarOwner.Building
         private void Awake()
         {
             Instance = this;
+            RoomPainter.RoofsChanged += MarkDirty;
             Interaction.LightSwitch.Toggled += OnLightsToggled;
             Staircase.Changed += MarkDirty;
             _w = Mathf.RoundToInt((gridMax.x - gridMin.x) / Cell);
@@ -68,6 +70,7 @@ namespace BarOwner.Building
             if (Instance == this) Instance = null;
             Interaction.LightSwitch.Toggled -= OnLightsToggled;
             Staircase.Changed -= MarkDirty;
+            RoomPainter.RoofsChanged -= MarkDirty;
         }
 
         private void MarkDirty() => _signature = int.MinValue;
@@ -124,7 +127,223 @@ namespace BarOwner.Building
         {
             if (!UpperFloor.Open) return false;
             Vector3 c = CellCentre(i, j);
-            return UpperFloor.OverBuilding(c) || _storeys[0].Built[i + j * _w];
+            if (!UpperFloor.OverBuilding(c) && !_storeys[0].Built[i + j * _w]) return false;
+            // A pitched roof you've put over a ground-floor room isn't deck (unless there's a room upstairs: it's on that).
+            return !PitchedRoofOver(i, j, 0) || _storeys[1].Built[i + j * _w];
+        }
+
+        /// <summary>Is there a (non-flat) roof piece over this cell, sitting on this storey?</summary>
+        private bool PitchedRoofOver(int i, int j, int level)
+        {
+            Vector3 c = CellCentre(i, j);
+            int x = RoomPainter.CellX(c.x), z = RoomPainter.CellZ(c.z);
+            for (int k = 0; k < RoomPainter.RoofCount; k++)
+            {
+                var p = RoomPainter.RoofAt(k);
+                if (p.Level == level && p.Style != RoofStyle.Flat && p.Contains(x, z)) return true;
+            }
+            return false;
+        }
+
+        private bool CoveredByPiece(int i, int j)
+        {
+            Vector3 c = CellCentre(i, j);
+            return RoomPainter.RoofIndexAt(RoomPainter.CellX(c.x), RoomPainter.CellZ(c.z)) >= 0;
+        }
+
+        // ---------------------------------------------------------------- roofs: one layer over the top of everything
+
+        private GameObject _roofTiles, _roofWalls, _roofFlat, _roofEdges;
+
+        /// <summary>Which storey is the top of the room at this point (-1 = none).</summary>
+        public int TopLevelAt(Vector3 p) => CellOf(p, out int i, out int j) ? TopLevel(i, j) : -1;
+
+        /// <summary>Which storey's ceiling is the top here (1 = a room upstairs, 0 = the ground floor, -1 = open sky).</summary>
+        private int TopLevel(int i, int j)
+        {
+            if (Built(1, i, j)) return 1;
+            if (Built(0, i, j) || PubZones.InFixedBuilding(CellCentre(i, j))) return 0;
+            return -1;
+        }
+
+        /// <summary>The storey a roof dragged over these cells (RoomPainter coordinates) sits on: the highest room under it.</summary>
+        public int RoofLevelFor(int x0, int z0, int x1, int z1)
+        {
+            int level = 0;
+            for (int x = x0; x <= x1; x++)
+                for (int z = z0; z <= z1; z++)
+                    if (CellOf(new Vector3((x + 0.5f) * RoomPainter.Cell, 0f, (z + 0.5f) * RoomPainter.Cell), out int i, out int j))
+                        level = Mathf.Max(level, TopLevel(i, j));
+            return level;
+        }
+
+        private void BuildRoofs()
+        {
+            if (_roofTiles == null)
+            {
+                _roofTiles = MakeSurface("Roofs_Pitched", slateMaterial != null ? slateMaterial : roofMaterial, ceilingLayer);
+                _roofWalls = MakeSurface("Roofs_GableEnds", parapetMaterial != null ? parapetMaterial : ceilingMaterial, ceilingLayer);
+                _roofFlat = MakeSurface("Roofs_Flat", roofMaterial != null ? roofMaterial : ceilingMaterial, ceilingLayer);
+                _roofEdges = MakeSurface("Roofs_Parapets", parapetMaterial != null ? parapetMaterial : ceilingMaterial, ceilingLayer);
+            }
+            var tiles = (new List<Vector3>(), new List<Vector2>(), new List<int>());
+            var ends = (new List<Vector3>(), new List<Vector2>(), new List<int>());
+            var flat = (new List<Vector3>(), new List<Vector2>(), new List<int>());
+            var edges = (new List<Vector3>(), new List<Vector2>(), new List<int>());
+
+            // 1. Every room's top that no roof piece covers gets a plain flat roof with a low parapet (over the ground
+            //    floor, once the first floor's bought, that's the walkable deck instead: UpperFloor draws it).
+            for (int j = 0; j < _h; j++)
+                for (int i = 0; i < _w; i++)
+                {
+                    int top = TopLevel(i, j);
+                    if (top < 0 || CoveredByPiece(i, j)) continue;
+                    bool building = PubZones.InFixedBuilding(CellCentre(i, j));
+                    if (top == 0 && (UpperFloor.Open || building)) continue; // the deck, or the original pitched roof (art)
+                    float x0 = gridMin.x + i * Cell, z0 = gridMin.y + j * Cell, x1 = x0 + Cell, z1 = z0 + Cell;
+                    Quad(flat.Item1, flat.Item2, flat.Item3, x0, z0, x1, z1, top * StoreyHeight + ceilingHeight + RoofLift, up: true);
+                    bool Same(int ni, int nj) => ni >= 0 && nj >= 0 && ni < _w && nj < _h && TopLevel(ni, nj) == top && !CoveredByPiece(ni, nj);
+                    float b = top * StoreyHeight;
+                    if (!Same(i - 1, j)) Parapet(edges.Item1, edges.Item2, edges.Item3, new Vector3(x0, 0f, z0), new Vector3(x0, 0f, z1), Vector3.left, b);
+                    if (!Same(i + 1, j)) Parapet(edges.Item1, edges.Item2, edges.Item3, new Vector3(x1, 0f, z1), new Vector3(x1, 0f, z0), Vector3.right, b);
+                    if (!Same(i, j - 1)) Parapet(edges.Item1, edges.Item2, edges.Item3, new Vector3(x1, 0f, z0), new Vector3(x0, 0f, z0), Vector3.back, b);
+                    if (!Same(i, j + 1)) Parapet(edges.Item1, edges.Item2, edges.Item3, new Vector3(x0, 0f, z1), new Vector3(x1, 0f, z1), Vector3.forward, b);
+                }
+
+            // 2. The roofs you've dragged out.
+            for (int k = 0; k < RoomPainter.RoofCount; k++)
+            {
+                var p = RoomPainter.RoofAt(k);
+                AddPiece(tiles, ends, flat, p.Style, p.X0 * RoomPainter.Cell, p.Z0 * RoomPainter.Cell, (p.X1 + 1) * RoomPainter.Cell, (p.Z1 + 1) * RoomPainter.Cell,
+                    p.Level * StoreyHeight + ceilingHeight);
+            }
+
+            SetMesh(_roofTiles, tiles.Item1, tiles.Item2, tiles.Item3);
+            SetMesh(_roofWalls, ends.Item1, ends.Item2, ends.Item3);
+            SetMesh(_roofFlat, flat.Item1, flat.Item2, flat.Item3);
+            SetMesh(_roofEdges, edges.Item1, edges.Item2, edges.Item3);
+            // Roof items (chimneys, vents...) sit on these: give them colliders for build mode's roof view.
+            foreach (var go in new[] { _roofTiles, _roofFlat })
+            {
+                var mesh = go.GetComponent<MeshFilter>().sharedMesh;
+                var mc = go.GetComponent<MeshCollider>();
+                if (mc == null) { mc = go.AddComponent<MeshCollider>(); go.AddComponent<RoofSurface>(); }
+                mc.sharedMesh = null;
+                if (mesh.vertexCount > 0) mc.sharedMesh = mesh;
+            }
+        }
+
+        private static void AddPiece((List<Vector3>, List<Vector2>, List<int>) tiles, (List<Vector3>, List<Vector2>, List<int>) ends,
+            (List<Vector3>, List<Vector2>, List<int>) flat, RoofStyle style, float x0, float z0, float x1, float z1, float y)
+        {
+            if (style == RoofStyle.Flat)
+            {
+                // A flat roof slab with a fascia all round (a canopy over a garden, or a flat top you chose).
+                const float o = 0.15f, t = 0.18f;
+                Quad(flat.Item1, flat.Item2, flat.Item3, x0 - o, z0 - o, x1 + o, z1 + o, y + t, up: true);
+                Quad(flat.Item1, flat.Item2, flat.Item3, x0 - o, z0 - o, x1 + o, z1 + o, y, up: false);
+                var a = new Vector3(x0 - o, 0f, z0 - o); var b = new Vector3(x1 + o, 0f, z0 - o);
+                var c = new Vector3(x1 + o, 0f, z1 + o); var d = new Vector3(x0 - o, 0f, z1 + o);
+                Face(ends.Item1, ends.Item2, ends.Item3, a, b, y, y + t, Vector3.back);
+                Face(ends.Item1, ends.Item2, ends.Item3, b, c, y, y + t, Vector3.right);
+                Face(ends.Item1, ends.Item2, ends.Item3, c, d, y, y + t, Vector3.forward);
+                Face(ends.Item1, ends.Item2, ends.Item3, d, a, y, y + t, Vector3.left);
+                return;
+            }
+            PitchedRoof(tiles, ends, style, x0, z0, x1, z1, y);
+        }
+
+        /// <summary>Build mode's roof ghost: this shape over this rectangle (world corners), at the right height.</summary>
+        public void RoofPreview(Vector3 cornerA, Vector3 cornerB, RoofStyle style, Mesh mesh)
+        {
+            int x0 = RoomPainter.CellX(Mathf.Min(cornerA.x, cornerB.x)), x1 = RoomPainter.CellX(Mathf.Max(cornerA.x, cornerB.x));
+            int z0 = RoomPainter.CellZ(Mathf.Min(cornerA.z, cornerB.z)), z1 = RoomPainter.CellZ(Mathf.Max(cornerA.z, cornerB.z));
+            float y = RoofLevelFor(x0, z0, x1, z1) * StoreyHeight + ceilingHeight + 0.03f;
+            var a = (new List<Vector3>(), new List<Vector2>(), new List<int>());
+            AddPiece(a, a, a, style, x0 * RoomPainter.Cell, z0 * RoomPainter.Cell, (x1 + 1) * RoomPainter.Cell, (z1 + 1) * RoomPainter.Cell, y);
+            mesh.Clear();
+            mesh.SetVertices(a.Item1);
+            mesh.SetUVs(0, a.Item2);
+            mesh.SetTriangles(a.Item3, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+        }
+
+        private const float Pitch = 0.7f, Overhang = 0.3f;
+
+        /// <summary>A pitched roof over a rectangle: gable (ridge along the long side), turned, hipped, or a lean-to.</summary>
+        private static void PitchedRoof((List<Vector3> v, List<Vector2> uv, List<int> t) tiles, (List<Vector3> v, List<Vector2> uv, List<int> t) ends,
+            RoofStyle style, float x0, float z0, float x1, float z1, float y)
+        {
+            float wx = x1 - x0, wz = z1 - z0;
+            bool turned = style == RoofStyle.GableTurned || style == RoofStyle.LeanToTurned;
+            bool ridgeAlongX = turned ? wx < wz : wx >= wz;
+            // Work in a frame where the ridge runs along "a" (length la) and the slopes fall across "b" (width lb).
+            float la = ridgeAlongX ? wx : wz, lb = ridgeAlongX ? wz : wx;
+            Vector3 P(float a, float b, float h) => ridgeAlongX ? new Vector3(x0 + a, y + h, z0 + b) : new Vector3(x0 + b, y + h, z0 + a);
+            float o = Overhang, drop = o * Pitch;
+            if (style == RoofStyle.LeanTo || style == RoofStyle.LeanToTurned)
+            {
+                // One slope, high at the back (b = lb) down to the front (b = 0), with triangular side walls.
+                float high = lb * Pitch * 0.6f;
+                Slope(tiles, P(-o, -o, -drop * 0.6f), P(la + o, -o, -drop * 0.6f), P(la + o, lb + o, high + o * Pitch * 0.6f), P(-o, lb + o, high + o * Pitch * 0.6f), la);
+                Tri(ends, P(0f, 0f, 0f), P(0f, lb, 0f), P(0f, lb, high));
+                Tri(ends, P(la, lb, 0f), P(la, 0f, 0f), P(la, lb, high));
+                // The back wall up to the high edge.
+                for (int side = 0; side < 2; side++) // own vertices per side, so the normals don't cancel out
+                {
+                    int n = ends.v.Count;
+                    ends.v.Add(P(0f, lb, 0f)); ends.v.Add(P(la, lb, 0f)); ends.v.Add(P(la, lb, high)); ends.v.Add(P(0f, lb, high));
+                    ends.uv.Add(Vector2.zero); ends.uv.Add(new Vector2(la, 0f)); ends.uv.Add(new Vector2(la, high)); ends.uv.Add(new Vector2(0f, high));
+                    if (side == 0) { ends.t.Add(n); ends.t.Add(n + 1); ends.t.Add(n + 2); ends.t.Add(n); ends.t.Add(n + 2); ends.t.Add(n + 3); }
+                    else { ends.t.Add(n); ends.t.Add(n + 2); ends.t.Add(n + 1); ends.t.Add(n); ends.t.Add(n + 3); ends.t.Add(n + 2); }
+                }
+                return;
+            }
+            float rise = lb * 0.5f * Pitch;
+            float inset = style == RoofStyle.Hipped ? Mathf.Min(lb * 0.5f, la * 0.5f) : 0f;
+            Vector3 r0 = P(inset, lb * 0.5f, rise), r1 = P(la - inset, lb * 0.5f, rise);
+            Slope(tiles, P(-o, -o, -drop), P(la + o, -o, -drop), r1, r0, la);
+            Slope(tiles, P(la + o, lb + o, -drop), P(-o, lb + o, -drop), r0, r1, la);
+            if (style == RoofStyle.Hipped)
+            {
+                Slope(tiles, P(-o, lb + o, -drop), P(-o, -o, -drop), r0, r0, lb);
+                Slope(tiles, P(la + o, -o, -drop), P(la + o, lb + o, -drop), r1, r1, lb);
+            }
+            else
+            {
+                Tri(ends, P(0f, 0f, 0f), P(0f, lb, 0f), P(0f, lb * 0.5f, rise));
+                Tri(ends, P(la, lb, 0f), P(la, 0f, 0f), P(la, lb * 0.5f, rise));
+            }
+        }
+
+        /// <summary>A sloped quad a-b-c-d (eaves a→b, then up to c, d): the top faces up, with an underside.</summary>
+        private static void Slope((List<Vector3> v, List<Vector2> uv, List<int> t) m, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float length)
+        {
+            int n = m.v.Count;
+            m.v.Add(a); m.v.Add(b); m.v.Add(c); m.v.Add(d);
+            float up = Vector3.Distance((a + b) * 0.5f, (c + d) * 0.5f);
+            m.uv.Add(new Vector2(0f, 0f)); m.uv.Add(new Vector2(length, 0f)); m.uv.Add(new Vector2(length, up)); m.uv.Add(new Vector2(0f, up));
+            Vector3 normal = Vector3.Cross(b - a, d - a);
+            if (normal.y < 0f) normal = -normal;
+            AddFacing(m.t, m.v, n, normal);
+            int u = m.v.Count;
+            m.v.Add(a); m.v.Add(b); m.v.Add(c); m.v.Add(d);
+            m.uv.Add(Vector2.zero); m.uv.Add(Vector2.zero); m.uv.Add(Vector2.zero); m.uv.Add(Vector2.zero);
+            AddFacing(m.t, m.v, u, -normal);
+        }
+
+        private static void Tri((List<Vector3> v, List<Vector2> uv, List<int> t) m, Vector3 a, Vector3 b, Vector3 c)
+        {
+            // Both faces, each with its own vertices (shared ones average to a zero normal: NaN shading, glowing bloom).
+            for (int side = 0; side < 2; side++)
+            {
+                int n = m.v.Count;
+                m.v.Add(a); m.v.Add(b); m.v.Add(c);
+                m.uv.Add(new Vector2(0f, a.y)); m.uv.Add(new Vector2(Vector3.Distance(a, b), b.y)); m.uv.Add(new Vector2(Vector3.Distance(a, b) * 0.5f, c.y));
+                if (side == 0) { m.t.Add(n); m.t.Add(n + 1); m.t.Add(n + 2); }
+                else { m.t.Add(n); m.t.Add(n + 2); m.t.Add(n + 1); }
+            }
         }
 
         // (UpperFloor builds the deck itself: grid access for it.)
@@ -177,6 +396,7 @@ namespace BarOwner.Building
             bool changed = false;
             for (int level = 0; level < _storeys.Length; level++) changed |= RebuildStorey(level);
             for (int level = 0; level < _storeys.Length; level++) BuildVisuals(level); // lights re-laid even if only inner walls moved
+            BuildRoofs();
             Rebuilt?.Invoke();
             if (!changed) return;
             Changed?.Invoke();
@@ -300,18 +520,11 @@ namespace BarOwner.Building
                     if (!Built(level, i, j)) continue;
                     float x0 = gridMin.x + i * Cell, z0 = gridMin.y + j * Cell, x1 = x0 + Cell, z1 = z0 + Cell;
                     bool well = deckAbove && Staircase.InStairwell(CellCentre(i, j));
-                    if (level > 0 && Staircase.InStairwell(CellCentre(i, j))) continue; // the stairs come up through here
-                    Quad(verts, uvs, tris, x0, z0, x1, z1, baseY + 0.012f, up: true);
+                    // (Upstairs the stairs come up through here: no floor, but the room's ceiling stays.)
+                    if (!(level > 0 && Staircase.InStairwell(CellCentre(i, j)))) Quad(verts, uvs, tris, x0, z0, x1, z1, baseY + 0.012f, up: true);
                     if (well) continue; // the stairs go up through here
                     Quad(ceilVerts, ceilUvs, ceilTris, x0, z0, x1, z1, baseY + ceilingHeight, up: false);  // seen from inside
-                    if (deckAbove) continue;
-                    // A flat roof over every built room, whatever its shape (like a pub's flat-roofed extension),
-                    // with a brick parapet and coping along every outside edge.
-                    Quad(roofVerts, roofUvs, roofTris, x0, z0, x1, z1, baseY + ceilingHeight + RoofLift, up: true);
-                    if (!Built(level, i - 1, j)) Parapet(wallVerts, wallUvs, wallTris, new Vector3(x0, 0f, z0), new Vector3(x0, 0f, z1), Vector3.left, baseY);
-                    if (!Built(level, i + 1, j)) Parapet(wallVerts, wallUvs, wallTris, new Vector3(x1, 0f, z1), new Vector3(x1, 0f, z0), Vector3.right, baseY);
-                    if (!Built(level, i, j - 1)) Parapet(wallVerts, wallUvs, wallTris, new Vector3(x1, 0f, z0), new Vector3(x0, 0f, z0), Vector3.back, baseY);
-                    if (!Built(level, i, j + 1)) Parapet(wallVerts, wallUvs, wallTris, new Vector3(x0, 0f, z1), new Vector3(x1, 0f, z1), Vector3.forward, baseY);
+                    // (Roofs are one layer over everything: see BuildRoofs.)
                 }
             SetMesh(s.Floor, verts, uvs, tris);
             SetMesh(s.Ceiling, ceilVerts, ceilUvs, ceilTris);

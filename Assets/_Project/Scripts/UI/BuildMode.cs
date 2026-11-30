@@ -24,7 +24,7 @@ namespace BarOwner.UI
     /// </summary>
     public class BuildMode : MonoBehaviour
     {
-        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms, Floors, Kitchen }
+        private enum Tab { Furniture, Walls, Bar, FitOut, Decor, Rooms, Floors, Kitchen, Roof }
 
         private static BuildMode _instance;
 
@@ -84,14 +84,14 @@ namespace BarOwner.UI
         {
             Tab.Decor or Tab.Floors => Feature.Decor,
             Tab.Kitchen => Feature.Kitchen,
-            Tab.Walls or Tab.Rooms => Feature.Building,
+            Tab.Walls or Tab.Rooms or Tab.Roof => Feature.Building,
             _ => null,
         };
 
         private Button TabButton(Tab t) => t switch
         {
             Tab.Furniture => furnitureTab, Tab.Walls => wallsTab, Tab.Bar => barTab, Tab.FitOut => fitOutTab,
-            Tab.Decor => decorTab, Tab.Rooms => roomsTab, Tab.Floors => floorsTab, _ => kitchenTab,
+            Tab.Decor => decorTab, Tab.Rooms => roomsTab, Tab.Floors => floorsTab, Tab.Roof => _roofTab, _ => kitchenTab,
         };
 
         private static readonly Color Locked = new(0.3f, 0.28f, 0.26f);
@@ -164,6 +164,7 @@ namespace BarOwner.UI
             if (kitchenTab != null) kitchenTab.onClick.AddListener(() => SetTab(Tab.Kitchen));
             closeButton.onClick.AddListener(Exit);
             MakeFloorButton();
+            MakeRoofTab();
             RoomPainter.Changed += MarkOverlayDirty;
             RoomBuilder.Changed += MarkOverlayDirty;
             Placeable.SeatsChanged += MarkCatalogueDirty;
@@ -290,14 +291,15 @@ namespace BarOwner.UI
             if (GameInput.Pressed(GameAction.Build)) { Exit(); return; }
 
             bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            if (kb.pageUpKey.wasPressedThisFrame) SetLevel(1);
-            if (kb.pageDownKey.wasPressedThisFrame) SetLevel(0);
+            if (kb.pageUpKey.wasPressedThisFrame) SetLevel(StepLevel(+1));
+            if (kb.pageDownKey.wasPressedThisFrame) SetLevel(StepLevel(-1));
             RefreshLevelVisibility(false);
             MoveCamera(kb, mouse, overUi);
             RefreshOverlay();
 
             PulseTabs();
-            if (_tab == Tab.Rooms || _tab == Tab.Floors) UpdatePainting(mouse, overUi);
+            if (_tab == Tab.Roof && _ghost == null) UpdateRoofing(mouse, overUi);
+            else if (_tab == Tab.Rooms || _tab == Tab.Floors) UpdatePainting(mouse, overUi);
             else if (_ghost != null) UpdateGhost(kb, mouse, overUi);
             else
             {
@@ -322,6 +324,7 @@ namespace BarOwner.UI
             if (_playerCamera != null) _playerCamera.enabled = false;
             buildCamera.cullingMask &= ~(1 << hiddenLayer);
             buildCamera.enabled = true;
+            if (_level == RoofLevel) _level = 0;
             Vector3 p = PlayerMotor.LocalPlayer.transform.position;
             _level = HasUpstairs ? UpperFloor.LevelOf(p) : 0;
             _focus = new Vector3(p.x, LevelY, p.z);
@@ -345,6 +348,7 @@ namespace BarOwner.UI
             CancelGhost();
             CancelPaint();
             _active = false;
+            ClearRoofPreview();
             ShowUpstairs(true);
             if (buildCamera != null) buildCamera.enabled = false;
             if (_playerCamera != null) _playerCamera.enabled = true;
@@ -390,8 +394,16 @@ namespace BarOwner.UI
         private bool MouseOnFloor(Mouse mouse, out Vector3 point)
         {
             Ray ray = buildCamera.ScreenPointToRay(mouse.position.ReadValue());
-            var floor = new Plane(Vector3.up, new Vector3(0f, LevelY, 0f));
             point = default;
+            if (_level == RoofLevel)
+            {
+                // The roof view: the point on whichever roof is under the mouse.
+                float nearest = float.MaxValue;
+                foreach (var h in Physics.RaycastAll(ray, 120f, ~0, QueryTriggerInteraction.Ignore))
+                    if (RoofSurface.IsRoof(h.collider) && h.distance < nearest) { nearest = h.distance; point = h.point; }
+                if (nearest < float.MaxValue) return true;
+            }
+            var floor = new Plane(Vector3.up, new Vector3(0f, LevelY, 0f));
             if (!floor.Raycast(ray, out float enter)) return false;
             point = ray.GetPoint(enter);
             point.y = LevelY;
@@ -408,7 +420,17 @@ namespace BarOwner.UI
         private float _nextLevelRefresh;
 
         private static bool HasUpstairs => UpperFloor.Open;
-        private float LevelY => _level * UpperFloor.Height;
+        /// <summary>The roof view is always the top "floor" (above the first floor, or the ground floor before that's bought).</summary>
+        private const int RoofLevel = 2;
+        private int _floorBeforeRoof;
+        private float LevelY => Mathf.Min(_level, 1) * UpperFloor.Height;
+
+        private int StepLevel(int dir)
+        {
+            int l = _level + dir;
+            if (l == 1 && !HasUpstairs) l += dir;
+            return Mathf.Clamp(l, 0, RoofLevel);
+        }
 
         /// <summary>The floor switch next to Done (shown once the first floor's bought). Page Up / Page Down too.</summary>
         private void MakeFloorButton()
@@ -416,7 +438,7 @@ namespace BarOwner.UI
             _floorButton = Instantiate(closeButton, closeButton.transform.parent);
             _floorButton.name = "Button_Floor";
             _floorButton.onClick.RemoveAllListeners();
-            _floorButton.onClick.AddListener(() => SetLevel(_level == 0 ? 1 : 0));
+            _floorButton.onClick.AddListener(() => SetLevel(_level == RoofLevel ? 0 : StepLevel(+1)));
             var rt = (RectTransform)_floorButton.transform;
             rt.anchoredPosition += new Vector2(-(rt.sizeDelta.x + 12f), 0f);
             _floorButton.GetComponent<Image>().color = new Color(0.95f, 0.78f, 0.45f);
@@ -425,16 +447,27 @@ namespace BarOwner.UI
 
         private void SetLevel(int level)
         {
-            level = HasUpstairs ? Mathf.Clamp(level, 0, 1) : 0;
+            level = Mathf.Clamp(level, 0, RoofLevel);
+            if (level == 1 && !HasUpstairs) level = 0;
             if (level == _level) return;
             CancelGhost();
             CancelPaint();
+            ClearRoofPreview();
+            if (level == RoofLevel) _floorBeforeRoof = _level;
             _level = level;
+            // The roof view shows the roofs (hidden otherwise, so you can see into the rooms) and only roof things.
+            if (buildCamera != null)
+            {
+                if (_level == RoofLevel) buildCamera.cullingMask |= 1 << hiddenLayer;
+                else buildCamera.cullingMask &= ~(1 << hiddenLayer);
+            }
+            if (_level == RoofLevel) SetTab(Tab.Roof);
+            else if (_tab == Tab.Roof) SetTab(Tab.Furniture);
             _focus.y = LevelY;
             RefreshLevelVisibility(true);
             PlaceLevelPlanes();
             PlaceCamera();
-            SetStatus(_level == 0 ? Loc.T("Ground floor") : Loc.T("First floor"));
+            SetStatus(_level == 0 ? Loc.T("Ground floor") : _level == 1 ? Loc.T("First floor") : Loc.T("Roof"));
         }
 
         /// <summary>The grid and the room overlay sit on the floor you're working on.</summary>
@@ -450,10 +483,9 @@ namespace BarOwner.UI
         {
             if (_floorButton != null)
             {
-                bool show = HasUpstairs;
-                if (_floorButton.gameObject.activeSelf != show) _floorButton.gameObject.SetActive(show);
+                if (!_floorButton.gameObject.activeSelf) _floorButton.gameObject.SetActive(true);
                 var label = _floorButton.GetComponentInChildren<Text>();
-                string text = _level == 0 ? Loc.T("Ground floor  [PgUp]") : Loc.T("First floor  [PgDn]");
+                string text = _level == 0 ? Loc.T("Ground floor  [PgUp]") : _level == 1 ? Loc.T("First floor  [PgUp/Dn]") : Loc.T("Roof  [PgDn]");
                 if (label != null && label.text != text) label.text = text;
             }
             if (!now && Time.unscaledTime < _nextLevelRefresh) return;
@@ -537,6 +569,9 @@ namespace BarOwner.UI
 
         private void SetTab(Tab tab)
         {
+            // The Roof tab is the roof view (the top "floor"); any other tab is for a floor.
+            if (_active && tab == Tab.Roof && _level != RoofLevel) { SetLevel(RoofLevel); return; }
+            if (_active && tab != Tab.Roof && _level == RoofLevel) { _tab = tab; SetLevel(_floorBeforeRoof); }
             if (TabNeeds(tab) is { } needs && !Progression.Has(needs))
             {
                 PlayerHUD.ShowLocalMessage($"{Progression.Name(needs)}: {Progression.LockedText(needs).ToLowerInvariant()}", 2.5f);
@@ -554,6 +589,8 @@ namespace BarOwner.UI
             roomsTab.GetComponent<Image>().color = tab == Tab.Rooms ? TabOn : TabOff;
             floorsTab.GetComponent<Image>().color = tab == Tab.Floors ? TabOn : TabOff;
             if (kitchenTab != null) kitchenTab.GetComponent<Image>().color = tab == Tab.Kitchen ? TabOn : TabOff;
+            if (_roofTab != null) _roofTab.GetComponent<Image>().color = tab == Tab.Roof ? TabOn : TabOff;
+
 
             for (int i = catalogueContent.childCount - 1; i >= 0; i--)
             {
@@ -600,6 +637,17 @@ namespace BarOwner.UI
                     // Wall decor (fireplace, frames, mirror, brasses, hooks, hops, radiator).
                     foreach (var type in FurnitureCatalog.All)
                         if (FurnitureCatalog.IsWallDecor(type)) AddFurniture(type);
+                    break;
+                case Tab.Roof:
+                    foreach (var style in new[] { RoofStyle.Gable, RoofStyle.GableTurned, RoofStyle.Hipped, RoofStyle.LeanTo, RoofStyle.LeanToTurned, RoofStyle.Flat })
+                    {
+                        var st = style;
+                        AddItem($"<b>{RoofName(st)}</b>\n<size=17>{RoofBlurb(st)}</size>", () => { CancelGhost(); _roofStyle = st; _roofRemove = false; SetTab(Tab.Roof); },
+                            !_roofRemove && _roofStyle == st ? Suggested : null);
+                    }
+                    AddItem(Loc.T("<b>Take a roof off</b>\n<size=17>click a roof you've built</size>"), () => { CancelGhost(); _roofRemove = true; SetTab(Tab.Roof); }, _roofRemove ? Suggested : null);
+                    foreach (var type in FurnitureCatalog.All)
+                        if (FurnitureCatalog.Placement(type) == PlacementKind.Roof) AddFurniture(type);
                     break;
                 case Tab.Rooms:
                     AddItem(Loc.T("<color=#1d6b3a><b>Customer area</b></color>\n<size=17>seats, decor, glasses</size>"), () => _paintType = RoomType.Customer);
@@ -790,6 +838,100 @@ namespace BarOwner.UI
             MakeGhost(placeable.gameObject);
         }
 
+        private FurnitureType? _reshapeTo; // moving stairs: the shape they'll be when put down
+
+        // ---------------------------------------------------------------- roofs (one layer over the top of every room)
+
+        private Button _roofTab;
+        private RoofStyle _roofStyle = RoofStyle.Gable;
+
+        private static string RoofName(RoofStyle s) => s switch
+        {
+            RoofStyle.Gable => Loc.T("Pitched roof"),
+            RoofStyle.GableTurned => Loc.T("Pitched (turned)"),
+            RoofStyle.Hipped => Loc.T("Hipped roof"),
+            RoofStyle.LeanTo => Loc.T("Lean-to"),
+            RoofStyle.LeanToTurned => Loc.T("Lean-to (turned)"),
+            _ => Loc.T("Flat roof"),
+        };
+
+        private static string RoofBlurb(RoofStyle s) => s switch
+        {
+            RoofStyle.Gable => Loc.T("slate, gable ends"),
+            RoofStyle.GableTurned => Loc.T("ridge the other way"),
+            RoofStyle.Hipped => Loc.T("slopes on all sides"),
+            RoofStyle.LeanTo => Loc.T("one slope, high at the back"),
+            RoofStyle.LeanToTurned => Loc.T("one slope, the other way"),
+            _ => Loc.T("a flat slab (a canopy)"),
+        };
+
+        /// <summary>The Roof tab: a button after Kitchen (made here, like the floor switch).</summary>
+        private void MakeRoofTab()
+        {
+            var from = kitchenTab != null ? kitchenTab : floorsTab;
+            _roofTab = Instantiate(from, from.transform.parent);
+            _roofTab.name = "Button_Roof";
+            _roofTab.onClick.RemoveAllListeners();
+            _roofTab.onClick.AddListener(() => SetLevel(RoofLevel));
+            var rt = (RectTransform)_roofTab.transform;
+            rt.anchoredPosition += new Vector2(rt.sizeDelta.x + 5f, 0f);
+            var label = _roofTab.GetComponentInChildren<Text>();
+            if (label != null) label.text = Loc.T("Roof");
+            foreach (var img in _roofTab.GetComponentsInChildren<Image>()) if (img.gameObject.name == "Icon") Destroy(img.gameObject);
+        }
+
+        private GameObject _roofGhost;
+        private Mesh _roofGhostMesh;
+        private bool _roofRemove;
+        private Vector3? _roofDragStart;
+
+        /// <summary>
+        /// The Roof view: drag out a rectangle to lay a roof of the chosen shape (shown in blue while you drag; it sits
+        /// on the highest room under it), click a roof to give it the chosen shape, or take it off.
+        /// </summary>
+        private void UpdateRoofing(Mouse mouse, bool overUi)
+        {
+            SetStatus(_roofRemove ? Loc.T("Click a roof you've built to take it off.")
+                : Loc.F("{0}: drag out a rectangle to lay it, or click a roof to change it to this shape. Rooms without one get a flat roof (over the ground floor, the roof deck).", RoofName(_roofStyle)));
+            Ray ray = buildCamera.ScreenPointToRay(mouse.position.ReadValue());
+            float planeY = _floorBeforeRoof * UpperFloor.Height + 3.15f;
+            if (!new Plane(Vector3.up, new Vector3(0f, planeY, 0f)).Raycast(ray, out float enter)) return;
+            Vector3 point = ray.GetPoint(enter);
+            // Snap to the half-metre grid.
+            point = new Vector3(Mathf.Floor(point.x / RoomPainter.Cell) * RoomPainter.Cell + 0.25f, point.y, Mathf.Floor(point.z / RoomPainter.Cell) * RoomPainter.Cell + 0.25f);
+
+            if (!overUi && mouse.leftButton.wasPressedThisFrame) _roofDragStart = point;
+            if (_roofDragStart.HasValue && !_roofRemove)
+            {
+                if (_roofGhost == null)
+                {
+                    _roofGhost = new GameObject("RoofGhost", typeof(MeshFilter), typeof(MeshRenderer));
+                    _roofGhostMesh = new Mesh { name = "RoofGhost" };
+                    _roofGhost.GetComponent<MeshFilter>().sharedMesh = _roofGhostMesh;
+                    _roofGhost.GetComponent<MeshRenderer>().sharedMaterial = ghostOk;
+                }
+                _roofGhost.SetActive(true);
+                RoomBuilder.Instance?.RoofPreview(_roofDragStart.Value, point, _roofStyle, _roofGhostMesh);
+            }
+            if (_roofDragStart.HasValue && mouse.leftButton.wasReleasedThisFrame)
+            {
+                Vector3 start = _roofDragStart.Value;
+                _roofDragStart = null;
+                ClearRoofPreview();
+                var build = BuildManager.Instance;
+                if (build == null) return;
+                bool click = (point - start).sqrMagnitude < 0.01f;
+                if (_roofRemove || click) build.RequestRoofEditRpc(point, _roofStyle, _roofRemove);
+                else build.RequestAddRoofRpc(start, point, _roofStyle);
+            }
+        }
+
+        private void ClearRoofPreview()
+        {
+            if (_roofGhost != null) _roofGhost.SetActive(false);
+            _roofDragStart = null;
+        }
+
         private static bool IsStairs(FurnitureType t) => t == FurnitureType.Staircase || t == FurnitureType.StaircaseLeft || t == FurnitureType.StaircaseRight;
 
         private static FurnitureType NextStairs(FurnitureType t) => t switch
@@ -806,14 +948,22 @@ namespace BarOwner.UI
             // Stairs: [T] changes the shape (straight, turn left, turn right), like The Sims.
             if (kb.tKey.wasPressedThisFrame)
             {
-                var current = _buyingFurniture ?? (_moving != null && !_moving.IsDecor ? _moving.Furniture : (FurnitureType?)null);
+                var current = _buyingFurniture ?? _reshapeTo ?? (_moving != null && !_moving.IsDecor ? _moving.Furniture : (FurnitureType?)null);
                 if (current.HasValue && IsStairs(current.Value))
                 {
                     var next = NextStairs(current.Value);
                     if (_moving != null)
                     {
-                        BuildManager.Instance?.RequestReshapeStairsRpc(_moving.NetworkObject, next);
-                        CancelGhost();
+                        // Moving placed stairs: the blue ghost changes shape; it's only rebuilt when you put it down.
+                        var prefab = BuildManager.Instance?.FurniturePrefab(next)?.gameObject;
+                        if (prefab == null) return;
+                        _reshapeTo = next;
+                        if (_ghost != null) Destroy(_ghost);
+                        _ghostRenderers.Clear();
+                        MakeGhost(prefab);
+                        _footprint = prefab.GetComponent<BoxCollider>();
+                        _ghostShowsValid = !_ghostShowsValid; SetGhostValid(!_ghostShowsValid); // repaint the new ghost
+                        SetStatus(FurnitureCatalog.Name(next));
                         return;
                     }
                     float keepYaw = _yaw;
@@ -932,7 +1082,8 @@ namespace BarOwner.UI
             if (overUi || !mouse.leftButton.wasPressedThisFrame || !_ghostValid) return;
             if (_moving != null)
             {
-                build.RequestMoveRpc(_moving.NetworkObject, point, _yaw);
+                if (_reshapeTo.HasValue) build.RequestReshapeStairsRpc(_moving.NetworkObject, _reshapeTo.Value, point, _yaw);
+                else build.RequestMoveRpc(_moving.NetworkObject, point, _yaw);
                 CancelGhost();
             }
             else if (_buyingFurniture.HasValue) build.RequestBuyFurnitureRpc(_buyingFurniture.Value, point, _yaw); // keep placing more
@@ -1012,6 +1163,7 @@ namespace BarOwner.UI
             _ghost = null;
             _ghostRenderers.Clear();
             _moving = null;
+            _reshapeTo = null;
             _buyingFurniture = null;
             _buyingDecor = null;
             _footprint = null;

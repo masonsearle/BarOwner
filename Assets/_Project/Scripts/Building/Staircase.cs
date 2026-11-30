@@ -42,9 +42,8 @@ namespace BarOwner.Building
             : new Vector3(turn * (TurnSize * 0.5f - 0.3f), 0f, TurnSize * 0.5f - Width * 0.5f);
 
         /// <summary>The holes in the deck (local XZ rects) over the parts of the stairs without headroom.</summary>
-        public static IEnumerable<Rect> WellsLocal(int turn)
+        public static IEnumerable<Rect> WellsLocal(int turn, float pad = 0.05f)
         {
-            const float pad = 0.05f;
             if (turn == 0)
             {
                 // From about 30% up (where your head would reach the ceiling) to the top.
@@ -59,12 +58,16 @@ namespace BarOwner.Building
             yield return Rect.MinMaxRect(Mathf.Min(sx0, sx1) - pad, h - Width - pad, Mathf.Max(sx0, sx1) + pad, h + pad);
         }
 
-        /// <summary>The stairwells in world XZ.</summary>
-        public IEnumerable<Rect> Wells
+        /// <summary>The stairwells in world XZ (a touch wider than the stairs).</summary>
+        public IEnumerable<Rect> Wells => WellsWorld(0.05f);
+
+        /// <summary>The stairwells in world XZ, exactly the stairs' width.</summary>
+        public IEnumerable<Rect> ExactWells => WellsWorld(0f);
+
+        private IEnumerable<Rect> WellsWorld(float pad)
         {
-            get
             {
-                foreach (var r in WellsLocal(turn))
+                foreach (var r in WellsLocal(turn, pad))
                 {
                     Vector3 a = transform.TransformPoint(new Vector3(r.xMin, 0f, r.yMin));
                     Vector3 b = transform.TransformPoint(new Vector3(r.xMax, 0f, r.yMax));
