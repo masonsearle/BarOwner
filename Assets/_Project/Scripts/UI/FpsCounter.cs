@@ -39,7 +39,8 @@ namespace BarOwner.UI
             _text.rectTransform.anchorMin = _text.rectTransform.anchorMax = _text.rectTransform.pivot = new Vector2(1f, 0f);
             _text.supportRichText = true;
             _pill = HudKit.Pillify(_text, new Color(0.06f, 0.04f, 0.03f, 0.55f), new Vector2(10f, 3f)).gameObject;
-            _shown = PlayerPrefs.GetInt(PrefKey, 0) == 1;
+            // Release builds always start with it hidden (so it never ends up in footage); F3 still shows it.
+            _shown = (Application.isEditor || Debug.isDebugBuild) && PlayerPrefs.GetInt(PrefKey, 0) == 1;
             _pill.SetActive(_shown);
         }
 

@@ -36,8 +36,9 @@ namespace BarOwner.Saving
         public static string SlotPath(int slot) => Path.Combine(Application.persistentDataPath, $"save_slot{slot + 1}.json");
 
         /// <summary>
-        /// The game was called BarOwner until Nov 2026, and the save folder is named after the game, so bring the old
-        /// pubs across the first time (copied, never moved: the old folder is left as it was).
+        /// The game was called BarOwner until Nov 2026 and the company was DefaultCompany until 30 Nov 2026, and the save
+        /// folder is named after both (…/LocalLow/&lt;company&gt;/&lt;game&gt;), so bring old pubs across the first time
+        /// (copied, never moved: the old folders are left as they were; a slot that's already here is never overwritten).
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void BringOldSavesAcross()
@@ -47,13 +48,22 @@ namespace BarOwner.Saving
                 string dir = Application.persistentDataPath;
                 var parent = Directory.GetParent(dir);
                 if (parent == null) return;
-                string old = Path.Combine(parent.FullName, "BarOwner");
-                if (string.Equals(Path.GetFullPath(old), Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase) || !Directory.Exists(old)) return;
-                Directory.CreateDirectory(dir);
-                foreach (var file in Directory.GetFiles(old, "save_slot*.json"))
+                var grand = parent.Parent;
+                var candidates = new System.Collections.Generic.List<string> { Path.Combine(parent.FullName, "BarOwner") };
+                if (grand != null)
                 {
-                    string target = Path.Combine(dir, Path.GetFileName(file));
-                    if (!File.Exists(target)) File.Copy(file, target);
+                    candidates.Add(Path.Combine(grand.FullName, "DefaultCompany", Application.productName));
+                    candidates.Add(Path.Combine(grand.FullName, "DefaultCompany", "BarOwner"));
+                }
+                foreach (string old in candidates)
+                {
+                    if (string.Equals(Path.GetFullPath(old), Path.GetFullPath(dir), StringComparison.OrdinalIgnoreCase) || !Directory.Exists(old)) continue;
+                    Directory.CreateDirectory(dir);
+                    foreach (var file in Directory.GetFiles(old, "save_slot*.json"))
+                    {
+                        string target = Path.Combine(dir, Path.GetFileName(file));
+                        if (!File.Exists(target)) File.Copy(file, target);
+                    }
                 }
             }
             catch (Exception e) { Debug.LogWarning($"[SaveSystem] Couldn't bring old saves across: {e.Message}"); }
