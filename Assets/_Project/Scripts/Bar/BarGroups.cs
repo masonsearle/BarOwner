@@ -27,6 +27,13 @@ namespace BarOwner.Bar
             return group >= 0 && group < Groups.Count ? Groups[group] : (IReadOnlyList<BarPiece>)System.Array.Empty<BarPiece>();
         }
 
+        /// <summary>The middle of a bar (for labels).</summary>
+        public static Vector3 CentreOf(int group)
+        {
+            Refresh();
+            return group >= 0 && group < Groups.Count ? Centre(Groups[group]) : Vector3.zero;
+        }
+
         public static int GroupOf(BarPiece piece)
         {
             Refresh();

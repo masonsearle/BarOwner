@@ -302,7 +302,8 @@ namespace BarOwner.UI
                     var m = StaffManager.Instance;
                     if (m == null) break;
                     sb.Append(StaffManager.MaxStaff).Append('|');
-                    foreach (var s in m.Hired) sb.Append(s.Id).Append(s.Rota).Append(s.Morale).Append(s.Xp).Append(s.WagePence).Append(s.WantsPence).Append(s.SickDays).Append(',');
+                    foreach (var s in m.Hired) sb.Append(s.Id).Append(s.Rota).Append(s.Morale).Append(s.Xp).Append(s.WagePence).Append(s.WantsPence).Append(s.SickDays).Append('b').Append(s.BarPin).Append(',');
+                    sb.Append(BarOwner.Bar.BarGroups.Count).Append('|');
                     sb.Append('|');
                     foreach (var a in m.Applicants) sb.Append(a.Id).Append(',');
                     sb.Append('|').Append(MessagesApp.Unread());

@@ -267,8 +267,9 @@ namespace BarOwner.Player
             string look = null;
             if (_lookInteractable != null)
             {
-                string prompt = _lookInteractable.GetPrompt(this);
-                if (prompt.StartsWith("~")) look = prompt.Substring(1);
+                string prompt = _lookInteractable.GetPrompt(this) ?? "";
+                if (prompt.Length == 0) look = null;
+                else if (prompt.StartsWith("~")) look = prompt.Substring(1);
                 else look = $"{(_lookInteractable is IHoldInteractable ? "Hold [E]" : "[E]")} {prompt}";
             }
             else if (_lookGrabbable != null && _lookGrabbable.CanBeGrabbed)
