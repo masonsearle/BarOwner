@@ -161,6 +161,7 @@ namespace BarOwner.UI
             floorsTab.onClick.AddListener(() => SetTab(Tab.Floors));
             if (kitchenTab != null) kitchenTab.onClick.AddListener(() => SetTab(Tab.Kitchen));
             closeButton.onClick.AddListener(Exit);
+            MakeFloorButton();
             RoomPainter.Changed += MarkOverlayDirty;
             RoomBuilder.Changed += MarkOverlayDirty;
             Placeable.SeatsChanged += MarkCatalogueDirty;
@@ -287,6 +288,9 @@ namespace BarOwner.UI
             if (GameInput.Pressed(GameAction.Build)) { Exit(); return; }
 
             bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            if (kb.pageUpKey.wasPressedThisFrame) SetLevel(1);
+            if (kb.pageDownKey.wasPressedThisFrame) SetLevel(0);
+            RefreshLevelVisibility(false);
             MoveCamera(kb, mouse, overUi);
             RefreshOverlay();
 
@@ -317,7 +321,9 @@ namespace BarOwner.UI
             buildCamera.cullingMask &= ~(1 << hiddenLayer);
             buildCamera.enabled = true;
             Vector3 p = PlayerMotor.LocalPlayer.transform.position;
-            _focus = new Vector3(p.x, 0f, p.z);
+            _level = HasUpstairs ? UpperFloor.LevelOf(p) : 0;
+            _focus = new Vector3(p.x, LevelY, p.z);
+            RefreshLevelVisibility(true);
             PlaceCamera();
 
             if (gridRenderer != null) gridRenderer.gameObject.SetActive(true);
@@ -336,6 +342,7 @@ namespace BarOwner.UI
             CancelGhost();
             CancelPaint();
             _active = false;
+            ShowUpstairs(true);
             if (buildCamera != null) buildCamera.enabled = false;
             if (_playerCamera != null) _playerCamera.enabled = true;
             if (gridRenderer != null) gridRenderer.gameObject.SetActive(false);
@@ -380,12 +387,99 @@ namespace BarOwner.UI
         private bool MouseOnFloor(Mouse mouse, out Vector3 point)
         {
             Ray ray = buildCamera.ScreenPointToRay(mouse.position.ReadValue());
-            var floor = new Plane(Vector3.up, Vector3.zero);
+            var floor = new Plane(Vector3.up, new Vector3(0f, LevelY, 0f));
             point = default;
             if (!floor.Raycast(ray, out float enter)) return false;
             point = ray.GetPoint(enter);
-            point.y = 0f;
+            point.y = LevelY;
             return true;
+        }
+
+        // ---------------------------------------------------------------- floors (GDD M28)
+
+        private int _level;
+        private Button _floorButton;
+        private readonly List<Renderer> _upstairsRenderers = new();
+        private bool _upstairsHidden;
+        private float _nextLevelRefresh;
+
+        private static bool HasUpstairs => ExpansionManager.IsUnlocked(ExpansionId.FirstFloor) && UpperFloor.Instance != null;
+        private float LevelY => _level * UpperFloor.Height;
+
+        /// <summary>The floor switch next to Done (shown once the first floor's bought). Page Up / Page Down too.</summary>
+        private void MakeFloorButton()
+        {
+            _floorButton = Instantiate(closeButton, closeButton.transform.parent);
+            _floorButton.name = "Button_Floor";
+            _floorButton.onClick.RemoveAllListeners();
+            _floorButton.onClick.AddListener(() => SetLevel(_level == 0 ? 1 : 0));
+            var rt = (RectTransform)_floorButton.transform;
+            rt.anchoredPosition += new Vector2(-(rt.sizeDelta.x + 12f), 0f);
+            _floorButton.GetComponent<Image>().color = new Color(0.95f, 0.78f, 0.45f);
+            _floorButton.gameObject.SetActive(false);
+        }
+
+        private void SetLevel(int level)
+        {
+            level = HasUpstairs ? Mathf.Clamp(level, 0, 1) : 0;
+            if (level == _level) return;
+            CancelGhost();
+            CancelPaint();
+            _level = level;
+            _focus.y = LevelY;
+            if (_level > 0 && (_tab == Tab.Rooms || _tab == Tab.Floors)) SetTab(Tab.Furniture);
+            RefreshLevelVisibility(true);
+            PlaceCamera();
+            SetStatus(_level == 0 ? Loc.T("Ground floor") : Loc.T("First floor"));
+        }
+
+        /// <summary>On the ground floor the upstairs (floor, walls and everything on it) is hidden from the build camera.</summary>
+        private void RefreshLevelVisibility(bool now)
+        {
+            if (_floorButton != null)
+            {
+                bool show = HasUpstairs;
+                if (_floorButton.gameObject.activeSelf != show) _floorButton.gameObject.SetActive(show);
+                var label = _floorButton.GetComponentInChildren<Text>();
+                string text = _level == 0 ? Loc.T("Ground floor  [PgUp]") : Loc.T("First floor  [PgDn]");
+                if (label != null && label.text != text) label.text = text;
+            }
+            if (!now && Time.unscaledTime < _nextLevelRefresh) return;
+            _nextLevelRefresh = Time.unscaledTime + 0.5f;
+            ShowUpstairs(true);
+            if (!_active || _level > 0 || !HasUpstairs) return;
+            _upstairsRenderers.Clear();
+            UpperFloor.Instance.CollectRenderers(_upstairsRenderers);
+            foreach (var p in Placeable.All)
+                if (p != null && p.IsSpawned && UpperFloor.LevelOf(p.transform.position) > 0) _upstairsRenderers.AddRange(p.GetComponentsInChildren<Renderer>());
+            foreach (var r in _upstairsRenderers) if (r != null) r.forceRenderingOff = true;
+            _upstairsHidden = true;
+        }
+
+        private void ShowUpstairs(bool show)
+        {
+            if (!show || !_upstairsHidden) return;
+            foreach (var r in _upstairsRenderers) if (r != null) r.forceRenderingOff = false;
+            _upstairsRenderers.Clear();
+            _upstairsHidden = false;
+        }
+
+        /// <summary>A build-camera ray that only hits things on the floor you're working on.</summary>
+        private bool LevelRaycast(Ray ray, int mask, QueryTriggerInteraction triggers, out RaycastHit best)
+        {
+            best = default;
+            var hits = Physics.RaycastAll(ray, 80f, mask, triggers);
+            float nearest = float.MaxValue;
+            bool found = false;
+            foreach (var h in hits)
+            {
+                if (h.collider.GetComponentInParent<UpperFloor>() != null) continue;
+                var owner = h.collider.GetComponentInParent<Placeable>();
+                float y = owner != null ? owner.transform.position.y : h.point.y;
+                if (HasUpstairs && UpperFloor.LevelOf(new Vector3(0f, y + 0.01f, 0f)) != _level) continue;
+                if (h.distance < nearest) { nearest = h.distance; best = h; found = true; }
+            }
+            return found;
         }
 
         // ---------------------------------------------------------------- catalogue
@@ -431,6 +525,11 @@ namespace BarOwner.UI
 
         private void SetTab(Tab tab)
         {
+            if (_level > 0 && (tab == Tab.Rooms || tab == Tab.Floors))
+            {
+                PlayerHUD.ShowLocalMessage(Loc.T("Room paint and floor finishes are ground floor only for now"), 2.5f);
+                tab = Tab.Furniture;
+            }
             if (TabNeeds(tab) is { } needs && !Progression.Has(needs))
             {
                 PlayerHUD.ShowLocalMessage($"{Progression.Name(needs)}: {Progression.LockedText(needs).ToLowerInvariant()}", 2.5f);
@@ -667,7 +766,7 @@ namespace BarOwner.UI
             Placeable placeable = MouseOnFloor(mouse, out Vector3 floorPoint) ? WallMountNear(floorPoint, 0.6f) : null;
             if (placeable == null)
             {
-                if (!Physics.Raycast(ray, out var hit, 80f, mask, QueryTriggerInteraction.Ignore)) return;
+                if (!LevelRaycast(ray, mask, QueryTriggerInteraction.Ignore, out var hit)) return;
                 placeable = hit.collider.GetComponentInParent<Placeable>();
             }
             if (placeable == null || !placeable.IsSpawned) return;
@@ -945,7 +1044,7 @@ namespace BarOwner.UI
             if (overUi) return;
             Ray ray = buildCamera.ScreenPointToRay(mouse.position.ReadValue());
             int mask = buildCamera.cullingMask & ~((1 << GameLayers.PlayerIndex) | (1 << GameLayers.NpcIndex));
-            if (!Physics.Raycast(ray, out var hit, 80f, mask, QueryTriggerInteraction.Collide)) return;
+            if (!LevelRaycast(ray, mask, QueryTriggerInteraction.Collide, out var hit)) return;
             var piece = hit.collider.GetComponentInParent<Placeable>();
             if (piece == null || !piece.IsSpawned || !piece.TakesFinish || piece.Finish == _wallFinish.Value) return;
             if (!_papered.Add(piece.NetworkObjectId)) return;

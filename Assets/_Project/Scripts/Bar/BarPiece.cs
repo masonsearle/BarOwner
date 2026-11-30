@@ -40,7 +40,7 @@ namespace BarOwner.Bar
             get
             {
                 foreach (var f in BarFixture.All)
-                    if (f != null && Horizontal(f.transform.position - transform.position) < 0.2f) return f;
+                    if (f != null && Horizontal(f.transform.position - transform.position) < 0.2f && Mathf.Abs(f.transform.position.y - transform.position.y) < 2f) return f;
                 return null;
             }
         }
@@ -52,7 +52,7 @@ namespace BarOwner.Bar
             float bestDistance = range;
             foreach (var b in All)
             {
-                if (b == null) continue;
+                if (b == null || Mathf.Abs(b.transform.position.y - p.y) > 2f) continue; // (same floor)
                 float d = Horizontal(b.transform.position - p);
                 if (d < bestDistance) { best = b; bestDistance = d; }
             }

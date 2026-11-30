@@ -62,6 +62,7 @@ namespace BarOwner.Building
         BackBarPlain = 49, // a back bar with no bottle shelf (low: doesn't block the view)
         BarFridge = 50,    // glass-door bottle fridge, a back-bar unit
         SpiritsBar = 51,   // back bar with spirit optics, a mixer gun and the garnish tray (mixed drinks)
+        Staircase = 52,    // ground floor to the first floor (needs the First floor upgrade, GDD M28)
     }
 
     /// <summary>Where something may go.</summary>
@@ -113,7 +114,7 @@ namespace BarOwner.Building
             FurnitureType.Wall, FurnitureType.Doorway, FurnitureType.Window, FurnitureType.HalfWall,
             FurnitureType.BarCounter, FurnitureType.BackBar, FurnitureType.BackBarPlain, FurnitureType.BarFridge, FurnitureType.SpiritsBar, FurnitureType.TapLager, FurnitureType.TapBitter,
             FurnitureType.TapCider, FurnitureType.Till, FurnitureType.GlassRack, FurnitureType.GlassSink, FurnitureType.Glasswasher,
-            FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk,
+            FurnitureType.ToiletCubicle, FurnitureType.HandBasin, FurnitureType.OfficeDesk, FurnitureType.Staircase,
             // (Display boards: the laptop runs the pub. The old catalogue and upgrades boards aren't sold any more.)
             FurnitureType.StaffBoard, FurnitureType.OrderBoard, FurnitureType.EventsBoard, FurnitureType.PriceBoard,
             FurnitureType.KitchenFridge, FurnitureType.Fryer, FurnitureType.Grill, FurnitureType.Oven, FurnitureType.KitchenPass, FurnitureType.MenuBoard,
@@ -155,7 +156,7 @@ namespace BarOwner.Building
             FurnitureType.BarCounter or FurnitureType.BackBar or FurnitureType.BackBarPlain or FurnitureType.BarFridge or FurnitureType.SpiritsBar => PlacementKind.BarPiece,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Glasswasher => PlacementKind.Fixture,
-            FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk => PlacementKind.Facility,
+            FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk or FurnitureType.Staircase => PlacementKind.Facility,
             FurnitureType.KitchenFridge or FurnitureType.Fryer or FurnitureType.Grill or FurnitureType.Oven or FurnitureType.KitchenPass => PlacementKind.Facility,
             FurnitureType.Dartboard or FurnitureType.MenuBoard => PlacementKind.WallMount,
             _ when IsBoard(type) => PlacementKind.WallMount,
@@ -212,6 +213,7 @@ namespace BarOwner.Building
             FurnitureType.GlassRack => Loc.T("Glass rack"),
             FurnitureType.GlassSink => Loc.T("Glass-washing sink"),
             FurnitureType.ToiletCubicle => Loc.T("Toilet cubicle"),
+            FurnitureType.Staircase => Loc.T("Staircase"),
             FurnitureType.HandBasin => Loc.T("Hand basin + mirror"),
             FurnitureType.OfficeDesk => Loc.T("Office desk"),
             FurnitureType.PoolTable => Loc.T("Pool table"),
@@ -267,6 +269,7 @@ namespace BarOwner.Building
             FurnitureType.GlassRack => 4000,
             FurnitureType.GlassSink => 10000,
             FurnitureType.ToiletCubicle => 25000,
+            FurnitureType.Staircase => 90000,
             FurnitureType.HandBasin => 8000,
             FurnitureType.OfficeDesk => 12000,
             FurnitureType.PoolTable => 50000,
@@ -318,6 +321,7 @@ namespace BarOwner.Building
             FurnitureType.Till => Loc.T("goes on a bar counter"),
             FurnitureType.GlassRack or FurnitureType.GlassSink => Loc.T("goes on a bar counter or back bar"),
             FurnitureType.ToiletCubicle => Loc.T("customers queue outside the door; back it against a wall"),
+            FurnitureType.Staircase => Loc.T("up to the first floor (needs the First floor upgrade): place it on the ground floor; it climbs away from you"),
             FurnitureType.HandBasin => Loc.T("where customers wash their hands after the loo; back it against a wall"),
             FurnitureType.OfficeDesk => Loc.T("the laptop lives here once you've bought it"),
             FurnitureType.PoolTable => Loc.T("4 spots round it to stand and watch; the lads love one"),
@@ -514,6 +518,16 @@ namespace BarOwner.Building
         {
             reason = null;
             Vector3 probe = position + Vector3.up;
+            if (footprint != null && footprint.GetComponentInParent<Staircase>() != null)
+            {
+                if (!ExpansionManager.IsUnlocked(ExpansionId.FirstFloor)) { reason = Loc.T("Buy the First floor upgrade on the laptop first"); return false; }
+                Vector3 top = position + rotation * new Vector3(0f, UpperFloor.Height + 1f, Staircase.Length * 0.5f - 0.3f);
+                if (position.y > 1f || !PubZones.IsIndoorOpen(top) || !UpperFloor.Over(position + rotation * Vector3.forward * (Staircase.Length * 0.5f - 0.3f)))
+                {
+                    reason = Loc.T("Stairs go on the ground floor, inside the building, with the top end under the first floor");
+                    return false;
+                }
+            }
             bool structure = kind == PlacementKind.Structure || kind == PlacementKind.BarPiece;
             switch (kind)
             {
@@ -580,6 +594,7 @@ namespace BarOwner.Building
                 var other = hit.GetComponentInParent<Placeable>();
                 if (hit.isTrigger && (other == null || other.Footprint != hit)) continue;
                 if (hit.GetComponentInParent<Bar.Spill>() != null) continue; // a puddle doesn't stop you building
+                if (hit.GetComponentInParent<UpperFloor>() != null) continue; // the stairs go up through it
                 // Flat things (rugs) don't block.
                 if (other != null && other.Footprint != null && other.Footprint.size.y * other.transform.lossyScale.y < 0.1f) continue;
                 // Walls can meet and cross other walls (corners, T-junctions), just not sit exactly on one.

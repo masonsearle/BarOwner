@@ -124,7 +124,7 @@ namespace BarOwner.Building
         public static bool TryGet(Vector3 p, out RoomType type)
         {
             type = RoomType.Default;
-            if (Instance == null || Instance._lookup.Count == 0) return false;
+            if (Instance == null || Instance._lookup.Count == 0 || p.y > 2.7f) return false; // (painting is the ground floor's)
             return Instance._lookup.TryGetValue(Key(CellX(p.x), CellZ(p.z)), out type);
         }
 
@@ -136,7 +136,7 @@ namespace BarOwner.Building
         }
 
         /// <summary>Open land with an outdoor surface laid (patio, decking, gravel): an outdoor customer area.</summary>
-        public static bool IsOutdoorArea(Vector3 p) =>
+        public static bool IsOutdoorArea(Vector3 p) => p.y < 2.7f &&
             FloorFinishes.IsOutdoor(FloorAt(p)) && PubZones.OnLand(p) && !PubZones.IsIndoorOpen(p);
 
         /// <summary>Can this finish go on this cell? Indoor finishes inside, outdoor ones on open land.</summary>

@@ -265,6 +265,9 @@ namespace BarOwner.EditorTools
                     case FurnitureType.SpiritsBar:
                         BuildSpiritsBar(root, m, box);
                         break;
+                    case FurnitureType.Staircase:
+                        BuildStaircase(root, m, box);
+                        break;
                     case FurnitureType.TapLager:
                     case FurnitureType.TapBitter:
                     case FurnitureType.TapCider:
@@ -440,6 +443,46 @@ namespace BarOwner.EditorTools
         /// (gin, vodka, rum, whisky) upside down on a brass rail against the wall, the mixer gun on the right of the top
         /// and the ice & garnish tray on the left. Staff stand on its +Z side like any back bar.
         /// </summary>
+        /// <summary>
+        /// A staircase (GDD M28): 1.2 m wide, 5.5 m long, climbing 3.3 m towards +Z from the middle of its footprint.
+        /// People walk on an invisible ramp under the steps; the footprint is a trigger that reaches up past the first
+        /// floor so nothing's built over the stairwell. Art to come (Prop_Staircase); greybox steps until then.
+        /// </summary>
+        private static void BuildStaircase(GameObject root, Palette m, BoxCollider box)
+        {
+            const float L = Staircase.Length, W = Staircase.Width, H = UpperFloor.Height;
+            box.isTrigger = true;
+            box.center = new Vector3(0f, (H + 1.3f) * 0.5f, 0f);
+            box.size = new Vector3(W, H + 1.3f, L);
+            if (ArtProp(root.transform, "Prop_Staircase", Vector3.zero) == null)
+            {
+                const int steps = 16;
+                float rise = H / steps, run = L / steps;
+                for (int i = 0; i < steps; i++)
+                {
+                    float top = (i + 1) * rise;
+                    Primitive(PrimitiveType.Cube, "Step", root.transform, new Vector3(0f, top * 0.5f, -L * 0.5f + (i + 0.5f) * run), new Vector3(W, top, run), i % 2 == 0 ? m.Wood : m.WoodDark, false);
+                }
+                // Handrails both sides, along the slope.
+                float slope = Mathf.Atan2(H, L) * Mathf.Rad2Deg, len = Mathf.Sqrt(H * H + L * L);
+                foreach (float side in new[] { -1f, 1f })
+                {
+                    var rail = Primitive(PrimitiveType.Cube, "Handrail", root.transform, new Vector3(side * (W * 0.5f - 0.03f), H * 0.5f + 0.95f, 0f), new Vector3(0.05f, 0.06f, len), m.Brass, false);
+                    rail.transform.localRotation = Quaternion.Euler(-slope, 0f, 0f);
+                }
+            }
+            // The walking surface (and what the NavMesh uses): a thin box along the slope, just under the step noses.
+            var rampGo = new GameObject("Ramp");
+            rampGo.transform.SetParent(root.transform, false);
+            float angle = Mathf.Atan2(H, L) * Mathf.Rad2Deg, length = Mathf.Sqrt(H * H + L * L);
+            rampGo.transform.localPosition = new Vector3(0f, H * 0.5f - 0.05f, 0f);
+            rampGo.transform.localRotation = Quaternion.Euler(-angle, 0f, 0f);
+            var ramp = rampGo.AddComponent<BoxCollider>();
+            ramp.size = new Vector3(W - 0.1f, 0.1f, length + 0.15f);
+            var stairs = root.AddComponent<Staircase>();
+            SetRef(stairs, "ramp", ramp);
+        }
+
         private static void BuildSpiritsBar(GameObject root, Palette m, BoxCollider box)
         {
             BuildBackBar(root, m, box, bottles: false);

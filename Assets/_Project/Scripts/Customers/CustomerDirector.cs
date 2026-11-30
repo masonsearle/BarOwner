@@ -132,6 +132,20 @@ namespace BarOwner.Customers
             foreach (var p in Placeable.All)
             {
                 if (p == null || !p.IsSpawned) continue;
+                // Stairs: their ramp is walkable (ground floor to first floor).
+                if (p.TryGetComponent(out Staircase stairs))
+                {
+                    var ramp = stairs.Ramp;
+                    if (ramp != null)
+                        sources.Add(new NavMeshBuildSource
+                        {
+                            shape = NavMeshBuildSourceShape.Box,
+                            size = Vector3.Scale(ramp.size, ramp.transform.lossyScale),
+                            transform = Matrix4x4.TRS(ramp.transform.TransformPoint(ramp.center), ramp.transform.rotation, Vector3.one),
+                            area = 0,
+                        });
+                    continue;
+                }
                 // Walk-in pieces (toilet cubicles): only their partitions are in the way.
                 if (p.NavBlockers != null && p.NavBlockers.Length > 0)
                 {

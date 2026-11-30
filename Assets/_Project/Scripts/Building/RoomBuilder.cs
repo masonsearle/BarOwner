@@ -79,7 +79,7 @@ namespace BarOwner.Building
         public static bool IsBuilt(Vector3 p)
         {
             var r = Instance;
-            if (r == null || r._built == null) return false;
+            if (r == null || r._built == null || p.y > 2.7f) return false; // rooms on the land are one storey
             int i = Mathf.FloorToInt((p.x - r.gridMin.x) / Cell), j = Mathf.FloorToInt((p.z - r.gridMin.y) / Cell);
             if (i < 0 || j < 0 || i >= r._w || j >= r._h) return false;
             return r._built[i + j * r._w];
@@ -103,7 +103,7 @@ namespace BarOwner.Building
                 int hash = 17;
                 foreach (var p in Placeable.All)
                 {
-                    if (p == null || !p.IsSpawned || p.IsDecor || !FurnitureCatalog.EnclosesRoom(p.Furniture)) continue;
+                    if (p == null || !p.IsSpawned || p.IsDecor || !FurnitureCatalog.EnclosesRoom(p.Furniture) || p.transform.position.y > 2.7f) continue;
                     Vector3 pos = p.transform.position;
                     int h = Mathf.RoundToInt(pos.x * 4f) * 73856093 ^ Mathf.RoundToInt(pos.z * 4f) * 19349663 ^ Mathf.RoundToInt(p.transform.eulerAngles.y) * 83492791;
                     hash += h; // order doesn't matter
@@ -121,7 +121,7 @@ namespace BarOwner.Building
             foreach (var line in fixedWalls) BlockLine(new Vector2(line.x, line.y), new Vector2(line.z, line.w));
             foreach (var p in Placeable.All)
             {
-                if (p == null || !p.IsSpawned || p.IsDecor || !FurnitureCatalog.EnclosesRoom(p.Furniture)) continue;
+                if (p == null || !p.IsSpawned || p.IsDecor || !FurnitureCatalog.EnclosesRoom(p.Furniture) || p.transform.position.y > 2.7f) continue;
                 Vector3 c = p.transform.position;
                 Vector3 along = p.transform.right * 0.5f; // wall pieces run along their local X, 1 m long
                 BlockLine(new Vector2(c.x - along.x, c.z - along.z), new Vector2(c.x + along.x, c.z + along.z));

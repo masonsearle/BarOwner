@@ -1,0 +1,26 @@
+# Art pass 10: the staircase and the upstairs (code chat, 30 Nov 2026)
+
+The first floor is in (GDD M28): buy the **First floor** upgrade on the laptop, put a **staircase** in (build mode,
+Fit-out tab), and build upstairs. It works in greybox. These make it look right. Unity picks the FBX files up by
+name from `Art/Props`; then run **Build Pub Scene**.
+
+## 1. `Prop_Staircase.fbx` (most important)
+- **Size:** 1.2 m wide, 5.5 m long, rising **3.3 m** (16 steps, each about 0.206 rise × 0.344 run).
+- **Origin:** on the floor at the **middle of the footprint**. The stairs climb towards **+Z**: the bottom step
+  starts at z −2.75, and the top step's nose is at z +2.75, at y 3.3.
+- **Look:** a pub's back stairs: dark wooden treads and risers, a closed string on both sides, turned spindles and
+  a brass or dark-wood handrail on both sides about 0.95 m above the step noses. A carpet runner (deep red, brass stair
+  rods) would be lovely.
+- **No colliders** are needed: the code adds an invisible ramp people walk on.
+
+## 2. `Prop_Balustrade.fbx` (nice to have)
+- A 1 m length of banister rail with spindles, about 0.95 m high, origin on the floor at the middle, running along
+  local X. The code will line the stairwell's open edges upstairs with these in a later pass.
+
+## 3. Upstairs walls (optional, later)
+- The upstairs uses the greybox brick and wallpaper for now. A `Prop_UpstairsFront.fbx` (the first-floor storey of
+  the street front: brick, three sash windows, a string course between the floors) would finish the outside.
+  It sits on top of `Prop_PubFront` at y 3.3, origin like `Prop_PubFront`, about 8 m wide and 3.2 m tall.
+
+## Notes
+- Same export rules and licence notes as before (`claude/Licences.md`).

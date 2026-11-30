@@ -15,13 +15,14 @@ namespace BarOwner.Building
         Laptop = 5,
         Trays = 6,
         NightCleaner = 7,
+        FirstFloor = 8,   // GDD M28: the floor above the pub (place a staircase to get up there)
     }
 
     /// <summary>Price, reputation needed and prerequisites for each upgrade.</summary>
     public static class Expansions
     {
         /// <summary>What's for sale (the laptop's Upgrades app). The office laptop itself now comes with the pub.</summary>
-        public static readonly ExpansionId[] All = { ExpansionId.NightCleaner, ExpansionId.Trays };
+        public static readonly ExpansionId[] All = { ExpansionId.NightCleaner, ExpansionId.Trays, ExpansionId.FirstFloor };
 
         /// <summary>What the night cleaner charges each night (once you've taken them on).</summary>
         public const int NightCleanerFeePence = 1200;
@@ -31,6 +32,7 @@ namespace BarOwner.Building
             ExpansionId.Laptop => Loc.T("Office laptop"),
             ExpansionId.Trays => Loc.T("Glass trays"),
             ExpansionId.NightCleaner => Loc.T("Night cleaner"),
+            ExpansionId.FirstFloor => Loc.T("First floor"),
             _ => id.ToString(),
         };
 
@@ -38,6 +40,7 @@ namespace BarOwner.Building
         {
             ExpansionId.Trays => Loc.T("Staff carry 3 more glasses at a time"),
             ExpansionId.NightCleaner => Loc.T("After closing: washes up, racks every glass, mops spills, cleans the loos. £12 a night"),
+            ExpansionId.FirstFloor => Loc.T("Open up the floor above the pub: a whole extra storey to fit out. Put a staircase in (build mode, Fit-out), then Page Up builds upstairs"),
             ExpansionId.Laptop => Loc.T("Run the pub from the office: staff, rota, prices, orders, accounts. +2 staff slots"),
             _ => "",
         };
@@ -47,6 +50,7 @@ namespace BarOwner.Building
             ExpansionId.Laptop => 25000,
             ExpansionId.Trays => 8000,
             ExpansionId.NightCleaner => 4000,
+            ExpansionId.FirstFloor => 600000,
             _ => 0,
         };
 
@@ -54,6 +58,7 @@ namespace BarOwner.Building
         {
             ExpansionId.Laptop => 1f,
             ExpansionId.Trays => 0.5f,
+            ExpansionId.FirstFloor => 3.5f,
             _ => 0f,
         };
 

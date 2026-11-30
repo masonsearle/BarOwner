@@ -40,6 +40,14 @@ namespace BarOwner.EditorTools
             // ceilings), so you can see into the pub while you build.
             var roof = ArtAt(front, "Prop_Roof", new Vector3(-5f, 3.2f, -6.2f), 0f);
             if (roof != null) foreach (var t in roof.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = BuildHiddenLayerIndex;
+            // With the first floor bought, the roof sits a storey higher (GDD M28).
+            var roofUp = ArtAt(front, "Prop_Roof", new Vector3(-5f, 3.2f + UpperFloor.Height, -6.2f), 0f);
+            if (roofUp != null)
+            {
+                foreach (var t in roofUp.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = BuildHiddenLayerIndex;
+                Locked(ExpansionId.FirstFloor, roof);
+                Unlocked(ExpansionId.FirstFloor, roofUp);
+            }
 
             // The front door: hinge at x −4.4, the leaf swinging into the bar (its street face is the model's +Z).
             var door = ArtAt(front, "Prop_FrontDoor", new Vector3(-4.4f, 0f, -6f), 180f);
