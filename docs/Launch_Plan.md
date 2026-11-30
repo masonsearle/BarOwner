@@ -104,7 +104,7 @@ Replaces the "Next:" lists across M7–M25 for now; those move to the backlog.
       "host left" handling, and saves that survive a disconnect. (Clean host-left handling and save-on-leave are done.)
 - [ ] **Pacing retune** (tuning backlog): stretch reputation, unlocks and prices so a campaign gives **20+ hours**
       before it runs out of new things, with a clear mid-game goal (second bar, licences, pub identity-lite). (GDD L5, L6.)
-- [ ] **First-hour polish:** tutorial day 1 must be fun with no confusion. Watch 5 new players and fix every stumble.
+- [x] **First-hour polish** (code pass done 30 Nov 2026: starter bar, opening-night keg change, readable HUD, thumbnails; still to do: watch 5 new players): tutorial day 1 must be fun with no confusion. Watch 5 new players and fix every stumble.
       (The tutorial is built; it needs the watching.)
 - [ ] **Settings players expect:** key rebinding, volume per group (the M8 mixer item), graphics presets, FOV, motion/head-bob
       toggle, UI scale. (FOV, sensitivity, master volume, fullscreen are done; GDD L8.)
