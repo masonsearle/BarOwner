@@ -108,12 +108,14 @@ namespace BarOwner.Building
         {
             Instance = this;
             _cells.OnListChanged += OnCellsChanged;
+            Staircase.Changed += RebuildFloors;
             RebuildLookup();
         }
 
         public override void OnNetworkDespawn()
         {
             _cells.OnListChanged -= OnCellsChanged;
+            Staircase.Changed -= RebuildFloors;
             if (Instance == this) Instance = null;
         }
 
@@ -294,6 +296,7 @@ namespace BarOwner.Building
                 foreach (var c in _cells)
                 {
                     if ((int)c.Floor != i) continue;
+                    if (c.Level > 0 && Staircase.InStairwell(CellCentre(c.X, c.Z, c.Level))) continue; // (the stairwell)
                     int x = c.X, z = c.Z;
                     float x0 = x * Cell, z0 = z * Cell, x1 = x0 + Cell, z1 = z0 + Cell;
                     float y = LevelY(c.Level) + 0.016f;

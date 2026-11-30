@@ -12,9 +12,9 @@ namespace BarOwner.Building
     /// </summary>
     public class Staircase : MonoBehaviour
     {
-        public const float Length = 5.5f, Width = 1.2f;
-        /// <summary>A turning staircase: two 2.75 m flights and a 1.2 m half landing; 3.95 m square overall.</summary>
-        public const float Flight = 2.75f, TurnSize = Width + Flight;
+        public const float Length = 4.6f, Width = 1.2f;
+        /// <summary>A turning staircase: two 2.3 m flights and a 1.2 m half landing; 3.5 m square overall.</summary>
+        public const float Flight = 2.3f, TurnSize = Width + Flight;
 
         public static readonly List<Staircase> All = new();
         /// <summary>A staircase was put in, taken out or moved (the deck recuts its stairwells).</summary>
@@ -47,13 +47,14 @@ namespace BarOwner.Building
             const float pad = 0.05f;
             if (turn == 0)
             {
-                yield return Rect.MinMaxRect(-Width * 0.5f - pad, -Length / 6f, Width * 0.5f + pad, Length * 0.5f + pad);
+                // From about 30% up (where your head would reach the ceiling) to the top.
+                yield return Rect.MinMaxRect(-Width * 0.5f - pad, -Length * 0.5f + Length * 0.3f, Width * 0.5f + pad, Length * 0.5f + pad);
                 yield break;
             }
             float h = TurnSize * 0.5f;
             // The first flight's top third and the landing (x on the far side from the turn), then the second flight.
             float fx0 = -turn * h, fx1 = -turn * (h - Width);
-            yield return Rect.MinMaxRect(Mathf.Min(fx0, fx1) - pad, -h + Flight * 2f / 3f, Mathf.Max(fx0, fx1) + pad, h + pad);
+            yield return Rect.MinMaxRect(Mathf.Min(fx0, fx1) - pad, -h + Flight * 0.5f, Mathf.Max(fx0, fx1) + pad, h + pad);
             float sx0 = -turn * (h - Width), sx1 = turn * h;
             yield return Rect.MinMaxRect(Mathf.Min(sx0, sx1) - pad, h - Width - pad, Mathf.Max(sx0, sx1) + pad, h + pad);
         }

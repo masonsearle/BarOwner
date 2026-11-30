@@ -514,7 +514,7 @@ namespace BarOwner.EditorTools
                 landingBox.size = new Vector3(W, 0.1f, W);
                 ramps.Add(landingBox);
                 if (!hasArt) Primitive(PrimitiveType.Cube, "LandingBlock", root.transform, new Vector3(firstX, mid * 0.5f, half - W * 0.5f), new Vector3(W, mid, W), m.WoodDark, false);
-                FlightOf(new Vector3(-turn * (half - W), mid, half - W * 0.5f), new Vector3(turn, 0f, 0f), F, mid, mid, 8);
+                FlightOf(new Vector3(-turn * (half - W), 0f, half - W * 0.5f), new Vector3(turn, 0f, 0f), F, mid, mid, 8);
             }
             var stairs = root.AddComponent<Staircase>();
             var so = new SerializedObject(stairs);

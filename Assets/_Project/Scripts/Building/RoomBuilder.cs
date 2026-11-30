@@ -300,6 +300,7 @@ namespace BarOwner.Building
                     if (!Built(level, i, j)) continue;
                     float x0 = gridMin.x + i * Cell, z0 = gridMin.y + j * Cell, x1 = x0 + Cell, z1 = z0 + Cell;
                     bool well = deckAbove && Staircase.InStairwell(CellCentre(i, j));
+                    if (level > 0 && Staircase.InStairwell(CellCentre(i, j))) continue; // the stairs come up through here
                     Quad(verts, uvs, tris, x0, z0, x1, z1, baseY + 0.012f, up: true);
                     if (well) continue; // the stairs go up through here
                     Quad(ceilVerts, ceilUvs, ceilTris, x0, z0, x1, z1, baseY + ceilingHeight, up: false);  // seen from inside

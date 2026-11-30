@@ -93,7 +93,8 @@ namespace BarOwner.Bar
             Groups.Sort((a, b) =>
             {
                 Vector3 ca = Centre(a), cb = Centre(b);
-                int c = Mathf.RoundToInt(ca.x).CompareTo(Mathf.RoundToInt(cb.x));
+                int c = Building.UpperFloor.LevelOf(ca).CompareTo(Building.UpperFloor.LevelOf(cb)); // ground floor first
+                if (c == 0) c = Mathf.RoundToInt(ca.x).CompareTo(Mathf.RoundToInt(cb.x));
                 return c != 0 ? c : ca.z.CompareTo(cb.z);
             });
             for (int g = 0; g < Groups.Count; g++)
