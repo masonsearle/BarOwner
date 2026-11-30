@@ -35,6 +35,14 @@ namespace BarOwner.Building
             }
         }
 
+        /// <summary>Is this point (XZ) over any staircase's stairwell?</summary>
+        public static bool InStairwell(Vector3 p)
+        {
+            foreach (var s in All)
+                if (s != null && s.isActiveAndEnabled && s.Stairwell.Contains(new Vector2(p.x, p.z))) return true;
+            return false;
+        }
+
         private void OnEnable()
         {
             All.Add(this);

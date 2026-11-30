@@ -65,6 +65,7 @@ namespace BarOwner.Building
         public short X, Z;
         public RoomType Type;
         public FloorFinish Floor;
+        public byte Level; // 0 = ground floor, 1 = first floor (GDD M28)
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -72,9 +73,10 @@ namespace BarOwner.Building
             serializer.SerializeValue(ref Z);
             serializer.SerializeValue(ref Type);
             serializer.SerializeValue(ref Floor);
+            serializer.SerializeValue(ref Level);
         }
 
-        public bool Equals(RoomCell other) => X == other.X && Z == other.Z && Type == other.Type && Floor == other.Floor;
+        public bool Equals(RoomCell other) => X == other.X && Z == other.Z && Type == other.Type && Floor == other.Floor && Level == other.Level;
         public override bool Equals(object obj) => obj is RoomCell other && Equals(other);
         public override int GetHashCode() => (X << 16) ^ Z;
     }
@@ -115,43 +117,45 @@ namespace BarOwner.Building
             if (Instance == this) Instance = null;
         }
 
-        private static int Key(int x, int z) => (x << 16) ^ (z & 0xFFFF);
+        private static int Key(int x, int z, int level = 0) => ((x & 0x3FFF) << 16) ^ (z & 0xFFFF) ^ (level << 30);
+        private static float LevelY(int level) => level * UpperFloor.Height;
         public static int CellX(float x) => Mathf.FloorToInt(x / Cell);
         public static int CellZ(float z) => Mathf.FloorToInt(z / Cell);
-        public static Vector3 CellCentre(int x, int z) => new((x + 0.5f) * Cell, 0f, (z + 0.5f) * Cell);
+        public static Vector3 CellCentre(int x, int z, int level = 0) => new((x + 0.5f) * Cell, LevelY(level), (z + 0.5f) * Cell);
 
         /// <summary>The painted type at this point, if any.</summary>
         public static bool TryGet(Vector3 p, out RoomType type)
         {
             type = RoomType.Default;
-            if (Instance == null || Instance._lookup.Count == 0 || p.y > 2.7f) return false; // (painting is the ground floor's)
-            return Instance._lookup.TryGetValue(Key(CellX(p.x), CellZ(p.z)), out type);
+            if (Instance == null || Instance._lookup.Count == 0) return false;
+            return Instance._lookup.TryGetValue(Key(CellX(p.x), CellZ(p.z), UpperFloor.LevelOf(p)), out type);
         }
 
         /// <summary>The floor finish laid at this point (None if bare).</summary>
         public static FloorFinish FloorAt(Vector3 p)
         {
             if (Instance == null || Instance._floors.Count == 0) return FloorFinish.None;
-            return Instance._floors.TryGetValue(Key(CellX(p.x), CellZ(p.z)), out var f) ? f : FloorFinish.None;
+            return Instance._floors.TryGetValue(Key(CellX(p.x), CellZ(p.z), UpperFloor.LevelOf(p)), out var f) ? f : FloorFinish.None;
         }
 
         /// <summary>Open land with an outdoor surface laid (patio, decking, gravel): an outdoor customer area.</summary>
-        public static bool IsOutdoorArea(Vector3 p) => p.y < 2.7f &&
-            FloorFinishes.IsOutdoor(FloorAt(p)) && PubZones.OnLand(p) && !PubZones.IsIndoorOpen(p);
+        public static bool IsOutdoorArea(Vector3 p) => FloorFinishes.IsOutdoor(FloorAt(p))
+            && (UpperFloor.LevelOf(p) > 0 ? RoomBuilder.IsRoofTerrace(p) : PubZones.OnLand(p) && !PubZones.IsIndoorOpen(p));
 
         /// <summary>Can this finish go on this cell? Indoor finishes inside, outdoor ones on open land.</summary>
-        public static bool CanSurface(int x, int z, FloorFinish finish)
+        public static bool CanSurface(int x, int z, FloorFinish finish, int level = 0)
         {
-            Vector3 c = CellCentre(x, z) + Vector3.up * 0.5f;
+            Vector3 c = CellCentre(x, z, level) + Vector3.up * 0.5f;
             if (PubZones.IsBehindBar(c) && FloorFinishes.IsOutdoor(finish)) return false;
             if (finish == FloorFinish.None) return true;
-            return FloorFinishes.IsOutdoor(finish) ? PubZones.OnLand(c) && !PubZones.IsIndoorOpen(c) : PubZones.IsIndoorOpen(c);
+            if (!FloorFinishes.IsOutdoor(finish)) return PubZones.IsIndoorOpen(c);
+            return level > 0 ? RoomBuilder.IsRoofTerrace(c) : PubZones.OnLand(c) && !PubZones.IsIndoorOpen(c);
         }
 
         /// <summary>Can this cell be painted at all?</summary>
-        public static bool Paintable(int x, int z)
+        public static bool Paintable(int x, int z, int level = 0)
         {
-            Vector3 c = CellCentre(x, z) + Vector3.up * 0.5f;
+            Vector3 c = CellCentre(x, z, level) + Vector3.up * 0.5f;
             return PubZones.IsIndoorOpen(c) && !PubZones.IsBehindBar(c);
         }
 
@@ -159,6 +163,7 @@ namespace BarOwner.Building
         public void ServerPaint(Vector3 cornerA, Vector3 cornerB, RoomType type)
         {
             if (!IsServer) return;
+            int level = UpperFloor.LevelOf(cornerA + Vector3.up * 0.1f);
             int x0 = CellX(Mathf.Min(cornerA.x, cornerB.x)), x1 = CellX(Mathf.Max(cornerA.x, cornerB.x));
             int z0 = CellZ(Mathf.Min(cornerA.z, cornerB.z)), z1 = CellZ(Mathf.Max(cornerA.z, cornerB.z));
             if ((x1 - x0 + 1) * (z1 - z0 + 1) > 4000) return; // silly-sized request
@@ -166,17 +171,17 @@ namespace BarOwner.Building
             for (int x = x0; x <= x1; x++)
                 for (int z = z0; z <= z1; z++)
                 {
-                    if (!Paintable(x, z)) continue;
-                    int index = IndexOf(x, z);
+                    if (!Paintable(x, z, level)) continue;
+                    int index = IndexOf(x, z, level);
                     var floor = index >= 0 ? _cells[index].Floor : FloorFinish.None;
-                    SetCell(index, x, z, type, floor);
+                    SetCell(index, x, z, type, floor, level);
                 }
         }
 
         /// <summary>Write a cell (removing it when it's back to plain default).</summary>
-        private void SetCell(int index, int x, int z, RoomType type, FloorFinish floor)
+        private void SetCell(int index, int x, int z, RoomType type, FloorFinish floor, int level)
         {
-            var cell = new RoomCell { X = (short)x, Z = (short)z, Type = type, Floor = floor };
+            var cell = new RoomCell { X = (short)x, Z = (short)z, Type = type, Floor = floor, Level = (byte)level };
             if (type == RoomType.Default && floor == FloorFinish.None)
             {
                 if (index >= 0) _cells.RemoveAt(index);
@@ -192,14 +197,15 @@ namespace BarOwner.Building
         public int ServerSurfaceCost(Vector3 cornerA, Vector3 cornerB, FloorFinish finish, out int cells)
         {
             cells = 0;
+            int level = UpperFloor.LevelOf(cornerA + Vector3.up * 0.1f);
             int x0 = CellX(Mathf.Min(cornerA.x, cornerB.x)), x1 = CellX(Mathf.Max(cornerA.x, cornerB.x));
             int z0 = CellZ(Mathf.Min(cornerA.z, cornerB.z)), z1 = CellZ(Mathf.Max(cornerA.z, cornerB.z));
             if ((x1 - x0 + 1) * (z1 - z0 + 1) > 4000) return int.MaxValue;
             for (int x = x0; x <= x1; x++)
                 for (int z = z0; z <= z1; z++)
                 {
-                    if (!CanSurface(x, z, finish)) continue;
-                    int index = IndexOf(x, z);
+                    if (!CanSurface(x, z, finish, level)) continue;
+                    int index = IndexOf(x, z, level);
                     var current = index >= 0 ? _cells[index].Floor : FloorFinish.None;
                     if (current == finish) continue;
                     cells++;
@@ -211,23 +217,24 @@ namespace BarOwner.Building
         public void ServerSurface(Vector3 cornerA, Vector3 cornerB, FloorFinish finish)
         {
             if (!IsServer) return;
+            int level = UpperFloor.LevelOf(cornerA + Vector3.up * 0.1f);
             int x0 = CellX(Mathf.Min(cornerA.x, cornerB.x)), x1 = CellX(Mathf.Max(cornerA.x, cornerB.x));
             int z0 = CellZ(Mathf.Min(cornerA.z, cornerB.z)), z1 = CellZ(Mathf.Max(cornerA.z, cornerB.z));
             if ((x1 - x0 + 1) * (z1 - z0 + 1) > 4000) return;
             for (int x = x0; x <= x1; x++)
                 for (int z = z0; z <= z1; z++)
                 {
-                    if (!CanSurface(x, z, finish)) continue;
-                    int index = IndexOf(x, z);
+                    if (!CanSurface(x, z, finish, level)) continue;
+                    int index = IndexOf(x, z, level);
                     var type = index >= 0 ? _cells[index].Type : RoomType.Default;
-                    SetCell(index, x, z, type, finish);
+                    SetCell(index, x, z, type, finish, level);
                 }
         }
 
-        private int IndexOf(int x, int z)
+        private int IndexOf(int x, int z, int level)
         {
             for (int i = 0; i < _cells.Count; i++)
-                if (_cells[i].X == x && _cells[i].Z == z) return i;
+                if (_cells[i].X == x && _cells[i].Z == z && _cells[i].Level == level) return i;
             return -1;
         }
 
@@ -254,8 +261,8 @@ namespace BarOwner.Building
             _floors.Clear();
             foreach (var c in _cells)
             {
-                if (c.Type != RoomType.Default) _lookup[Key(c.X, c.Z)] = c.Type;
-                if (c.Floor != FloorFinish.None) _floors[Key(c.X, c.Z)] = c.Floor;
+                if (c.Type != RoomType.Default) _lookup[Key(c.X, c.Z, c.Level)] = c.Type;
+                if (c.Floor != FloorFinish.None) _floors[Key(c.X, c.Z, c.Level)] = c.Floor;
             }
             RebuildFloors();
             Changed?.Invoke();
@@ -284,12 +291,12 @@ namespace BarOwner.Building
                 var verts = new List<Vector3>();
                 var uvs = new List<Vector2>();
                 var tris = new List<int>();
-                foreach (var pair in _floors)
+                foreach (var c in _cells)
                 {
-                    if ((int)pair.Value != i) continue;
-                    int x = pair.Key >> 16, z = (short)(pair.Key & 0xFFFF);
+                    if ((int)c.Floor != i) continue;
+                    int x = c.X, z = c.Z;
                     float x0 = x * Cell, z0 = z * Cell, x1 = x0 + Cell, z1 = z0 + Cell;
-                    const float y = 0.016f;
+                    float y = LevelY(c.Level) + 0.016f;
                     int n = verts.Count;
                     verts.Add(new Vector3(x0, y, z0)); verts.Add(new Vector3(x0, y, z1)); verts.Add(new Vector3(x1, y, z1)); verts.Add(new Vector3(x1, y, z0));
                     uvs.Add(new Vector2(x0, z0)); uvs.Add(new Vector2(x0, z1)); uvs.Add(new Vector2(x1, z1)); uvs.Add(new Vector2(x1, z0));

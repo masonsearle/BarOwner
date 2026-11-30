@@ -40,7 +40,7 @@ namespace BarOwner.Building
         {
             ExpansionId.Trays => Loc.T("Staff carry 3 more glasses at a time"),
             ExpansionId.NightCleaner => Loc.T("After closing: washes up, racks every glass, mops spills, cleans the loos. £12 a night"),
-            ExpansionId.FirstFloor => Loc.T("Open up the floor above the pub: a whole extra storey to fit out. Put a staircase in (build mode, Fit-out), then Page Up builds upstairs"),
+            ExpansionId.FirstFloor => Loc.T("The pitched roof comes off: a flat roof deck over the pub and every room you've built. Put a staircase in (build mode, Fit-out), then Page Up to build walls and rooms upstairs; they get roofs automatically, the rest is a roof terrace"),
             ExpansionId.Laptop => Loc.T("Run the pub from the office: staff, rota, prices, orders, accounts. +2 staff slots"),
             _ => "",
         };

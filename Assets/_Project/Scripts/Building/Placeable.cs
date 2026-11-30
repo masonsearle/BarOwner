@@ -522,7 +522,7 @@ namespace BarOwner.Building
             {
                 if (!ExpansionManager.IsUnlocked(ExpansionId.FirstFloor)) { reason = Loc.T("Buy the First floor upgrade on the laptop first"); return false; }
                 Vector3 top = position + rotation * new Vector3(0f, UpperFloor.Height + 1f, Staircase.Length * 0.5f - 0.3f);
-                if (position.y > 1f || !PubZones.IsIndoorOpen(top) || !UpperFloor.Over(position + rotation * Vector3.forward * (Staircase.Length * 0.5f - 0.3f)))
+                if (position.y > 1f || !PubZones.IsIndoorOpen(probe) || !RoomBuilder.IsDeck(top))
                 {
                     reason = Loc.T("Stairs go on the ground floor, inside the building, with the top end under the first floor");
                     return false;
@@ -532,7 +532,9 @@ namespace BarOwner.Building
             switch (kind)
             {
                 case PlacementKind.Structure:
-                    if ((!PubZones.IsIndoorOpen(probe) && !PubZones.OnLand(probe)) || PubZones.IsBehindBar(probe))
+                    // Upstairs, walls go anywhere on the deck (the roofs of the building and your rooms).
+                    if (UpperFloor.LevelOf(position) > 0 ? !RoomBuilder.IsDeck(probe, true) || PubZones.IsBehindBar(probe)
+                        : (!PubZones.IsIndoorOpen(probe) && !PubZones.OnLand(probe)) || PubZones.IsBehindBar(probe))
                     {
                         reason = Loc.T("Walls go on your land or inside the pub (not behind the bar)");
                         return false;

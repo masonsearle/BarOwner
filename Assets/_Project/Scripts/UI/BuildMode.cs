@@ -140,6 +140,8 @@ namespace BarOwner.UI
             panel.SetActive(false);
             buttonTemplate.gameObject.SetActive(false);
             PictureCards();
+            if (gridRenderer != null) _gridBaseY = gridRenderer.transform.position.y;
+            if (roomOverlay != null) _overlayBaseY = roomOverlay.transform.position.y;
             MakeResponsive();
             RefreshKeyHints();
             GameInput.Changed += RefreshKeyHints;
@@ -323,6 +325,7 @@ namespace BarOwner.UI
             Vector3 p = PlayerMotor.LocalPlayer.transform.position;
             _level = HasUpstairs ? UpperFloor.LevelOf(p) : 0;
             _focus = new Vector3(p.x, LevelY, p.z);
+            PlaceLevelPlanes();
             RefreshLevelVisibility(true);
             PlaceCamera();
 
@@ -398,12 +401,13 @@ namespace BarOwner.UI
         // ---------------------------------------------------------------- floors (GDD M28)
 
         private int _level;
+        private float _gridBaseY, _overlayBaseY;
         private Button _floorButton;
         private readonly List<Renderer> _upstairsRenderers = new();
         private bool _upstairsHidden;
         private float _nextLevelRefresh;
 
-        private static bool HasUpstairs => ExpansionManager.IsUnlocked(ExpansionId.FirstFloor) && UpperFloor.Instance != null;
+        private static bool HasUpstairs => UpperFloor.Open;
         private float LevelY => _level * UpperFloor.Height;
 
         /// <summary>The floor switch next to Done (shown once the first floor's bought). Page Up / Page Down too.</summary>
@@ -427,10 +431,18 @@ namespace BarOwner.UI
             CancelPaint();
             _level = level;
             _focus.y = LevelY;
-            if (_level > 0 && (_tab == Tab.Rooms || _tab == Tab.Floors)) SetTab(Tab.Furniture);
             RefreshLevelVisibility(true);
+            PlaceLevelPlanes();
             PlaceCamera();
             SetStatus(_level == 0 ? Loc.T("Ground floor") : Loc.T("First floor"));
+        }
+
+        /// <summary>The grid and the room overlay sit on the floor you're working on.</summary>
+        private void PlaceLevelPlanes()
+        {
+            if (gridRenderer != null) { var gp = gridRenderer.transform.position; gridRenderer.transform.position = new Vector3(gp.x, _gridBaseY + LevelY, gp.z); }
+            if (roomOverlay != null) { var op = roomOverlay.transform.position; roomOverlay.transform.position = new Vector3(op.x, _overlayBaseY + LevelY, op.z); }
+            _overlayDirty = true;
         }
 
         /// <summary>On the ground floor the upstairs (floor, walls and everything on it) is hidden from the build camera.</summary>
@@ -525,11 +537,6 @@ namespace BarOwner.UI
 
         private void SetTab(Tab tab)
         {
-            if (_level > 0 && (tab == Tab.Rooms || tab == Tab.Floors))
-            {
-                PlayerHUD.ShowLocalMessage(Loc.T("Room paint and floor finishes are ground floor only for now"), 2.5f);
-                tab = Tab.Furniture;
-            }
             if (TabNeeds(tab) is { } needs && !Progression.Has(needs))
             {
                 PlayerHUD.ShowLocalMessage($"{Progression.Name(needs)}: {Progression.LockedText(needs).ToLowerInvariant()}", 2.5f);
@@ -1098,7 +1105,7 @@ namespace BarOwner.UI
             for (int j = 0; j < h; j++)
                 for (int i = 0; i < w; i++)
                 {
-                    Vector3 c = RoomPainter.CellCentre(x0 + i, z0 + j) + Vector3.up * 0.5f;
+                    Vector3 c = RoomPainter.CellCentre(x0 + i, z0 + j, _level) + Vector3.up * 0.5f;
                     Color32 colour = default;
                     if (PubZones.IsBehindBar(c)) colour = new Color32(255, 150, 50, (byte)(rooms ? 110 : 40));
                     else if (PubZones.IsIndoorOpen(c) || PubZones.IsPublic(c))
@@ -1107,7 +1114,7 @@ namespace BarOwner.UI
                         byte a = (byte)(rooms ? (painted ? 120 : 60) : (painted ? 45 : 0));
                         colour = PubZones.IsPublic(c) ? new Color32(60, 220, 120, a) : new Color32(150, 100, 255, a);
                     }
-                    else if (PubZones.OnLand(c)) colour = new Color32(240, 200, 120, (byte)(_tab == Tab.Walls ? 70 : 30)); // your land: wall it in to make a room
+                    else if (_level > 0 ? RoomBuilder.IsDeck(c, true) : PubZones.OnLand(c)) colour = new Color32(240, 200, 120, (byte)(_tab == Tab.Walls ? 70 : 30)); // land (or deck upstairs): wall it in to make a room
                     pixels[j * w + i] = colour;
                 }
             _overlayTexture.SetPixels32(pixels);

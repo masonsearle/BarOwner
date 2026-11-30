@@ -95,6 +95,9 @@ namespace BarOwner.Building
 
         private void QueueNavRebuild() => _rebuildNavAt = Time.time + 0.4f;
 
+        /// <summary>SERVER: the walkable area changed by itself (the first-floor deck grew or got a stairwell).</summary>
+        public void ServerQueueNavRebuild() { if (IsServer) QueueNavRebuild(); }
+
         public static bool BuildingAllowed => DayClock.Instance == null || DayClock.Instance.Phase == PubPhase.Closed;
 
         // ---------------------------------------------------------------- requests (any player)

@@ -17,7 +17,16 @@ name from `Art/Props`; then run **Build Pub Scene**.
 - A 1 m length of banister rail with spindles, about 0.95 m high, origin on the floor at the middle, running along
   local X. The code will line the stairwell's open edges upstairs with these in a later pass.
 
-## 3. Upstairs walls (optional, later)
+## 3. Roof deck dressing (new, from the code's phase 2)
+- The first floor is now a flat **roof deck** over the building and every room you build, with a brick parapet
+  (0.95 m) round its open edges; rooms built up there get a flat roof with a low parapet automatically.
+- `Prop_RoofDressing` pieces would make it read as a real roof (optional, placed by hand later): a chimney stack
+  (0.8 × 1.5 × 0.6), a roof hatch (1 × 0.3 × 1), an extractor vent, and a strip of lead flashing/coping (1 m long,
+  0.2 wide) the parapet code could use instead of its plain top.
+- Textures: the deck uses the roof felt material; a tileable **roof felt** and **brick coping** texture
+  (512², in the pass-5 look style) would lift it.
+
+## 4. Upstairs walls (optional, later)
 - The upstairs uses the greybox brick and wallpaper for now. A `Prop_UpstairsFront.fbx` (the first-floor storey of
   the street front: brick, three sash windows, a string course between the floors) would finish the outside.
   It sits on top of `Prop_PubFront` at y 3.3, origin like `Prop_PubFront`, about 8 m wide and 3.2 m tall.

@@ -138,47 +138,26 @@ namespace BarOwner.EditorTools
         }
 
         /// <summary>
-        /// The first floor (GDD M28), shown once the First floor upgrade is bought: brick walls with windows round
-        /// the original building, a ceiling, lights, and the floor itself (UpperFloor: rebuilt at runtime with
-        /// stairwells cut for staircases). Until then the old ceiling and roof show instead.
+        /// The first floor (GDD M28), shown once the First floor upgrade is bought: the flat, walkable deck over the
+        /// building and your rooms (UpperFloor builds it at runtime, with stairwells and a parapet). You build the
+        /// walls up there yourself; rooms get their ceilings and roofs automatically. Until it's bought, the old
+        /// ceiling and the pitched roof show instead.
         /// </summary>
         private static void BuildUpstairs(Transform shell, Palette m)
         {
-            const float y = UpperFloor.Height;
             Locked(ExpansionId.FirstFloor, shell.Find("Ceiling")?.gameObject);
-
-            var up = Group("Upstairs", shell);
-            up.localPosition = new Vector3(0f, y, 0f);
-            WallX(up, "WallUp_South", -6f, -9f, -1f, m.Brick, m.Wallpaper, (-8.2f, -6.6f, 0.9f, 2.3f), (-5.6f, -4.4f, 0.9f, 2.3f), (-3.4f, -1.8f, 0.9f, 2.3f));
-            WallZ(up, "WallUp_West", -9f, -6f, 9f, m.Brick, m.Wallpaper, (-1.2f, 0.6f, 0.9f, 2.3f), (4.2f, 6f, 0.9f, 2.3f));
-            WallX(up, "WallUp_North", 9f, -9f, -1f, m.Brick, m.Wallpaper, (-6f, -4.4f, 0.9f, 2.3f));
-            WallZ(up, "WallUp_East", -1f, -6f, 9f, m.Brick, m.Wallpaper, (-2f, -0.2f, 0.9f, 2.3f), (5f, 6.8f, 0.9f, 2.3f));
-            Ceiling(up, -9f, -1f, -6f, 9f, m.Nicotine);
-            void Pane(Vector3 c, Vector3 size) => Primitive(PrimitiveType.Cube, "WindowPane", up, c, size, m.WindowGlass, true);
-            Pane(new Vector3(-7.4f, 1.6f, -6f), new Vector3(1.6f, 1.4f, 0.04f));
-            Pane(new Vector3(-5f, 1.6f, -6f), new Vector3(1.2f, 1.4f, 0.04f));
-            Pane(new Vector3(-2.6f, 1.6f, -6f), new Vector3(1.6f, 1.4f, 0.04f));
-            Pane(new Vector3(-9f, 1.6f, -0.3f), new Vector3(0.04f, 1.4f, 1.8f));
-            Pane(new Vector3(-9f, 1.6f, 5.1f), new Vector3(0.04f, 1.4f, 1.8f));
-            Pane(new Vector3(-5.2f, 1.6f, 9f), new Vector3(1.6f, 1.4f, 0.04f));
-            Pane(new Vector3(-1f, 1.6f, -1.1f), new Vector3(0.04f, 1.4f, 1.8f));
-            Pane(new Vector3(-1f, 1.6f, 5.9f), new Vector3(0.04f, 1.4f, 1.8f));
-            Lamp(up, "LightUp_Front", new Vector3(-5f, 2.95f, -2f), 2.4f, false, warm: true);
-            Lamp(up, "LightUp_Middle", new Vector3(-5f, 2.95f, 2.5f), 2.4f, false, warm: true);
-            Lamp(up, "LightUp_Back", new Vector3(-5f, 2.95f, 6.5f), 2.4f, false, warm: true);
-
             var floorGo = new GameObject("UpperFloor");
             floorGo.transform.SetParent(shell, false);
             var floor = floorGo.AddComponent<UpperFloor>();
             var so = new SerializedObject(floor);
             so.FindProperty("min").vector2Value = new Vector2(-9f, -6f);
             so.FindProperty("max").vector2Value = new Vector2(-1f, 9f);
-            so.FindProperty("floorMaterial").objectReferenceValue = m.Floorboards;
+            so.FindProperty("floorMaterial").objectReferenceValue = m.RoofFelt;
             so.FindProperty("ceilingMaterial").objectReferenceValue = m.Nicotine;
+            so.FindProperty("parapetMaterial").objectReferenceValue = m.Brick;
             so.FindProperty("ceilingLayer").intValue = BuildHiddenLayerIndex;
-            so.FindProperty("shell").objectReferenceValue = up.gameObject;
             so.ApplyModifiedPropertiesWithoutUndo();
-            Unlocked(ExpansionId.FirstFloor, up.gameObject, floorGo);
+            Unlocked(ExpansionId.FirstFloor, floorGo);
         }
 
         private static void Windows(Transform shell, Palette m)
@@ -672,8 +651,6 @@ namespace BarOwner.EditorTools
                 ("Stairs", new Bounds(new Vector3(-2f, 1.5f, 6f), new Vector3(2f, 3.2f, 6f)), false, -1, false),
                 ("Office", new Bounds(new Vector3(-6f, 1.5f, 6f), new Vector3(6f, 3.2f, 6f)), false, -1, false),
                 ("Cellar", new Bounds(new Vector3(0.5f, -1.4f, 11.5f), new Vector3(7f, 2.6f, 5f)), false, -1, false),
-                // The first floor over the whole building (GDD M28): a customer area once it's bought.
-                ("Upstairs", new Bounds(new Vector3(-5f, UpperFloor.Height + 1.6f, 1.5f), new Vector3(8f, 3.2f, 15f)), true, (int)ExpansionId.FirstFloor, false),
             };
             list.arraySize = defs.Length;
             for (int i = 0; i < defs.Length; i++)
