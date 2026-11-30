@@ -68,6 +68,7 @@ namespace BarOwner.EditorTools
             GameObject glassPrefab = BuildGlassPrefab(mats);
             _bottlePrefab = BuildBottlePrefab(mats);
             _cratePrefab = BuildCratePrefab(mats);
+            _spiritBoxPrefab = BuildSpiritBoxPrefab(mats);
             GameObject customerPrefab = BuildCustomerPrefab(mats);
             GameObject kegPrefab = BuildKegPrefab(mats);
             GameObject staffPrefab = BuildStaffPrefab(mats);
@@ -77,7 +78,7 @@ namespace BarOwner.EditorTools
             _spillPrefab = BuildSpillPrefab(mats);
             _performerPrefab = BuildPerformerPrefab(mats);
             NetworkPrefabsList prefabList = GetOrCreatePrefabList();
-            foreach (var prefab in new[] { playerPrefab, glassPrefab, _bottlePrefab, _cratePrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab, foodPrefab, _performerPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
+            foreach (var prefab in new[] { playerPrefab, glassPrefab, _bottlePrefab, _cratePrefab, _spiritBoxPrefab, customerPrefab, kegPrefab, staffPrefab, _spillPrefab, foodPrefab, _performerPrefab }.Concat(decorPrefabs).Concat(furniturePrefabs))
             {
                 if (prefab == null || prefabList.Contains(prefab)) continue;
                 prefabList.Add(new NetworkPrefab { Prefab = prefab });
@@ -252,6 +253,25 @@ namespace BarOwner.EditorTools
             return prefab;
         }
 
+        private const string SpiritBoxPrefabPath = PrefabDir + "/SpiritBox.prefab";
+        private static GameObject _spiritBoxPrefab;
+
+        /// <summary>A delivered box with one bottle of a spirit (Prop_SpiritBox, origin on the floor).</summary>
+        private static GameObject BuildSpiritBoxPrefab(Palette m)
+        {
+            var root = new GameObject("SpiritBox");
+            if (ArtProp(root.transform, "Prop_SpiritBox", Vector3.zero) == null)
+                Primitive(PrimitiveType.Cube, "Box", root.transform, new Vector3(0f, 0.16f, 0f), new Vector3(0.12f, 0.32f, 0.12f), m.Wood, false);
+            var box = root.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 0.16f, 0f);
+            box.size = new Vector3(0.12f, 0.32f, 0.12f);
+            AddNetworkPhysics(root, 1.6f, "Box of spirits");
+            root.AddComponent<BottleCrate>();
+            GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, SpiritBoxPrefabPath);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
         private static GameObject BuildGlassPrefab(Palette m)
         {
             var root = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
@@ -277,6 +297,8 @@ namespace BarOwner.EditorTools
             SetRef(glass, "liquid", liquid.transform);
             SetRef(glass, "head", head.transform);
             SetRef(glass, "glassRenderer", ArtGlassLook(root, m.Glass));
+            var highball = ArtHighballLook(root, m.Glass);
+            if (highball != null) SetRef(glass, "highball", highball);
 
             GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, GlassPrefabPath);
             Object.DestroyImmediate(root);
@@ -545,6 +567,7 @@ namespace BarOwner.EditorTools
             var heldFryBasket = StaffHeld("Prop_FryBasket");
             var staffCashNote = StaffHeld("Prop_CashNote");
             var staffBottle = StaffHeld("Prop_Bottle");
+            var staffHighball = StaffHeld("Prop_HighballGlass");
             var polishGlass = StaffHeld("Prop_PintGlass"); // in the left hand while polishing (Staff_PolishGlass)
 
             var worker = root.AddComponent<StaffWorker>();
@@ -554,6 +577,7 @@ namespace BarOwner.EditorTools
             if (heldFryBasket != null) SetRef(worker, "heldFryBasket", heldFryBasket);
             if (staffCashNote != null) SetRef(worker, "heldCashNote", staffCashNote);
             if (staffBottle != null) SetRef(worker, "heldBottle", staffBottle);
+            if (staffHighball != null) SetRef(worker, "heldHighball", staffHighball);
             if (polishGlass != null) SetRef(worker, "heldPolishGlass", polishGlass);
             SetRef(worker, "carriedPlate", carriedPlate);
             SetRef(worker, "carriedPlateFood", plateFood.GetComponent<Renderer>());
@@ -751,6 +775,13 @@ namespace BarOwner.EditorTools
             if (heldFork != null) SetRef(customer, "heldFork", heldFork);
             var heldBottle = Held("Prop_Bottle");
             if (heldBottle != null) SetRef(customer, "heldBottle", heldBottle);
+            var heldHighball = Held("Prop_HighballGlass");
+            if (heldHighball != null)
+            {
+                var drinkIn = Primitive(PrimitiveType.Cylinder, "Liquid", heldHighball.transform, new Vector3(0f, -0.01f, 0f), new Vector3(0.058f, 0.05f, 0.058f), m.Liquid, false);
+                drinkIn.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                SetRef(customer, "heldHighball", heldHighball);
+            }
             var heldCashNote = Held("Prop_CashNote");
             if (heldCashNote != null) SetRef(customer, "heldCashNote", heldCashNote);
             var heldPhone = Held("Prop_Phone");

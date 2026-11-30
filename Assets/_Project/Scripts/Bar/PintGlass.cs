@@ -22,6 +22,7 @@ namespace BarOwner.Bar
         [SerializeField] private float emptyMass = 0.35f;
         [SerializeField] private float fullDrinkMass = 0.57f;
         [SerializeField, Tooltip("The glass itself (tinted when dirty).")] private Renderer glassRenderer;
+        [SerializeField, Tooltip("Prop_HighballGlass, shown instead of the pint glass once spirits/mixer/garnish go in.")] private GameObject highball;
         [SerializeField, Tooltip("Hits harder than this (m/s) smash the glass.")] private float smashSpeed = 6.5f;
 
         private readonly NetworkVariable<float> _fill = new(0f);
@@ -237,6 +238,9 @@ namespace BarOwner.Bar
 
             // Glass mesh is a unit cylinder: local Y runs -1 (bottom) to +1 (rim).
             bool mixed = _mix.Value != 0;
+            bool tall = mixed && highball != null && drink != DrinkType.Slops;
+            if (highball != null && highball.activeSelf != tall) highball.SetActive(tall);
+            if (glassRenderer != null) glassRenderer.enabled = !tall;
             float headFraction = fill > 0.05f && !mixed ? Drinks.HeadAmount(drink) : 0f;
             float liquidHeight = 2f * Mathf.Max(0f, fill - headFraction) * 0.96f;
             float headHeight = 2f * headFraction * 0.96f;
@@ -247,8 +251,10 @@ namespace BarOwner.Bar
                 liquid.gameObject.SetActive(show);
                 if (show)
                 {
-                    liquid.localScale = new Vector3(0.86f, Mathf.Max(0.001f, liquidHeight * 0.5f), 0.86f);
-                    liquid.localPosition = new Vector3(0f, -0.98f + liquidHeight * 0.5f, 0f);
+                    // The highball is narrower with a thick base (inside radius 0.031 of the pint's 0.0425; base 0.02).
+                    float width = tall ? 0.72f : 0.86f, bottom = tall ? -0.72f : -0.98f, h = tall ? liquidHeight * 0.84f : liquidHeight;
+                    liquid.localScale = new Vector3(width, Mathf.Max(0.001f, h * 0.5f), width);
+                    liquid.localPosition = new Vector3(0f, bottom + h * 0.5f, 0f);
                     if (_liquidRenderer != null)
                     {
                         _liquidRenderer.GetPropertyBlock(_props);

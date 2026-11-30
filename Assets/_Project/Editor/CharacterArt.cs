@@ -155,6 +155,28 @@ namespace BarOwner.EditorTools
             return first != null ? first : own;
         }
 
+        /// <summary>The highball look for a glass (hidden until a mixed drink goes in), or null if the art's missing.</summary>
+        private static GameObject ArtHighballLook(GameObject cylinderGlass, Material glassMat)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(ArtImport.PropsDir + "/Prop_HighballGlass.fbx");
+            if (asset == null) return null;
+            var root = cylinderGlass.transform;
+            var visual = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+            visual.name = "HighballVisual";
+            visual.transform.SetParent(root, false);
+            visual.transform.localPosition = Vector3.zero;
+            Vector3 s = root.lossyScale;
+            visual.transform.localScale = Vector3.Scale(visual.transform.localScale, new Vector3(1f / s.x, 1f / s.y, 1f / s.z));
+            foreach (var c in visual.GetComponentsInChildren<Collider>()) Object.DestroyImmediate(c);
+            foreach (var r in visual.GetComponentsInChildren<Renderer>())
+            {
+                r.sharedMaterials = Enumerable.Repeat(glassMat, r.sharedMaterials.Length).ToArray();
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            visual.SetActive(false);
+            return visual;
+        }
+
         /// <summary>A prop from Art/Props under <paramref name="parent"/> at a local position (its own rotation kept). Null if missing.</summary>
         private static GameObject ArtProp(Transform parent, string name, Vector3 localPosition)
         {

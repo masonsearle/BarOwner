@@ -14,3 +14,10 @@ before: FBX, metres, +Z = the staff side (where the bartender stands), origin on
 
 Animation (nice to have): `Make_Drink` on `NPC_Male`/`NPC_Female`, about 2 s, at a back bar: glass up to an optic,
 a squirt from the gun, drop a wedge in. Staff use `Pour_Bottle` for this today.
+
+### 2026-11-30: wired in (code chat)
+- All five props and the new `NPC_Male.fbx` are copied into `Art/Props` / `Art/Characters`.
+- The spirits back bar uses `Prop_SpiritsRail` (bottles tinted per spirit), `Prop_MixerGun` and `Prop_GarnishTray`.
+- Delivered spirits come in `Prop_SpiritBox` (its own prefab).
+- A glass turns into `Prop_HighballGlass` once a shot, mixer or garnish goes in (narrower liquid). Customers drink mixed drinks from a highball, and staff hold one while making and carrying them.
+- Staff play `Make_Drink` (2.3 s) at the spirits bar, facing it.

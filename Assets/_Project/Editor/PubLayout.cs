@@ -385,6 +385,7 @@ namespace BarOwner.EditorTools
             drop.position = new Vector3(-3.2f, 0.4f, -7.3f); // the drayman leaves them on the pavement out front
             SetRef(supplier, "kegPrefab", kegPrefab.GetComponent<NetworkObject>());
             if (_cratePrefab != null) SetRef(supplier, "cratePrefab", _cratePrefab.GetComponent<NetworkObject>());
+            if (_spiritBoxPrefab != null) SetRef(supplier, "spiritBoxPrefab", _spiritBoxPrefab.GetComponent<NetworkObject>());
             SetRef(supplier, "deliveryPoint", drop);
 
             return sockets;

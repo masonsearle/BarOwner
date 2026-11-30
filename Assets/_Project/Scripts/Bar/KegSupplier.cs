@@ -18,6 +18,7 @@ namespace BarOwner.Bar
 
         [SerializeField] private NetworkObject kegPrefab;
         [SerializeField, Tooltip("A crate of bottles (BottleCrate network prefab); bottled drinks come in these.")] private NetworkObject cratePrefab;
+        [SerializeField, Tooltip("A box with one bottle of a spirit (BottleCrate network prefab, Prop_SpiritBox).")] private NetworkObject spiritBoxPrefab;
         [SerializeField] private Transform deliveryPoint;
         [SerializeField, Tooltip("Real seconds from order to delivery.")] private float deliverySeconds = 30f;
         [SerializeField] private int emptyKegDepositPence = 500;
@@ -126,8 +127,16 @@ namespace BarOwner.Bar
                 var kind = _spiritPending[i].kind;
                 _spiritPending.RemoveAt(i);
                 Vector3 at = (deliveryPoint != null ? deliveryPoint.position : transform.position) + new Vector3(Random.Range(-0.6f, 0.6f), 0.3f, Random.Range(-0.6f, 0.6f));
-                var box = ServerSpawnCrate(DrinkType.None, 0, at, Quaternion.identity);
-                if (box != null) box.ServerSetSpirit(kind);
+                var prefab = spiritBoxPrefab != null ? spiritBoxPrefab : cratePrefab;
+                if (prefab != null)
+                {
+                    NetworkObject boxObject = Instantiate(prefab, at, Quaternion.identity);
+                    boxObject.DontDestroyWithOwner = true;
+                    boxObject.Spawn();
+                    var box = boxObject.GetComponent<BottleCrate>();
+                    box.ServerSetContents(DrinkType.None, 0);
+                    box.ServerSetSpirit(kind);
+                }
                 DayClock.Instance?.ServerAnnounce(Loc.F("Delivery! A bottle of {0} is out front: take it to the spirits back bar.", Spirits.Name(kind)), 3f);
             }
             if (_pending.Count == 0) return;

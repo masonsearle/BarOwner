@@ -67,6 +67,8 @@ namespace BarOwner.Customers
         [SerializeField] private Image patienceImage;
         [SerializeField] private GameObject heldPint;
         [SerializeField, Tooltip("Prop_Bottle in the hand while they drink a bottled drink.")] private GameObject heldBottle;
+        [SerializeField, Tooltip("Prop_HighballGlass (with a Liquid child) in the hand while they drink a mixed drink.")] private GameObject heldHighball;
+        private Renderer _heldHighballLiquid;
         [SerializeField] private Renderer heldPintRenderer;
         [SerializeField] private GameObject nameTagRoot;
         [SerializeField] private Text nameTag;
@@ -271,6 +273,12 @@ namespace BarOwner.Customers
             ApplyLook();
             if (model != null && heldPint != null) model.Attach(heldPint.transform); // in the hand of whichever body is shown
             if (model != null && heldBottle != null) model.Attach(heldBottle.transform);
+            if (model != null && heldHighball != null)
+            {
+                model.Attach(heldHighball.transform);
+                var l = heldHighball.transform.Find("Liquid");
+                if (l != null) _heldHighballLiquid = l.GetComponent<Renderer>();
+            }
             if (model != null && heldCue != null) model.Attach(heldCue.transform);
             if (model != null && heldDart != null) model.Attach(heldDart.transform);
             if (model != null && heldKnife != null) model.Attach(heldKnife.transform);
@@ -705,7 +713,8 @@ namespace BarOwner.Customers
         }
 
         /// <summary>Whatever's in their hand: the bottle for a bottled drink, otherwise the pint.</summary>
-        private GameObject HandDrink => heldBottle != null && Drinks.IsBottled(_holding.Value) ? heldBottle : heldPint;
+        private GameObject HandDrink => heldBottle != null && Drinks.IsBottled(_holding.Value) ? heldBottle
+            : heldHighball != null && Drinks.IsMixed(_holding.Value) ? heldHighball : heldPint;
 
         private void FinishDrink(bool closing)
         {
@@ -1689,10 +1698,22 @@ namespace BarOwner.Customers
 
             bool holding = _holding.Value != DrinkType.None;
             bool bottle = holding && heldBottle != null && Drinks.IsBottled(_holding.Value);
+            bool tall = holding && heldHighball != null && Drinks.IsMixed(_holding.Value);
             bool inHand = holding && !HandsBusy && !GlassPutDown; // a cue or a dart in their hand, or it's on the side
-            if (heldPint != null && heldPint.activeSelf != (inHand && !bottle)) heldPint.SetActive(inHand && !bottle);
+            bool pint = inHand && !bottle && !tall;
+            if (heldPint != null && heldPint.activeSelf != pint) heldPint.SetActive(pint);
             if (heldBottle != null && heldBottle.activeSelf != (inHand && bottle)) heldBottle.SetActive(inHand && bottle);
-            if (holding && !bottle && heldPintRenderer != null)
+            if (heldHighball != null && heldHighball.activeSelf != (inHand && tall))
+            {
+                heldHighball.SetActive(inHand && tall);
+                if (tall && _heldHighballLiquid != null)
+                {
+                    _heldHighballLiquid.GetPropertyBlock(_props);
+                    _props.SetColor("_BaseColor", Drinks.LiquidColour(_holding.Value));
+                    _heldHighballLiquid.SetPropertyBlock(_props);
+                }
+            }
+            if (holding && !bottle && !tall && heldPintRenderer != null)
             {
                 heldPintRenderer.GetPropertyBlock(_props);
                 _props.SetColor("_BaseColor", Drinks.LiquidColour(_holding.Value));
