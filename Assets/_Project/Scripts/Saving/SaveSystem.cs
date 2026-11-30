@@ -269,7 +269,7 @@ namespace BarOwner.Saving
                         id = h.Id, name = h.Name.ToString(), speed = h.Speed, charm = h.Charm, honesty = h.Honesty,
                         wagePence = h.WagePence, rota = h.Rota, role = h.Role,
                         personality = h.Personality, prefOff = h.PrefOff, morale = h.Morale, weekShifts = h.WeekShifts, xp = h.Xp,
-                        wantsPence = h.WantsPence, sickDays = h.SickDays,
+                        wantsPence = h.WantsPence, sickDays = h.SickDays, barPin = h.BarPin,
                     }).ToArray()
                     : Array.Empty<StaffSave>(),
                 regulars = RegularsBook.Instance != null ? RegularsBook.Instance.Export() : Array.Empty<RegularsBook.Regular>(),
@@ -383,7 +383,7 @@ namespace BarOwner.Saving
                     Id = h.id, Name = new Unity.Collections.FixedString32Bytes(h.name), Speed = (byte)h.speed,
                     Charm = (byte)h.charm, Honesty = (byte)h.honesty, WagePence = h.wagePence, Rota = (byte)h.rota, Role = (byte)h.role,
                     Personality = (byte)h.personality, PrefOff = (byte)h.prefOff, WeekShifts = (byte)h.weekShifts, Xp = (ushort)h.xp,
-                    WantsPence = h.wantsPence, SickDays = (byte)h.sickDays,
+                    WantsPence = h.wantsPence, SickDays = (byte)h.sickDays, BarPin = (byte)h.barPin,
                     Morale = (byte)(h.morale > 0 ? h.morale : 70), // saves from before morale existed
                 }));
 
@@ -477,7 +477,7 @@ namespace BarOwner.Saving
             public string name;
             public int speed, charm, honesty, wagePence, rota, role;
             public int personality, prefOff, morale, weekShifts, xp;
-            public int wantsPence, sickDays;
+            public int wantsPence, sickDays, barPin;
         }
 
         [Serializable]

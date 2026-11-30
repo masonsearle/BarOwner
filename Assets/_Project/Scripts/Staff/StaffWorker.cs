@@ -105,6 +105,23 @@ namespace BarOwner.Staff
         private bool IsPorter => _data.JobRole == StaffRole.Porter;
         private bool IsWaiter => _data.JobRole == StaffRole.Waiter;
         public StaffRole Role => _data.JobRole;
+        public int Slot => _slot;
+        /// <summary>Bar staff: which bar they're working (BarGroups index), -1 = any. Set by the StaffManager.</summary>
+        public int WorkBar => _bar.Value;
+        private readonly NetworkVariable<sbyte> _bar = new(-1);
+
+        public void ServerSetBar(int group)
+        {
+            if (IsServer && _bar.Value != group) _bar.Value = (sbyte)group;
+        }
+
+        /// <summary>Is this customer at our bar (or do we work any bar)?</summary>
+        private bool AtMyBar(Customer c)
+        {
+            if (_bar.Value < 0) return true;
+            int g = BarGroups.GroupAt(c.transform.position);
+            return g < 0 || g == _bar.Value;
+        }
         public float PourRateMultiplier => Mathf.Lerp(0.75f, 1.4f, (_data.Speed - 1) / 4f) * MoraleFactor;
         public float CharmTipBonus => 0.08f * (_data.Charm - 3) - (_data.Morale < 35 ? 0.08f : 0f);
 
@@ -516,7 +533,7 @@ namespace BarOwner.Staff
             DrinkType dry = DrinkType.None;
             foreach (var c in Customer.All)
             {
-                if (!IsWaiting(c) || _manager.IsCustomerClaimed(c)) continue;
+                if (!IsWaiting(c) || _manager.IsCustomerClaimed(c) || !AtMyBar(c)) continue;
                 if (Drinks.IsBottled(c.WantsDrink) && Drinks.BottlesOf(c.WantsDrink) <= 0) continue;
                 var tap = TapFor(c.WantsDrink);
                 if (tap != null && !tap.HasBeer) { dry = c.WantsDrink; continue; }
@@ -899,7 +916,7 @@ namespace BarOwner.Staff
         private void GoIdle()
         {
             _task = Task.None;
-            MoveTo(_manager.IdlePosition(_slot));
+            MoveTo(_manager.IdlePosition(_slot, _bar.Value));
         }
 
         /// <summary>Start an order: bottled drinks straight to the fridge (no glass), everything else a glass first.</summary>
@@ -907,7 +924,7 @@ namespace BarOwner.Staff
         {
             if (Drinks.IsBottled(_order))
             {
-                _barFridge = Bar.BarFridge.Nearest(transform.position);
+                _barFridge = BarOwner.Bar.BarFridge.Nearest(transform.position);
                 if (_barFridge == null || Drinks.BottlesOf(_order) <= 0) { SetStatus(Loc.F("We're out of {0}!", Drinks.Name(_order))); DropTask(); return; }
                 _bottleTakenAt = 0f;
                 _carrying.Value = false;
@@ -985,11 +1002,17 @@ namespace BarOwner.Staff
 
         private bool CustomerStillWaiting() => IsWaiting(_customer) || IsTableOrder(_customer);
 
-        private static BeerTap TapFor(DrinkType drink)
+        /// <summary>A tap for this drink: on our own bar if there is one there, else anywhere.</summary>
+        private BeerTap TapFor(DrinkType drink)
         {
+            BeerTap any = null;
             foreach (var t in BeerTap.All)
-                if (t != null && t.Drink == drink) return t;
-            return null;
+            {
+                if (t == null || t.Drink != drink) continue;
+                if (_bar.Value < 0 || BarGroups.GroupAt(t.transform.position, 1.2f) == _bar.Value) { if (t.HasBeer || any == null) any = t; if (t.HasBeer) return t; continue; }
+                if (any == null) any = t;
+            }
+            return any;
         }
 
 

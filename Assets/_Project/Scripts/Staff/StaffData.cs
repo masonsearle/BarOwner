@@ -32,6 +32,7 @@ namespace BarOwner.Staff
         public ushort Xp;        // shifts worked in total (experience)
         public int WantsPence;   // the wage they've asked for (when it's more than they get: a pay rise request)
         public byte SickDays;    // days left off sick
+        public byte BarPin;      // bar staff: 0 = go where they're needed, n = always work Bar n
 
         public bool WantsRaise => WantsPence > WagePence;
 
@@ -64,13 +65,14 @@ namespace BarOwner.Staff
             serializer.SerializeValue(ref Xp);
             serializer.SerializeValue(ref WantsPence);
             serializer.SerializeValue(ref SickDays);
+            serializer.SerializeValue(ref BarPin);
         }
 
         public bool Equals(StaffData other) =>
             Id == other.Id && Name.Equals(other.Name) && Speed == other.Speed && Charm == other.Charm &&
             Honesty == other.Honesty && WagePence == other.WagePence && Rota == other.Rota && Role == other.Role &&
             Personality == other.Personality && PrefOff == other.PrefOff && Morale == other.Morale && WeekShifts == other.WeekShifts && Xp == other.Xp &&
-            WantsPence == other.WantsPence && SickDays == other.SickDays;
+            WantsPence == other.WantsPence && SickDays == other.SickDays && BarPin == other.BarPin;
 
         public override bool Equals(object obj) => obj is StaffData other && Equals(other);
         public override int GetHashCode() => Id;

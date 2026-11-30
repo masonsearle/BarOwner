@@ -492,6 +492,11 @@ namespace BarOwner.UI
                     AddButton(row, StaffNames.Weekdays[d], 64, () => m.RequestToggleRotaRpc(id, day), c);
                 }
                 int fireId = s.Id;
+                if (s.JobRole == StaffRole.Bartender && BarOwner.Bar.BarGroups.Count > 1)
+                {
+                    string where = s.BarPin == 0 ? Loc.T("Bar: auto") : Loc.F("Bar: {0}", s.BarPin);
+                    AddButton(row, where, 110, () => m.RequestCycleBarRpc(fireId), s.BarPin == 0 ? DayOff : DayOn);
+                }
                 if (s.WantsRaise) AddButton(row, Loc.F("Pay {0}", Money.Format(s.WantsPence)), 130, () => m.RequestPayRiseRpc(fireId), DayOn);
                 AddButton(row, Loc.T("Fire"), 90, () => m.RequestFireRpc(fireId), Danger);
             }

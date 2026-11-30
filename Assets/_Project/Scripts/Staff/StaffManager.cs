@@ -178,6 +178,65 @@ namespace BarOwner.Staff
             || (a == StaffPersonality.OldHand && b == StaffPersonality.Student) || (b == StaffPersonality.OldHand && a == StaffPersonality.Student)
             || (a == StaffPersonality.Grafter && b == StaffPersonality.PartyAnimal) || (b == StaffPersonality.Grafter && a == StaffPersonality.PartyAnimal);
 
+        // ---------------------------------------------------------------- which bar the bar staff work
+
+        private float _nextBarAssign;
+
+        /// <summary>
+        /// SERVER: share the bar staff out between the bars. Pinned staff work their bar; the rest go where they're
+        /// needed: every bar gets someone first, then the busiest bars (most people waiting per worker) get more.
+        /// They stick where they are unless another bar needs them more.
+        /// </summary>
+        private void AssignBars()
+        {
+            int bars = BarGroups.Count;
+            var staffed = new int[Mathf.Max(1, bars)];
+            var free = new List<StaffWorker>();
+            foreach (var w in _workers)
+            {
+                if (w == null || !w.IsSpawned || w.Role != StaffRole.Bartender) continue;
+                if (bars <= 1) { w.ServerSetBar(bars == 1 ? 0 : -1); continue; }
+                int i = IndexOf(_hired, w.Data.Id);
+                int pin = i >= 0 ? _hired[i].BarPin - 1 : -1;
+                if (pin >= 0 && pin < bars) { w.ServerSetBar(pin); staffed[pin]++; }
+                else free.Add(w);
+            }
+            if (bars <= 1 || free.Count == 0) return;
+
+            var waiting = new float[bars];
+            foreach (var c in Customer.All)
+            {
+                if (c == null || !c.IsSpawned || c.State != CustomerState.Ordering) continue;
+                int g = BarGroups.GroupAt(c.transform.position);
+                if (g >= 0) waiting[g] += 1f;
+            }
+            free.Sort((a, b) => a.Slot.CompareTo(b.Slot));
+            foreach (var w in free)
+            {
+                int best = 0;
+                float bestScore = float.MinValue;
+                for (int g = 0; g < bars; g++)
+                {
+                    float score = (waiting[g] + 1f) / (staffed[g] + 1f) + (staffed[g] == 0 ? 100f : 0f) + (w.WorkBar == g ? 0.6f : 0f);
+                    if (score > bestScore) { bestScore = score; best = g; }
+                }
+                staffed[best]++;
+                w.ServerSetBar(best);
+            }
+        }
+
+        /// <summary>Any client: cycle a bar worker between "wherever they're needed" and each bar.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestCycleBarRpc(int staffId)
+        {
+            int index = IndexOf(_hired, staffId);
+            if (index < 0) return;
+            StaffData data = _hired[index];
+            data.BarPin = (byte)((data.BarPin + 1) % (BarGroups.Count + 1));
+            _hired[index] = data;
+            _nextBarAssign = 0f;
+        }
+
         [Rpc(SendTo.Server)]
         public void RequestFireRpc(int staffId)
         {
@@ -310,6 +369,7 @@ namespace BarOwner.Staff
 
         private void Update()
         {
+            if (IsServer && Time.time >= _nextBarAssign) { _nextBarAssign = Time.time + 3f; AssignBars(); }
             if (!IsServer || _lateArrivals.Count == 0) return;
             for (int i = _lateArrivals.Count - 1; i >= 0; i--)
             {
@@ -639,10 +699,11 @@ namespace BarOwner.Staff
         // ---------------------------------------------------------------- worker coordination (server)
 
         /// <summary>Where staff wait between jobs: behind the bar counters (wherever you've built them).</summary>
-        public Vector3 IdlePosition(int slot)
+        public Vector3 IdlePosition(int slot, int bar = -1)
         {
             var counters = new List<BarPiece>();
-            foreach (var b in BarPiece.All) if (b != null && b.IsCounter) counters.Add(b);
+            foreach (var b in BarPiece.All) if (b != null && b.IsCounter && (bar < 0 || BarGroups.GroupOf(b) == bar)) counters.Add(b);
+            if (counters.Count == 0 && bar >= 0) foreach (var b in BarPiece.All) if (b != null && b.IsCounter) counters.Add(b);
             if (counters.Count > 0)
             {
                 counters.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
