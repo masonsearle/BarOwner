@@ -40,7 +40,7 @@ namespace BarOwner.UI
         private void LateUpdate()
         {
             int bars = BuildMode.IsActive ? BarGroups.Count : 0;
-            var cam = Camera.main;
+            var cam = BuildMode.ActiveCamera != null ? BuildMode.ActiveCamera : Camera.main;
             if (bars < 2 || cam == null) { for (int i = 0; i < _labels.Count; i++) _labels[i].transform.parent.gameObject.SetActive(false); return; }
 
             while (_labels.Count < bars) _labels.Add(MakeLabel());

@@ -60,6 +60,8 @@ namespace BarOwner.UI
         [SerializeField] private Vector2 siteMax = new(17f, 15f);
 
         public static bool IsActive => _instance != null && _instance._active;
+        /// <summary>The camera build mode looks through (null when not building).</summary>
+        public static Camera ActiveCamera => IsActive ? _instance.buildCamera : null;
 
         /// <summary>The tutorial's pointers: catalogue items to point out (gold) and the tab they're on (pulses).</summary>
         public static Func<FurnitureType, bool> Recommend { get; private set; }
