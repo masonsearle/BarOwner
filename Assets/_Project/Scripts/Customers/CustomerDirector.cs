@@ -318,6 +318,10 @@ namespace BarOwner.Customers
 
         private void SpawnOne(CustomerType type, RegularsBook.Regular regular, int groupId, GroupKind kind, int surnameSeed, int seed)
         {
+            // Everyone gets their own face (a regular without one yet keeps theirs from now on).
+            if (seed == 0 && (regular == null || regular.seed == 0)) seed = Random.Range(int.MinValue, int.MaxValue);
+            if (seed == 0) seed = 1;
+            if (regular != null && regular.seed == 0) regular.seed = seed;
             Vector3 at = entrance != null ? entrance.position : transform.position;
             NetworkObject obj = Instantiate(customerPrefab, at, entrance != null ? entrance.rotation : Quaternion.identity);
             obj.Spawn();

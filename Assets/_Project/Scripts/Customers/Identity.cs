@@ -123,7 +123,7 @@ namespace BarOwner.Customers
                 : roll < weights[0] + weights[1] ? (ale < 0.4 ? DrinkStyle.Bitter : ale < 0.65 ? DrinkStyle.PaleAle : ale < 0.85 ? DrinkStyle.Ipa : DrinkStyle.Stout)
                 : DrinkStyle.Cider;
 
-            HairShade = rng.Next(HairColours);
+            HairShade = WeightedShade(rng.NextDouble());
             ExpiryYear = GameYear + 1 + rng.Next(9);
 
             // UK-style licence number: first 5 of surname, birth digits, initials, check digits.
@@ -153,6 +153,18 @@ namespace BarOwner.Customers
         public bool HasHologram => Tell != FakeTell.NoHologram;
 
         public string DateOfBirth => $"{BirthDay:00}.{BirthMonth:00}.{BirthYear}";
+
+        // How common each shade is (same order as the palette): dark brown, brown, blonde, ginger (rare), grey, black.
+        private static readonly float[] ShadeWeights = { 0.30f, 0.26f, 0.14f, 0.04f, 0.08f, 0.18f };
+
+        private static int WeightedShade(double roll)
+        {
+            float total = 0f;
+            foreach (var w in ShadeWeights) total += w;
+            float r = (float)roll * total;
+            for (int i = 0; i < ShadeWeights.Length; i++) { r -= ShadeWeights[i]; if (r <= 0f) return i; }
+            return 0;
+        }
 
         public static readonly UnityEngine.Color[] HairPalette =
         {

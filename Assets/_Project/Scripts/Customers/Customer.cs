@@ -214,7 +214,17 @@ namespace BarOwner.Customers
         /// <summary>The draw Dress uses for this customer's look (the licence photo predicts from it without a model).</summary>
         public System.Random LookRandom() => new(_seed.Value * 31 + 7);
         public bool LooksOlder => _type.Value == CustomerType.Pensioner || Identity.Age >= 60;
-        public Color TopColour { get { var t = Traits; var rng = new System.Random(_seed.Value); return t.Outfits[rng.Next(t.Outfits.Length)]; } }
+        public Color TopColour { get { var t = Traits; var rng = new System.Random(_seed.Value); return t.Outfits[(rng.Next(t.Outfits.Length) + GroupSlot()) % t.Outfits.Length]; } }
+
+        /// <summary>Where this one came in among their mates (0 = first): shifts their top so a group never matches.</summary>
+        private int GroupSlot()
+        {
+            if (_groupId.Value == 0) return 0;
+            int slot = 0;
+            foreach (var c in All)
+                if (c != null && c != this && c.IsSpawned && c.GroupId == _groupId.Value && c.NetworkObjectId < NetworkObjectId) slot++;
+            return slot;
+        }
         public int GroupId => _groupId.Value;
         // For SpeechLayout (client): the bubble, whether it's just chatter (not an order), when it started; the name tag.
         public GameObject SpeechRoot => speechRoot;
@@ -1739,7 +1749,8 @@ namespace BarOwner.Customers
                 var id = Identity;
                 model.Show(Characters.NpcNames.IsFemale(DisplayName));
                 bool casual = _type.Value is CustomerType.Lad or CustomerType.Student or CustomerType.SportsFan;
-                Color top = traits.Outfits[rng.Next(traits.Outfits.Length)];
+                int topRoll = rng.Next(traits.Outfits.Length);
+                Color top = traits.Outfits[(topRoll + GroupSlot()) % traits.Outfits.Length]; // mates never wear the same top
                 // Hats and glasses by type (their own random, so the hair/face draw the licence photo copies doesn't move).
                 var extra = new System.Random(_seed.Value * 13 + 5);
                 string hat = null;
