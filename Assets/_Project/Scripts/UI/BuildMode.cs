@@ -583,16 +583,16 @@ namespace BarOwner.UI
             if (thumb != null)
             {
                 // The picture on top, the name and price underneath.
-                var img = new GameObject("Thumb", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-                var irt = img.rectTransform;
+                var thumbImg = new GameObject("Thumb", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                var irt = thumbImg.rectTransform;
                 irt.SetParent(b.transform, false);
                 irt.anchorMin = irt.anchorMax = irt.pivot = new Vector2(0.5f, 1f);
                 irt.anchoredPosition = new Vector2(0f, -3f);
                 irt.sizeDelta = new Vector2(ThumbSize, ThumbSize);
-                img.sprite = thumb;
-                img.preserveAspect = true;
-                img.raycastTarget = false;
-                if (tint == Locked) img.color = new Color(1f, 1f, 1f, 0.45f);
+                thumbImg.sprite = thumb;
+                thumbImg.preserveAspect = true;
+                thumbImg.raycastTarget = false;
+                if (tint == Locked) thumbImg.color = new Color(1f, 1f, 1f, 0.45f);
                 var trt = text.rectTransform;
                 trt.anchorMin = new Vector2(0f, 0f);
                 trt.anchorMax = new Vector2(1f, 0f);
