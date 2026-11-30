@@ -161,6 +161,14 @@ namespace BarOwner.Day
         }
 
         [Rpc(SendTo.Everyone)]
-        private void AnnounceRpc(string text, float seconds) => Announcement?.Invoke(text, seconds);
+        private void AnnounceRpc(string text, float seconds)
+        {
+            // Small, quick news (a glass gone, stock in, a bit of info) goes to the lower third; big text is for moments.
+            if (seconds <= 2.6f && SmallAnnouncement != null) SmallAnnouncement(text, seconds + 0.8f);
+            else Announcement?.Invoke(text, seconds);
+        }
+
+        /// <summary>Quick, minor news for the lower-third line (the HUD subscribes).</summary>
+        public static event System.Action<string, float> SmallAnnouncement;
     }
 }

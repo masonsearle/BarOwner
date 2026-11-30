@@ -86,6 +86,7 @@ namespace BarOwner.UI
             BarTill.BalanceChanged += OnBalanceChanged;
             BarTill.MoneyReceived += OnMoneyReceived;
             DayClock.Announcement += OnAnnouncement;
+            DayClock.SmallAnnouncement += OnSmallAnnouncement;
             PubLedger.DayReport += OnDayReport;
             if (BarTill.Instance != null && BarTill.Instance.IsSpawned) OnBalanceChanged(BarTill.Instance.Pence);
         }
@@ -95,6 +96,7 @@ namespace BarOwner.UI
             BarTill.BalanceChanged -= OnBalanceChanged;
             BarTill.MoneyReceived -= OnMoneyReceived;
             DayClock.Announcement -= OnAnnouncement;
+            DayClock.SmallAnnouncement -= OnSmallAnnouncement;
             PubLedger.DayReport -= OnDayReport;
         }
 
@@ -126,6 +128,7 @@ namespace BarOwner.UI
 #endif
             UpdateClock();
             UpdateAnnouncement();
+            UpdateSmallAnnouncement();
             UpdateReport();
             UpdateCrosshair();
             UpdateMoney();
@@ -433,6 +436,46 @@ namespace BarOwner.UI
             _reportUntil = Time.time + reportSeconds;
             _reportAt = Time.unscaledTime;
             Audio.Sfx.Ui(Audio.Sfx.Open, 0.7f);
+        }
+
+        // ---------------------------------------------------------------- the lower-third line (minor news)
+
+        private Text _smallText;
+        private RectTransform _smallPill;
+        private CanvasGroup _smallGroup;
+        private float _smallUntil, _smallAt;
+
+        private void OnSmallAnnouncement(string text, float seconds)
+        {
+            if (_smallText == null)
+            {
+                if (announcementText == null) return;
+                var t = new GameObject("SmallAnnouncement", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
+                var rt = t.rectTransform;
+                rt.SetParent(_announcePill != null ? _announcePill.parent : announcementText.transform.parent, false);
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
+                rt.anchoredPosition = new Vector2(0f, 190f);
+                t.font = announcementText.font;
+                t.fontSize = 24;
+                t.color = HudKit.Cream;
+                t.alignment = TextAnchor.MiddleCenter;
+                t.supportRichText = true;
+                t.raycastTarget = false;
+                _smallPill = HudKit.Pillify(t, HudKit.PillDark, new Vector2(20f, 8f));
+                _smallGroup = _smallPill.gameObject.AddComponent<CanvasGroup>();
+                _smallGroup.blocksRaycasts = false;
+                _smallText = t;
+            }
+            _smallText.text = text;
+            _smallUntil = Time.time + seconds;
+            _smallAt = Time.unscaledTime;
+        }
+
+        private void UpdateSmallAnnouncement()
+        {
+            if (_smallGroup == null) return;
+            float remaining = _smallUntil - Time.time;
+            _smallGroup.alpha = remaining <= 0f ? 0f : Mathf.Clamp01(remaining * 2.5f) * Mathf.Clamp01((Time.unscaledTime - _smallAt) / 0.12f);
         }
 
         private void OnAnnouncement(string text, float seconds)

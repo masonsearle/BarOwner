@@ -216,6 +216,11 @@ namespace BarOwner.Customers
         public bool LooksOlder => _type.Value == CustomerType.Pensioner || Identity.Age >= 60;
         public Color TopColour { get { var t = Traits; var rng = new System.Random(_seed.Value); return t.Outfits[rng.Next(t.Outfits.Length)]; } }
         public int GroupId => _groupId.Value;
+        // For SpeechLayout (client): the bubble, whether it's just chatter (not an order), when it started; the name tag.
+        public GameObject SpeechRoot => speechRoot;
+        public bool SpeechIsChatter => _reactionUntil > 0f && !WantsServing && _food.Value == Kitchen.DishType.None;
+        public float SpeechStartedAt { get; private set; }
+        public GameObject NameTagRoot => nameTagRoot;
         public GroupKind Group => _groupKind.Value;
         private CustomerTraits Traits => CustomerTypes.Traits(_type.Value);
 
@@ -1517,6 +1522,7 @@ namespace BarOwner.Customers
             // They say something out loud (a line of pub chatter in their own voice; louder when they've had a few).
             Sfx.Voice(transform, Characters.NpcNames.IsFemale(DisplayName), Sfx.PitchFor(DisplayName), IsSloshed ? 0.7f : 0.55f);
             _reactionUntil = Time.time + Mathf.Clamp(1.5f + line.Length * 0.045f, 2.5f, 6f);
+            SpeechStartedAt = Time.time;
             RefreshVisuals();
         }
 
@@ -1720,7 +1726,7 @@ namespace BarOwner.Customers
                 heldPintRenderer.SetPropertyBlock(_props);
             }
 
-            if (nameTagRoot != null) nameTagRoot.SetActive(IsRegular);
+            // (The name tag shows only while you look at them: SpeechLayout.)
             if (nameTag != null && IsRegular) nameTag.text = _regularName.Value.ToString();
         }
 
