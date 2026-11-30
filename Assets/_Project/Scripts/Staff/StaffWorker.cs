@@ -28,9 +28,10 @@ namespace BarOwner.Staff
     {
         private enum Task { None, FetchGlass, WalkToTap, Pouring, CarryToCustomer, WalkToEmpty, ReturnEmpty, Escorting, Washing, WalkToClean, CarryToRack, GoingHome, Cleaning, TakeOrder,
             ChefFetch, ChefToStation, ChefTakeOut, ToPass, FetchPlate, DeliverFood, Downtime,
-            KegFetch, KegToSocket, KegToCage, CalmDown, RingUp, WalkToFridge }
+            KegFetch, KegToSocket, KegToCage, CalmDown, RingUp, WalkToFridge, WalkToOptics }
 
         private Bar.BarFridge _barFridge;
+        private Bar.SpiritsBar _spiritsBar;
         private float _bottleTakenAt;
 
         [SerializeField, Tooltip("The rigged character (both sexes); dressed in the role's uniform.")] private Characters.NpcModel model;
@@ -280,11 +281,49 @@ namespace BarOwner.Staff
                         _carrying.Value = true;
                         _glassFill.Value = 0f;
                         _glassDrink.Value = DrinkType.None;
+                        // A mixed drink: to the spirits back bar for the optics, mixer and garnish.
+                        if (Drinks.IsMixed(_order))
+                        {
+                            _spiritsBar = Bar.SpiritsBar.Nearest(transform.position, _bar.Value);
+                            if (_spiritsBar == null) { SetStatus(Loc.T("We haven't got a spirits bar!")); DropTask(); break; }
+                            _bottleTakenAt = 0f;
+                            _task = Task.WalkToOptics;
+                            SetStatus(Loc.F("Making a {0}", Drinks.Name(_order)));
+                            MoveTo(_spiritsBar.StaffPoint);
+                            break;
+                        }
                         _tap = TapFor(_order);
                         if (_tap == null) { SetStatus(Loc.T("Where's the tap for that?!")); DropTask(); break; }
                         _task = Task.WalkToTap;
                         SetStatus(Loc.F("Pulling a pint of {0}", Drinks.Name(_order)));
                         MoveTo(_tap.StaffPoint);
+                    }
+                    break;
+
+                case Task.WalkToOptics:
+                    if (_bottleTakenAt > 0f)
+                    {
+                        // Optic, gun, garnish (Pour_Bottle, 1.8 s), then off with the glass.
+                        FaceTowards(_spiritsBar != null ? _spiritsBar.transform.position - _spiritsBar.StaffPoint : transform.forward);
+                        if (Time.time - _bottleTakenAt < 1.8f) break;
+                        _bottleTakenAt = 0f;
+                        _glassFill.Value = 1f;
+                        _pintReadyAt = Time.time;
+                        if (CustomerStillWaiting()) HeadToCustomerWithPint();
+                        else LookForAnotherTaker();
+                        break;
+                    }
+                    if (Arrived(0.3f))
+                    {
+                        var mix = Drinks.MixOf(_order);
+                        var ledger = Economy.PubLedger.Instance;
+                        if (_spiritsBar == null || ledger == null || !ledger.ServerAddShots(mix.Spirit, -mix.Shots)) { SetStatus(Loc.F("We're out of {0}!", Spirits.Name(mix.Spirit).ToLowerInvariant())); DropTask(); break; }
+                        _glassDrink.Value = _order;
+                        if (model != null && model.HasClip("Pour_Bottle")) { _bottleTakenAt = Time.time; OneShotRpc(3); break; }
+                        _glassFill.Value = 1f;
+                        _pintReadyAt = Time.time;
+                        if (CustomerStillWaiting()) HeadToCustomerWithPint();
+                        else LookForAnotherTaker();
                     }
                     break;
 
@@ -535,6 +574,7 @@ namespace BarOwner.Staff
             {
                 if (!IsWaiting(c) || _manager.IsCustomerClaimed(c) || !AtMyBar(c)) continue;
                 if (Drinks.IsBottled(c.WantsDrink) && Drinks.BottlesOf(c.WantsDrink) <= 0) continue;
+                if (Drinks.IsMixed(c.WantsDrink) && !Drinks.CanMix(c.WantsDrink)) continue;
                 var tap = TapFor(c.WantsDrink);
                 if (tap != null && !tap.HasBeer) { dry = c.WantsDrink; continue; }
                 float d = HorizontalDistance(c.transform.position);

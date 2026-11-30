@@ -79,6 +79,7 @@ namespace BarOwner.Economy
             _reviews = new NetworkList<ReviewEntry>();
             _drinks = new NetworkList<DrinkRecipe>();
             _bottles = new NetworkList<BottleStock>();
+            _spirits = new NetworkList<short>();
         }
 
         /// <summary>SERVER: a customer's left a review on their way out.</summary>

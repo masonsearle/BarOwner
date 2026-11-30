@@ -164,7 +164,8 @@ namespace BarOwner.UI
             if (!inGame && back && slotsPanel.activeSelf) ShowMain("");
             if (inGame && back)
             {
-                if (FridgePanel.IsOpen) FridgePanel.Close();
+                if (QuickPickPanel.IsOpen) QuickPickPanel.Close();
+                else if (FridgePanel.IsOpen) FridgePanel.Close();
                 else if (CustomerPanel.IsOpen) CustomerPanel.Close();
                 else if (PhoneScreen.IsOpen) PhoneScreen.Close();
                 else if (LaptopScreen.IsOpen) LaptopScreen.Close();
@@ -184,7 +185,7 @@ namespace BarOwner.UI
                 _saveButton.gameObject.SetActive(NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer);
 
             AnyOpen = (_creator != null && _creator.IsOpen) || (_controls != null && _controls.IsOpen) || mainPanel.activeSelf || pausePanel.activeSelf || settingsPanel.activeSelf || slotsPanel.activeSelf
-                      || CustomerPanel.IsOpen || FridgePanel.IsOpen || LaptopScreen.IsOpen || PhoneScreen.IsOpen || BuildMode.IsActive || BugReporter.IsOpen;
+                      || CustomerPanel.IsOpen || FridgePanel.IsOpen || QuickPickPanel.IsOpen || LaptopScreen.IsOpen || PhoneScreen.IsOpen || BuildMode.IsActive || BugReporter.IsOpen;
         }
 
         // ---------------------------------------------------------------- main menu

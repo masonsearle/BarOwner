@@ -95,6 +95,7 @@ namespace BarOwner.Bar
             var ledger = PubLedger.Instance;
             int total = ledger != null ? ledger.TotalBottles : 0;
             var heldCrate = interactor.Held != null ? interactor.Held.GetComponent<BottleCrate>() : null;
+            if (heldCrate != null && heldCrate.Spirit != SpiritKind.None) return Loc.T("~That goes on the spirits back bar's optics");
             if (heldCrate != null) return Loc.F("Stock the fridge ({0})", heldCrate.Describe());
             if (interactor.Held != null)
                 return interactor.Held.GetComponent<BeerBottle>() != null ? Loc.T("Put the bottle back") : Loc.T("~Bar fridge: empty your hands to get a bottle out");
@@ -110,7 +111,7 @@ namespace BarOwner.Bar
                 var bottle = interactor.Held.GetComponent<BeerBottle>();
                 if (bottle != null) ReturnBottleRpc(bottle.NetworkObject);
                 var crate = interactor.Held.GetComponent<BottleCrate>();
-                if (crate != null) StockCrateRpc(crate.NetworkObject);
+                if (crate != null && crate.Spirit == SpiritKind.None) StockCrateRpc(crate.NetworkObject);
                 return;
             }
             UI.FridgePanel.Open(this);

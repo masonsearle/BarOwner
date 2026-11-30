@@ -27,6 +27,7 @@ namespace BarOwner.Economy
         {
             if (IsServer && _drinks.Count == 0)
                 foreach (var id in Drinks.LineIds) _drinks.Add(Drinks.Default(id));
+            if (IsServer) { ServerAddClassics(); while (_spirits.Count <= Spirits.Kinds.Length) _spirits.Add(0); }
             _drinks.OnListChanged += OnDrinksListChanged;
             Drinks.Lookup = id => TryGetDrink(id, out var r) ? (true, r) : (false, default);
             Drinks.ListSource = () => _drinksView;
@@ -86,7 +87,7 @@ namespace BarOwner.Economy
             var seen = new HashSet<byte>();
             foreach (var r in recipes)
             {
-                if (r.Id == 0 || r.Id == (byte)DrinkType.Slops || !seen.Add(r.Id)) continue;
+                if (r.Id == 0 || r.Id >= (byte)DrinkType.Mixed || !seen.Add(r.Id)) continue;
                 var clean = r;
                 var (min, max) = Drinks.AbvRange(clean.Style);
                 clean.AbvTenths = (byte)Mathf.Clamp(clean.AbvTenths, min, max);
@@ -96,6 +97,98 @@ namespace BarOwner.Economy
             }
             foreach (var id in Drinks.LineIds)
                 if (!seen.Contains((byte)id)) _drinks.Add(Drinks.Default(id));
+            ServerAddClassics();
+        }
+
+        /// <summary>SERVER: the classic mixed drinks, if this pub has no mixed drinks yet (new pubs and older saves).</summary>
+        private void ServerAddClassics()
+        {
+            foreach (var r in _drinks) if (r.Serve == DrinkServe.Mixed) return;
+            foreach (var (name, mix) in Spirits.Classics)
+            {
+                byte id = FreeDrinkId();
+                if (id == 0) return;
+                _drinks.Add(Drinks.MakeMixed(id, name, mix, 0));
+            }
+        }
+
+        private byte FreeDrinkId()
+        {
+            for (int candidate = 4; candidate < (int)DrinkType.Mixed; candidate++)
+                if (IndexOfDrink((DrinkType)candidate) < 0) return (byte)candidate;
+            return 0;
+        }
+
+        // ---------------------------------------------------------------- spirits on the optics (GDD M27 phase 3)
+
+        /// <summary>Shots left of each spirit, indexed by SpiritKind (pub-wide, like the fridges).</summary>
+        private NetworkList<short> _spirits;
+
+        public int ShotsOf(SpiritKind kind) => _spirits != null && (int)kind < _spirits.Count ? _spirits[(int)kind] : 0;
+
+        /// <summary>How many shots of each spirit the pub's spirits bars hold.</summary>
+        public int ShotSpace => SpiritsBar.Count * Spirits.ShotsPerBar;
+
+        /// <summary>SERVER: add (or take, negative) shots. Taking more than there is fails.</summary>
+        public bool ServerAddShots(SpiritKind kind, int delta)
+        {
+            if (!IsServer || kind == SpiritKind.None) return delta == 0 || kind == SpiritKind.None;
+            while (_spirits.Count <= (int)kind) _spirits.Add(0);
+            int now = _spirits[(int)kind] + delta;
+            if (now < 0) return false;
+            _spirits[(int)kind] = (short)Mathf.Min(now, 9999);
+            return true;
+        }
+
+        public int[] ServerSpiritShots()
+        {
+            var a = new int[Spirits.Kinds.Length + 1];
+            for (int i = 0; i < a.Length && i < _spirits.Count; i++) a[i] = _spirits[i];
+            return a;
+        }
+
+        /// <summary>
+        /// Any client: a bottle of a spirit (28 shots), paid from the till and dropped out front with the next delivery.
+        /// Carry the box to a spirits back bar and press E to put it on the optics.
+        /// </summary>
+        [Rpc(SendTo.Server)]
+        public void RequestOrderSpiritRpc(SpiritKind kind)
+        {
+            if (kind == SpiritKind.None || BarTill.Instance == null) return;
+            if (SpiritsBar.Count == 0) { DayClock.Instance?.ServerAnnounce(Loc.T("Put a spirits back bar behind the bar first (build mode, Bar tab)."), 3f); return; }
+            int price = Spirits.BottlePricePence(kind);
+            if (!BarTill.Instance.ServerTrySpend(price, BarTill.Instance.transform.position, allowOverdraft: true))
+            {
+                DayClock.Instance?.ServerAnnounce(Loc.F("Can't afford a bottle of {0} ({1}).", Spirits.Name(kind), Money.Format(price)), 3f);
+                return;
+            }
+            ServerRecordKegPurchase(price);
+            var supplier = KegSupplier.Instance;
+            if (supplier == null) { ServerAddShots(kind, Spirits.ShotsPerBottle); return; }
+            supplier.ServerQueueSpirit(kind, supplier.DeliverySeconds);
+            DayClock.Instance?.ServerAnnounce(Loc.F("Ordered a bottle of {0}. Delivery out front in {1:0}s", Spirits.Name(kind), supplier.DeliverySeconds), 2.5f);
+        }
+
+        /// <summary>Any client: make up a new mixed drink (name, what's in it, price at the going rate).</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestCreateMixRpc(FixedString32Bytes name, ushort mix)
+        {
+            if (!Progression.Has(Feature.MoreDrinks)) { DayClock.Instance?.ServerAnnounce(Progression.LockedText(Feature.MoreDrinks), 2.5f); return; }
+            if (ActiveDrinkCount >= Drinks.MaxDrinks) { DayClock.Instance?.ServerAnnounce(Loc.F("That's {0} drinks on the menu already: retire one first.", Drinks.MaxDrinks), 3f); return; }
+            var spec = MixSpec.Unpack(mix);
+            if (spec.Spirit == SpiritKind.None || spec.Shots < 1) { DayClock.Instance?.ServerAnnounce(Loc.T("A mixed drink needs at least one shot of something."), 2.5f); return; }
+            string clean = Drinks.Clean(name.ToString());
+            if (clean.Length == 0) return;
+            foreach (var r in _drinks)
+            {
+                if (r.Retired) continue;
+                if (string.Equals(r.Name.ToString(), clean, System.StringComparison.OrdinalIgnoreCase)) { DayClock.Instance?.ServerAnnounce(Loc.F("You already sell a {0}.", clean), 2.5f); return; }
+                if (r.Serve == DrinkServe.Mixed && r.MixSpec.Equals(spec)) { DayClock.Instance?.ServerAnnounce(Loc.F("That's just a {0}.", r.Name), 2.5f); return; }
+            }
+            byte id = FreeDrinkId();
+            if (id == 0) return;
+            _drinks.Add(Drinks.MakeMixed(id, clean, spec, 0));
+            DayClock.Instance?.ServerAnnounce(Loc.F("New on the menu: {0} ({1}).", clean, Spirits.Describe(spec)), 3.5f);
         }
 
         // ---------------------------------------------------------------- brewing (laptop → server)
@@ -126,9 +219,7 @@ namespace BarOwner.Economy
                     return;
                 }
 
-            byte id = 0;
-            for (int candidate = 4; candidate < 255; candidate++)
-                if (IndexOfDrink((DrinkType)candidate) < 0) { id = (byte)candidate; break; }
+            byte id = FreeDrinkId();
             if (id == 0) return;
 
             var (min, max) = Drinks.AbvRange(style);

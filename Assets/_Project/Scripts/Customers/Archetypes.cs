@@ -108,6 +108,13 @@ namespace BarOwner.Customers
         /// </summary>
         public static float StyleWeight(CustomerType t, ThemeNight night, DrinkStyle style)
         {
+            if (style == DrinkStyle.Spirit)
+            {
+                // Spirits and mixers: a bit of everyone's taste, less often than a pint (each mixed drink is one option of many).
+                float sum = 0f;
+                for (int f = 0; f < 3; f++) sum += Traits(t).DrinkWeights[f] * ThemeNights.DrinkWeights(night)[f];
+                return sum / 3f * 0.5f;
+            }
             int family = style == DrinkStyle.Lager ? 0 : style == DrinkStyle.Cider ? 2 : 1;
             return Traits(t).DrinkWeights[family] * ThemeNights.DrinkWeights(night)[family];
         }

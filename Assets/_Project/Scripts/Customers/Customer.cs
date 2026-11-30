@@ -1307,8 +1307,27 @@ namespace BarOwner.Customers
             if (glass.IsEmpty) refusal = Loc.T("It's empty, mate.");
             else if (glass.IsDirty) refusal = Loc.T("This glass is FILTHY! Someone's drunk out of it!");
             else if (glass.Drink == DrinkType.Slops) refusal = Loc.T("What on earth is THAT?");
-            else if (glass.Drink != wanted) refusal = Loc.F("I asked for {0}!", Drinks.Name(wanted));
-            else if (glass.Fill < 0.6f) refusal = Loc.T("Half a pint? Top it up!");
+            bool mixedOrder = Drinks.IsMixed(wanted);
+            string grumble = null;
+            if (refusal == null && mixedOrder && glass.Drink != wanted)
+            {
+                // Mixed drinks: right spirit, shots and mixer but the wrong bits on top is near enough (they grumble).
+                var want = Drinks.MixOf(wanted);
+                var got = glass.Mix;
+                if (got.SameDrink(want) && glass.Drink != DrinkType.Slops)
+                {
+                    var missing = want.Garnish & ~got.Garnish;
+                    grumble = missing != Garnish.None
+                        ? Loc.F("No {0}? Go on then.", Spirits.Name(FirstGarnish(missing)).ToLowerInvariant())
+                        : Loc.T("Bit fancy, but alright.");
+                }
+                else refusal = got.Spirit != want.Spirit && got.Spirit != SpiritKind.None
+                    ? Loc.F("That's {0}! I asked for {1}.", Spirits.Name(got.Spirit).ToLowerInvariant(), Drinks.NameInText(wanted))
+                    : Loc.F("That's not a {0}!", Drinks.Name(wanted));
+            }
+            else if (refusal == null && glass.Drink != wanted) refusal = Loc.F("I asked for {0}!", Drinks.Name(wanted));
+            else if (refusal == null && !mixedOrder && glass.Fill < 0.6f) refusal = Loc.T("Half a pint? Top it up!");
+            else if (refusal == null && mixedOrder && glass.Mix.Mixer != MixerKind.None && glass.Fill < Spirits.MixerFill - 0.05f) refusal = Loc.T("Top it up, it's half empty!");
 
             if (refusal != null)
             {
@@ -1318,9 +1337,16 @@ namespace BarOwner.Customers
                 return;
             }
 
-            float fill = glass.Fill;
+            if (grumble != null) { ServerAdjustMood(-0.03f, null); ReactRpc(grumble); }
+            float fill = mixedOrder ? 1f : glass.Fill;
             glassObject.Despawn(); // it's theirs now; the empty comes back later
             ServerCompleteServe(wanted, fill, null, rpcParams.Receive.SenderClientId);
+        }
+
+        private static Garnish FirstGarnish(Garnish g)
+        {
+            foreach (var one in Spirits.Garnishes) if ((g & one) != 0) return one;
+            return Garnish.None;
         }
 
         [Rpc(SendTo.Server)]

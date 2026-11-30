@@ -262,6 +262,9 @@ namespace BarOwner.EditorTools
                     case FurnitureType.BarFridge:
                         BuildBarFridge(root, m, box);
                         break;
+                    case FurnitureType.SpiritsBar:
+                        BuildSpiritsBar(root, m, box);
+                        break;
                     case FurnitureType.TapLager:
                     case FurnitureType.TapBitter:
                     case FurnitureType.TapCider:
@@ -432,6 +435,83 @@ namespace BarOwner.EditorTools
         /// A glass-door bar fridge (1 m back-bar unit; art pass 7 swaps in Prop_BarFridge): cabinet, glass doors on the
         /// staff side (+Z) with a cool light inside and two shelves of bottles that fill with the stock.
         /// </summary>
+        /// <summary>
+        /// The spirits back bar (GDD M27 phase 3; art to come, see the art handover): a plain back bar with four optics
+        /// (gin, vodka, rum, whisky) upside down on a brass rail against the wall, the mixer gun on the right of the top
+        /// and the ice & garnish tray on the left. Staff stand on its +Z side like any back bar.
+        /// </summary>
+        private static void BuildSpiritsBar(GameObject root, Palette m, BoxCollider box)
+        {
+            BuildBackBar(root, m, box, bottles: false);
+            root.AddComponent<SpiritsBar>();
+            bool art = ArtProp(root.transform, "Prop_SpiritsRail", Vector3.zero) != null;
+            if (!art)
+            {
+                Primitive(PrimitiveType.Cube, "Rail", root.transform, new Vector3(0f, 1.66f, -0.19f), new Vector3(0.95f, 0.03f, 0.03f), m.Brass, false);
+                Primitive(PrimitiveType.Cube, "Backboard", root.transform, new Vector3(0f, 1.4f, -0.215f), new Vector3(1f, 0.95f, 0.02f), m.WoodDark, false);
+            }
+            var kinds = new[] { SpiritKind.Gin, SpiritKind.Vodka, SpiritKind.Rum, SpiritKind.Whisky };
+            for (int i = 0; i < kinds.Length; i++)
+            {
+                float x = -0.36f + i * 0.24f;
+                var optic = new GameObject("Optic_" + kinds[i]);
+                optic.transform.SetParent(root.transform, false);
+                optic.transform.localPosition = new Vector3(x, 0f, -0.15f);
+                Renderer bottle = null;
+                if (!art)
+                {
+                    bottle = Primitive(PrimitiveType.Cylinder, "Bottle", optic.transform, new Vector3(0f, 1.5f, 0f), new Vector3(0.085f, 0.13f, 0.085f), m.SpiritBottle, false).GetComponent<Renderer>();
+                    Primitive(PrimitiveType.Cylinder, "Measure", optic.transform, new Vector3(0f, 1.33f, 0f), new Vector3(0.05f, 0.04f, 0.05f), m.Glass, false);
+                    Primitive(PrimitiveType.Cube, "Lever", optic.transform, new Vector3(0f, 1.28f, 0.03f), new Vector3(0.03f, 0.03f, 0.06f), m.Brass, false);
+                }
+                else
+                {
+                    foreach (var r in root.GetComponentsInChildren<Renderer>())
+                        if (r.name.Contains("Bottle_" + kinds[i])) bottle = r;
+                }
+                var col = optic.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, 1.42f, 0f);
+                col.size = new Vector3(0.2f, 0.42f, 0.16f);
+                var so = optic.AddComponent<SpiritOptic>();
+                var sso = new SerializedObject(so);
+                sso.FindProperty("kind").intValue = (int)kinds[i];
+                if (bottle != null) sso.FindProperty("bottle").objectReferenceValue = bottle;
+                sso.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // The mixer gun in its holster (right) and the ice & garnish tray (left) on the top.
+            var gun = new GameObject("MixerGun");
+            gun.transform.SetParent(root.transform, false);
+            gun.transform.localPosition = new Vector3(0.36f, 0.93f, 0.08f);
+            if (ArtProp(gun.transform, "Prop_MixerGun", Vector3.zero) == null)
+            {
+                Primitive(PrimitiveType.Cylinder, "Holster", gun.transform, new Vector3(0f, 0.08f, 0f), new Vector3(0.06f, 0.08f, 0.06f), m.Metal, false);
+                Primitive(PrimitiveType.Cube, "Gun", gun.transform, new Vector3(0f, 0.19f, 0.02f), new Vector3(0.05f, 0.08f, 0.1f), m.WoodDark, false);
+            }
+            var gunCol = gun.AddComponent<BoxCollider>();
+            gunCol.center = new Vector3(0f, 0.12f, 0f);
+            gunCol.size = new Vector3(0.16f, 0.26f, 0.18f);
+            gun.AddComponent<MixStation>();
+
+            var tray = new GameObject("GarnishTray");
+            tray.transform.SetParent(root.transform, false);
+            tray.transform.localPosition = new Vector3(-0.3f, 0.93f, 0.08f);
+            if (ArtProp(tray.transform, "Prop_GarnishTray", Vector3.zero) == null)
+            {
+                Primitive(PrimitiveType.Cube, "Tray", tray.transform, new Vector3(0f, 0.025f, 0f), new Vector3(0.34f, 0.05f, 0.16f), m.Metal, false);
+                Material[] bits = { m.Ice, m.Lime, m.Lemon, m.Mint };
+                for (int i = 0; i < bits.Length; i++)
+                    Primitive(PrimitiveType.Cube, "Bit", tray.transform, new Vector3(-0.12f + i * 0.08f, 0.055f, 0f), new Vector3(0.065f, 0.025f, 0.12f), bits[i], false);
+            }
+            var trayCol = tray.AddComponent<BoxCollider>();
+            trayCol.center = new Vector3(0f, 0.05f, 0f);
+            trayCol.size = new Vector3(0.36f, 0.12f, 0.2f);
+            var station = tray.AddComponent<MixStation>();
+            var tso = new SerializedObject(station);
+            tso.FindProperty("garnishTray").boolValue = true;
+            tso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static void BuildBarFridge(GameObject root, Palette m, BoxCollider box)
         {
             var bottles = new List<GameObject>();

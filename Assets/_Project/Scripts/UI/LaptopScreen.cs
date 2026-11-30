@@ -314,13 +314,16 @@ namespace BarOwner.UI
                         foreach (var r in ledger.DrinkList) sb.Append(r.Id).Append(r.Name.ToString()).Append(r.PricePence).Append(r.Retired ? 'r' : '-').Append(',');
                     foreach (var socket in KegSocket.All)
                         if (socket != null) sb.Append((int)socket.Drink).Append(socket.IsConnected ? 'c' : '-').Append(Mathf.FloorToInt(socket.Pints)).Append(';');
-                    sb.Append('|').Append((int)_renaming).Append(_editStyle).Append(_editAbv).Append(_editServe).Append(Progression.Has(Feature.MoreDrinks));
+                    sb.Append('|').Append((int)_renaming).Append(_editStyle).Append(_editAbv).Append(_editServe).Append(Progression.Has(Feature.MoreDrinks))
+                        .Append('m').Append(_editSpirit).Append(_editShots).Append(_editMixer).Append((int)_editGarnish);
                     if (ledger != null) sb.Append('|').Append(ledger.TotalBottles);
                     if (Kitchen.Kitchen.Instance != null) foreach (var d in Kitchen.Dishes.All) sb.Append(',').Append(Kitchen.Kitchen.Instance.Price(d));
                     break;
                 case Tab.Orders:
                     if (KegSupplier.Instance != null) sb.Append(KegSupplier.Instance.PendingDeliveries).Append('|');
                     if (PubLedger.Instance != null) foreach (var r in PubLedger.Instance.DrinkList) sb.Append(r.Id).Append(r.Name.ToString()).Append(r.Retired ? 'r' : '-').Append(Drinks.BottlesOf(r.Type));
+                    foreach (var k in Spirits.Kinds) sb.Append('s').Append(Drinks.ShotsOf(k));
+                    sb.Append(SpiritsBar.Count);
                     sb.Append('|').Append(BarFridge.All.Count);
                     var sink = GlassSink.Instance;
                     if (sink != null) sb.Append(sink.Owned).Append(sink.Clean).Append(sink.Dirty);
@@ -541,6 +544,10 @@ namespace BarOwner.UI
         private int _editAbv = 42;
         private DrinkType _renaming = DrinkType.None;
         private DrinkServe _editServe = DrinkServe.Draught;
+        private SpiritKind _editSpirit = SpiritKind.Gin;
+        private int _editShots = 1;
+        private MixerKind _editMixer = MixerKind.Tonic;
+        private Garnish _editGarnish = Garnish.Ice;
 
         /// <summary>
         /// The drinks: what's on each cellar line, every drink on the menu (style, strength, keg cost, price against
@@ -572,7 +579,9 @@ namespace BarOwner.UI
                 int price = r.PricePence, standard = Drinks.GoingRatePence(drink);
                 int percent = standard > 0 ? Mathf.RoundToInt((price - standard) * 100f / standard) : 0;
                 string vs = percent == 0 ? Loc.T("at the going rate") : percent > 0 ? Loc.F("<color=#ffc15a>{0}% over</color>", percent) : Loc.F("<color=#7fe07f>{0}% under</color>", -percent);
-                string details = r.Serve == DrinkServe.Bottle
+                string details = r.Serve == DrinkServe.Mixed
+                    ? Loc.F("{0} · costs {1} · {2}", Spirits.Describe(r.MixSpec), Money.Format(Spirits.CostPence(r.MixSpec)), vs)
+                    : r.Serve == DrinkServe.Bottle
                     ? Loc.F("bottled {0} {1:0.0}% · crate {2} · {3} in the fridge · {4}", Drinks.StyleName(r.Style).ToLowerInvariant(), r.Abv, Money.Format(Drinks.CratePricePence(drink)), Drinks.BottlesOf(drink), vs)
                     : Loc.F("{0} {1:0.0}% · keg {2} · {3}", Drinks.StyleName(r.Style), r.Abv, Money.Format(Drinks.KegPricePence(drink)), vs);
                 PriceLabel(row, Drinks.Name(drink), price, details, standard);
@@ -632,8 +641,9 @@ namespace BarOwner.UI
             AddButton(nameRow, Loc.T("Think of one"), 170, () => { _editName = Drinks.RandomName(_editStyle); _signature = null; });
 
             var styleRow = Row(52);
-            AddButton(styleRow, _editServe == DrinkServe.Bottle ? Loc.T("Bottled") : Loc.T("Draught"), 110,
-                () => { _editServe = _editServe == DrinkServe.Bottle ? DrinkServe.Draught : DrinkServe.Bottle; _signature = null; });
+            AddButton(styleRow, _editServe == DrinkServe.Bottle ? Loc.T("Bottled") : _editServe == DrinkServe.Mixed ? Loc.T("Mixed") : Loc.T("Draught"), 110,
+                () => { _editServe = (DrinkServe)(((int)_editServe + 1) % 3); _signature = null; });
+            if (_editServe == DrinkServe.Mixed) { BuildMixEditor(styleRow, ledger, active); return; }
             AddButton(styleRow, "<", 48, () => CycleStyle(-1));
             AddLabel(styleRow, $"<b>{Drinks.StyleName(_editStyle)}</b>", 150).alignment = TextAnchor.MiddleCenter;
             AddButton(styleRow, ">", 48, () => CycleStyle(1));
@@ -662,6 +672,58 @@ namespace BarOwner.UI
                 _signature = null;
             }, TabOn);
             AddLabel(brewRow, Loc.F("<size=18><color=#8a90a0>{0} of {1} drinks on the menu</color></size>", active, Drinks.MaxDrinks), 300);
+        }
+
+        /// <summary>Making up a mixed drink: spirit, shots, mixer, ice & garnish, then add it to the menu.</summary>
+        private void BuildMixEditor(RectTransform row, PubLedger ledger, int active)
+        {
+            AddButton(row, "<", 48, () => { _editSpirit = Cycle(Spirits.Kinds, _editSpirit, -1); _signature = null; });
+            AddLabel(row, $"<b>{Spirits.Name(_editSpirit)}</b>", 120).alignment = TextAnchor.MiddleCenter;
+            AddButton(row, ">", 48, () => { _editSpirit = Cycle(Spirits.Kinds, _editSpirit, 1); _signature = null; });
+            AddLabel(row, "", 20);
+            for (int n = 1; n <= 3; n++)
+            {
+                int shots = n;
+                AddButton(row, n == 1 ? Loc.T("Single") : n == 2 ? Loc.T("Double") : Loc.T("Triple"), 100, () => { _editShots = shots; _signature = null; }, _editShots == n ? TabOn : (Color?)null);
+            }
+
+            var mixRow = Row(52);
+            AddLabel(mixRow, Loc.T("Mixer"), 90);
+            var mixers = new MixerKind[Spirits.Mixers.Length + 1];
+            mixers[0] = MixerKind.None;
+            Array.Copy(Spirits.Mixers, 0, mixers, 1, Spirits.Mixers.Length);
+            AddButton(mixRow, "<", 48, () => { _editMixer = Cycle(mixers, _editMixer, -1); _signature = null; });
+            AddLabel(mixRow, $"<b>{Spirits.Name(_editMixer)}</b>", 140).alignment = TextAnchor.MiddleCenter;
+            AddButton(mixRow, ">", 48, () => { _editMixer = Cycle(mixers, _editMixer, 1); _signature = null; });
+            AddLabel(mixRow, "", 20);
+            foreach (var g in Spirits.Garnishes)
+            {
+                var garnish = g;
+                bool on = (_editGarnish & g) != 0;
+                AddButton(mixRow, Spirits.Name(g), 90, () => { _editGarnish ^= garnish; _signature = null; }, on ? TabOn : (Color?)null);
+            }
+
+            var spec = new MixSpec(_editSpirit, _editShots, _editMixer, _editGarnish);
+            AddLabel(Row(40), Loc.F("<size=19><color=#aab0bc>{0} · costs the pub <b><color=#e8ecf2>{1}</color></b> · punters expect about <b><color=#e8ecf2>{2}</color></b> · made at a spirits back bar (optics, mixer gun, garnish tray)</color></size>",
+                Spirits.Describe(spec), Money.Format(Spirits.CostPence(spec)), Money.Format(Spirits.GoingRatePence(spec))), 1200);
+
+            var addRow = Row(56);
+            AddButton(addRow, Loc.T("Add to the menu"), 220, () =>
+            {
+                string clean = Drinks.Clean(_editName);
+                if (clean.Length == 0) { PlayerHUD.ShowLocalMessage(Loc.T("Give it a name first."), 2f); return; }
+                ledger.RequestCreateMixRpc(new Unity.Collections.FixedString32Bytes(clean), spec.Pack());
+                _editName = "";
+                _signature = null;
+            }, TabOn);
+            AddLabel(addRow, Loc.F("<size=18><color=#8a90a0>{0} of {1} drinks on the menu</color></size>", active, Drinks.MaxDrinks), 300);
+        }
+
+        private static T Cycle<T>(T[] values, T current, int dir)
+        {
+            int i = Array.IndexOf(values, current);
+            int n = values.Length;
+            return values[((i + dir) % n + n) % n];
         }
 
         private void CycleStyle(int dir)
@@ -749,6 +811,7 @@ namespace BarOwner.UI
                 foreach (var r in Drinks.All)
                 {
                     if (r.Retired) continue;
+                    if (r.Serve == DrinkServe.Mixed) continue; // made from the spirits below
                     var drink = r.Type;
                     var row = Row(54);
                     if (r.Serve == DrinkServe.Bottle)
@@ -761,6 +824,20 @@ namespace BarOwner.UI
                     AddLabel(row, Loc.F("{0} keg   {1}   <size=18><color=#aab0bc>{2} {3:0.0}%</color></size>", Drinks.Name(drink), Money.Format(KegSupplier.KegPricePence(drink)), Drinks.StyleName(r.Style), r.Abv), 620);
                     if (Progression.Has(drink)) AddButton(row, Loc.T("Order"), 140, () => supplier.RequestOrderRpc(drink), TabOn);
                     else AddLabel(row, $"<color=#8a90a0>{Progression.LockedText(Progression.For(drink))}</color>", 300);
+                }
+
+                // Spirits for the optics (mixed drinks): a bottle at a time, carried in to a spirits back bar.
+                if (Progression.Has(Feature.MoreDrinks))
+                {
+                    AddLabel(Row(40), Loc.T("<b>Spirits</b>   <size=18>a 70 cl bottle is 28 shots · delivered out front · carry it to a spirits back bar and press E</size>"), 1200);
+                    foreach (var k in Spirits.Kinds)
+                    {
+                        var kind = k;
+                        var row = Row(54);
+                        AddLabel(row, Loc.F("Bottle of {0}   {1}   <size=18><color=#aab0bc>{2} shots on the optics</color></size>", Spirits.Name(kind), Money.Format(Spirits.BottlePricePence(kind)), Drinks.ShotsOf(kind)), 620);
+                        if (SpiritsBar.Count == 0) AddLabel(row, Loc.T("<color=#8a90a0>needs a spirits back bar</color>"), 300);
+                        else AddButton(row, Loc.T("Order"), 140, () => PubLedger.Instance?.RequestOrderSpiritRpc(kind), TabOn);
+                    }
                 }
             }
 

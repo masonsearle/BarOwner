@@ -18,6 +18,7 @@ namespace BarOwner.Bar
         Lager = 1,
         Bitter = 2,
         Cider = 3,
+        Mixed = 254, // a glass with spirits/mixer in that isn't (yet) one of the pub's mixed drinks
         Slops = 255, // two drinks mixed in one glass. Nobody's paying for that.
     }
 
@@ -30,12 +31,11 @@ namespace BarOwner.Bar
         Bitter = 3,
         Stout = 4,
         Cider = 5,
-        // Later (GDD M27 next): bottles from the bar fridge, then spirits and cocktails. They'll be new styles with
-        // their own way of being served (DrinkRecipe.Serve), so draught code doesn't need to change.
+        Spirit = 6, // spirits and mixers from the optics (GDD M27 phase 3): DrinkRecipe.Mix says what's in it
     }
 
     /// <summary>How it's served: draught from a tap on a cellar line, or a bottle from a bar fridge poured into a glass.</summary>
-    public enum DrinkServe : byte { Draught = 0, Bottle = 1 }
+    public enum DrinkServe : byte { Draught = 0, Bottle = 1, Mixed = 2 }
 
     /// <summary>
     /// One of the pub's drinks (GDD M27): the landlord names it, picks a style and a strength, and sets the price.
@@ -53,7 +53,10 @@ namespace BarOwner.Bar
         public int PricePence;
         /// <summary>Taken off the menu: no more kegs can be ordered and customers stop asking (what's left still pours).</summary>
         public bool Retired;
+        /// <summary>Mixed drinks: what's in it (a packed <see cref="MixSpec"/>); 0 otherwise.</summary>
+        public ushort Mix;
 
+        public MixSpec MixSpec => MixSpec.Unpack(Mix);
         public float Abv => AbvTenths / 10f;
         public DrinkType Type => (DrinkType)Id;
 
@@ -66,10 +69,11 @@ namespace BarOwner.Bar
             s.SerializeValue(ref AbvTenths);
             s.SerializeValue(ref PricePence);
             s.SerializeValue(ref Retired);
+            s.SerializeValue(ref Mix);
         }
 
         public bool Equals(DrinkRecipe o) => Id == o.Id && Name.Equals(o.Name) && Style == o.Style && Serve == o.Serve
-                                             && AbvTenths == o.AbvTenths && PricePence == o.PricePence && Retired == o.Retired;
+                                             && AbvTenths == o.AbvTenths && PricePence == o.PricePence && Retired == o.Retired && Mix == o.Mix;
     }
 
     /// <summary>
@@ -103,6 +107,25 @@ namespace BarOwner.Bar
             AbvTenths = (byte)Mathf.Clamp(abvTenths, 1, 255), PricePence = price,
         };
 
+        /// <summary>A mixed drink (spirits from the optics).</summary>
+        public static DrinkRecipe MakeMixed(byte id, string name, MixSpec mix, int price) => new()
+        {
+            Id = id, Name = new FixedString32Bytes(Clean(name)), Style = DrinkStyle.Spirit, Serve = DrinkServe.Mixed,
+            AbvTenths = (byte)Spirits.AbvTenths(mix), PricePence = price > 0 ? price : Spirits.GoingRatePence(mix), Mix = mix.Pack(),
+        };
+
+        public static bool IsMixed(DrinkType id) => id == DrinkType.Mixed || TryGet(id, out var r) && r.Serve == DrinkServe.Mixed;
+
+        public static MixSpec MixOf(DrinkType id) => TryGet(id, out var r) && r.Serve == DrinkServe.Mixed ? r.MixSpec : default;
+
+        /// <summary>The pub's (non-retired) mixed drink with exactly this in it, or Mixed if there isn't one.</summary>
+        public static DrinkType MatchMix(MixSpec mix)
+        {
+            foreach (var r in All)
+                if (r.Serve == DrinkServe.Mixed && !r.Retired && r.MixSpec.Equals(mix)) return r.Type;
+            return DrinkType.Mixed;
+        }
+
         // ---------------------------------------------------------------- lookups
 
         /// <summary>Where the synced list lives (set by PubLedger).</summary>
@@ -132,6 +155,7 @@ namespace BarOwner.Bar
         {
             if (id == DrinkType.Slops) return Loc.T("Slops");
             if (id == DrinkType.None) return Loc.T("Nothing");
+            if (id == DrinkType.Mixed) return Loc.T("a mixed drink");
             if (NameCache.TryGetValue(id, out var cached)) return cached;
             string name = TryGet(id, out var r) ? r.Name.ToString() : Loc.T("Mystery ale");
             // The three starting drinks keep their translated names until someone renames them.
@@ -156,7 +180,7 @@ namespace BarOwner.Bar
 
         /// <summary>"Golden Lager (lager, 4.2%)".</summary>
         public static string Describe(DrinkType id) => TryGet(id, out var r)
-            ? Loc.F("{0} ({1}{2}, {3:0.0}%)", Name(id), r.Serve == DrinkServe.Bottle ? Loc.T("bottled ") : "", StyleName(r.Style).ToLowerInvariant(), r.Abv) : Name(id);
+            ? r.Serve == DrinkServe.Mixed ? Loc.F("{0} ({1})", Name(id), Spirits.Describe(r.MixSpec)) : Loc.F("{0} ({1}{2}, {3:0.0}%)", Name(id), r.Serve == DrinkServe.Bottle ? Loc.T("bottled ") : "", StyleName(r.Style).ToLowerInvariant(), r.Abv) : Name(id);
 
         public static string StyleName(DrinkStyle s) => s switch
         {
@@ -166,6 +190,7 @@ namespace BarOwner.Bar
             DrinkStyle.Bitter => Loc.T("Bitter"),
             DrinkStyle.Stout => Loc.T("Stout"),
             DrinkStyle.Cider => Loc.T("Cider"),
+            DrinkStyle.Spirit => Loc.T("Spirits"),
             _ => s.ToString(),
         };
 
@@ -186,6 +211,7 @@ namespace BarOwner.Bar
         {
             if (id == DrinkType.Slops) return new Color(0.4f, 0.33f, 0.2f, 0.95f);
             if (id == DrinkType.None) return Color.clear;
+            if (TryGet(id, out var r) && r.Serve == DrinkServe.Mixed) return Spirits.Colour(r.MixSpec);
             return StyleColour(StyleOf(id));
         }
 
@@ -198,11 +224,12 @@ namespace BarOwner.Bar
             DrinkStyle.Bitter => new Color(0.5f, 0.22f, 0.08f),
             DrinkStyle.Stout => new Color(0.12f, 0.1f, 0.1f),
             DrinkStyle.Cider => new Color(0.35f, 0.65f, 0.2f),
+            DrinkStyle.Spirit => Spirits.BottleColour(MixOf(id).Spirit) * 0.9f + new Color(0.1f, 0.1f, 0.1f, 1f),
             _ => Color.grey,
         };
 
         /// <summary>Thickness of the foam head as a fraction of glass height (stout's is a creamy one).</summary>
-        public static float HeadAmount(DrinkType id) => id == DrinkType.None || id == DrinkType.Slops ? 0f : StyleOf(id) switch
+        public static float HeadAmount(DrinkType id) => id == DrinkType.None || id == DrinkType.Slops || IsMixed(id) ? 0f : StyleOf(id) switch
         {
             DrinkStyle.Lager => 0.06f,
             DrinkStyle.PaleAle => 0.05f,
@@ -224,6 +251,7 @@ namespace BarOwner.Bar
             DrinkStyle.Bitter => (32, 50),
             DrinkStyle.Stout => (38, 70),
             DrinkStyle.Cider => (40, 80),
+            DrinkStyle.Spirit => (1, 255),
             _ => (35, 60),
         };
 
@@ -260,7 +288,8 @@ namespace BarOwner.Bar
         public static int GoingRatePence(DrinkStyle s, int abvTenths) =>
             Mathf.Max(150, Mathf.RoundToInt((StyleRatePence(s) + (abvTenths - TypicalAbv(s)) * 6f) / 10f) * 10);
 
-        public static int GoingRatePence(DrinkType id) => TryGet(id, out var r) ? GoingRatePence(r.Style, r.AbvTenths, r.Serve) : 0;
+        public static int GoingRatePence(DrinkType id) => !TryGet(id, out var r) ? 0
+            : r.Serve == DrinkServe.Mixed ? Spirits.GoingRatePence(r.MixSpec) : GoingRatePence(r.Style, r.AbvTenths, r.Serve);
 
         /// <summary>A bottle (330 ml) goes for about 85% of a pint.</summary>
         public static int GoingRatePence(DrinkStyle s, int abvTenths, DrinkServe serve) =>
@@ -287,7 +316,18 @@ namespace BarOwner.Bar
         public static int PricePence(DrinkType id) => GoingRatePence(id);
 
         /// <summary>How much a pint gets you drunk compared with an ordinary 4.2% pint.</summary>
-        public static float Strength(DrinkType id) => id == DrinkType.Slops ? 1f : Mathf.Clamp(Abv(id) / 4.2f, 0.5f, 2.2f);
+        public static float Strength(DrinkType id) => id == DrinkType.Slops ? 1f
+            : TryGet(id, out var r) && r.Serve == DrinkServe.Mixed ? Spirits.Strength(r.MixSpec) : Mathf.Clamp(Abv(id) / 4.2f, 0.5f, 2.2f);
+
+        /// <summary>Can the pub make this mixed drink right now (a spirits bar and enough of the spirit)?</summary>
+        public static bool CanMix(DrinkType id)
+        {
+            if (!TryGet(id, out var r) || r.Serve != DrinkServe.Mixed || SpiritOptic.All.Count == 0) return false;
+            var m = r.MixSpec;
+            return m.Spirit == SpiritKind.None || ShotsOf(m.Spirit) >= m.Shots;
+        }
+
+        public static int ShotsOf(SpiritKind kind) => Economy.PubLedger.Instance != null ? Economy.PubLedger.Instance.ShotsOf(kind) : 0;
 
         // ---------------------------------------------------------------- what's pouring
 
@@ -296,6 +336,7 @@ namespace BarOwner.Bar
         {
             if (drink == DrinkType.None) return false;
             if (IsBottled(drink)) return BarFridge.All.Count > 0 && BottlesOf(drink) > 0;
+            if (IsMixed(drink)) return CanMix(drink);
             foreach (var tap in BeerTap.All)
                 if (tap != null && tap.Drink == drink) return true;
             return false;
@@ -312,6 +353,10 @@ namespace BarOwner.Bar
             if (BarFridge.All.Count > 0)
                 foreach (var r in All)
                     if (r.Serve == DrinkServe.Bottle && !r.Retired && BottlesOf(r.Type) > 0 && !into.Contains(r.Type)) into.Add(r.Type);
+            // Mixed drinks, if there's a spirits bar with the spirit in.
+            if (SpiritOptic.All.Count > 0)
+                foreach (var r in All)
+                    if (r.Serve == DrinkServe.Mixed && !r.Retired && CanMix(r.Type) && !into.Contains(r.Type)) into.Add(r.Type);
             return into;
         }
 

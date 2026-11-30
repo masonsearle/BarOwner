@@ -258,8 +258,9 @@ namespace BarOwner.Saving
                 sockets = KegSocket.All.Select(s => new SocketData { line = (int)s.Line, connected = s.IsConnected, pints = s.Pints, drink = (int)s.Drink }).ToArray(),
                 drinks = (ledger != null ? ledger.DrinkList : Drinks.All).Select(r => new DrinkSave
                 {
-                    id = r.Id, name = r.Name.ToString(), style = (int)r.Style, serve = (int)r.Serve, abv = r.AbvTenths, price = r.PricePence, retired = r.Retired,
+                    id = r.Id, name = r.Name.ToString(), style = (int)r.Style, serve = (int)r.Serve, abv = r.AbvTenths, price = r.PricePence, retired = r.Retired, mix = r.Mix,
                 }).ToArray(),
+                spiritShots = ledger != null ? ledger.ServerSpiritShots() : null,
                 kegs = Keg.All.Where(k => k != null && k.IsSpawned)
                     .Select(k => new KegData { drink = (int)k.Drink, pints = k.Pints, position = k.transform.position, rotation = k.transform.rotation })
                     .ToArray(),
@@ -341,10 +342,15 @@ namespace BarOwner.Saving
                 ledger.ServerClearBottles();
                 if (data.bottles != null)
                     foreach (var b in data.bottles) ledger.ServerAddBottles((DrinkType)b.id, b.count);
+                if (data.spiritShots != null)
+                    for (int i = 1; i < data.spiritShots.Length && i <= Spirits.Kinds.Length; i++)
+                        ledger.ServerAddShots((SpiritKind)i, data.spiritShots[i] - ledger.ShotsOf((SpiritKind)i));
                 if (data.drinks != null && data.drinks.Length > 0)
                     ledger.ServerSetDrinks(data.drinks.Select(d =>
                     {
-                        var r = Drinks.Make((byte)Mathf.Clamp(d.id, 1, 254), d.name, (DrinkStyle)Mathf.Clamp(d.style, 0, Drinks.Styles.Length - 1), d.abv, d.price);
+                        var r = d.serve == (int)DrinkServe.Mixed
+                            ? Drinks.MakeMixed((byte)Mathf.Clamp(d.id, 1, 253), d.name, MixSpec.Unpack((ushort)d.mix), d.price)
+                            : Drinks.Make((byte)Mathf.Clamp(d.id, 1, 253), d.name, (DrinkStyle)Mathf.Clamp(d.style, 0, Drinks.Styles.Length - 1), d.abv, d.price);
                         r.Serve = (DrinkServe)d.serve;
                         r.Retired = d.retired;
                         return r;
@@ -435,6 +441,7 @@ namespace BarOwner.Saving
             public int priceLager, priceBitter, priceCider; // (before custom drinks; kept for older saves)
             public DrinkSave[] drinks;
             public BottleSave[] bottles;
+            public int[] spiritShots;
             public SocketData[] sockets;
             public KegData[] kegs;
             public int[] pendingDeliveries;
@@ -500,7 +507,7 @@ namespace BarOwner.Saving
         {
             public int id;
             public string name;
-            public int style, serve, abv, price;
+            public int style, serve, abv, price, mix;
             public bool retired;
         }
 

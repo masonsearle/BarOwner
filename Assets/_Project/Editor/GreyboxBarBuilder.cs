@@ -1337,6 +1337,11 @@ namespace BarOwner.EditorTools
             public readonly Material Ceiling = Make("Ceiling", new Color(0.85f, 0.8f, 0.7f));
             public readonly Material Wood = Make("Wood", new Color(0.55f, 0.36f, 0.2f));
             public readonly Material WoodDark = Make("WoodDark", new Color(0.3f, 0.19f, 0.11f));
+            public readonly Material Lime = Make("Lime", new Color(0.45f, 0.75f, 0.2f));
+            public readonly Material Lemon = Make("Lemon", new Color(0.98f, 0.88f, 0.25f));
+            public readonly Material Mint = Make("Mint", new Color(0.18f, 0.5f, 0.22f));
+            public readonly Material Ice = MakeTransparent("Ice", new Color(0.9f, 0.96f, 1f, 0.55f));
+            public readonly Material SpiritBottle = MakeTransparent("SpiritBottle", new Color(1f, 1f, 1f, 0.75f));
             public readonly Material Metal = Make("Metal", new Color(0.7f, 0.72f, 0.75f), smoothness: 0.7f, metallic: 0.8f);
             public readonly Material Dark = Make("Dark", new Color(0.12f, 0.12f, 0.14f));
             public readonly Material Hazard = Make("Hazard", new Color(0.9f, 0.7f, 0.1f));

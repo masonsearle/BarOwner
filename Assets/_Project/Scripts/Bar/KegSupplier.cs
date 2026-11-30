@@ -108,9 +108,29 @@ namespace BarOwner.Bar
             return crate;
         }
 
+        // Bottles of spirits on their way (a small box each; not saved: they arrive within the minute).
+        private readonly List<(SpiritKind kind, float arrivesAt)> _spiritPending = new();
+
+        /// <summary>SERVER: a bottle of a spirit is on its way (already paid for).</summary>
+        public void ServerQueueSpirit(SpiritKind kind, float inSeconds)
+        {
+            if (IsServer) _spiritPending.Add((kind, Time.time + inSeconds));
+        }
+
         private void Update()
         {
-            if (!IsServer || _pending.Count == 0) return;
+            if (!IsServer) return;
+            for (int i = _spiritPending.Count - 1; i >= 0; i--)
+            {
+                if (Time.time < _spiritPending[i].arrivesAt) continue;
+                var kind = _spiritPending[i].kind;
+                _spiritPending.RemoveAt(i);
+                Vector3 at = (deliveryPoint != null ? deliveryPoint.position : transform.position) + new Vector3(Random.Range(-0.6f, 0.6f), 0.3f, Random.Range(-0.6f, 0.6f));
+                var box = ServerSpawnCrate(DrinkType.None, 0, at, Quaternion.identity);
+                if (box != null) box.ServerSetSpirit(kind);
+                DayClock.Instance?.ServerAnnounce(Loc.F("Delivery! A bottle of {0} is out front: take it to the spirits back bar.", Spirits.Name(kind)), 3f);
+            }
+            if (_pending.Count == 0) return;
 
             for (int i = _pending.Count - 1; i >= 0; i--)
             {
