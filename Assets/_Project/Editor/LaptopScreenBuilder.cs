@@ -78,8 +78,9 @@ namespace BarOwner.EditorTools
 
             // Build-mode thumbnails (ThumbnailBuilder) and tab icons (art: UI_TabIcon_<Tab>).
             int furnitureCount = 0, decorCount = 0;
-            foreach (int v in System.Enum.GetValues(typeof(BarOwner.Building.FurnitureType))) furnitureCount = Mathf.Max(furnitureCount, v + 1);
-            foreach (int v in System.Enum.GetValues(typeof(BarOwner.Decor.DecorType))) decorCount = Mathf.Max(decorCount, v + 1);
+            // (Both enums are bytes underneath, so convert rather than cast the boxed values.)
+            foreach (object v in System.Enum.GetValues(typeof(BarOwner.Building.FurnitureType))) furnitureCount = Mathf.Max(furnitureCount, System.Convert.ToInt32(v) + 1);
+            foreach (object v in System.Enum.GetValues(typeof(BarOwner.Decor.DecorType))) decorCount = Mathf.Max(decorCount, System.Convert.ToInt32(v) + 1);
             art.furnitureThumbs = new Sprite[furnitureCount];
             foreach (BarOwner.Building.FurnitureType t in System.Enum.GetValues(typeof(BarOwner.Building.FurnitureType)))
                 art.furnitureThumbs[(int)t] = AssetDatabase.LoadAssetAtPath<Sprite>($"{ThumbnailBuilder.ThumbDir}/Furniture_{t}.png");
