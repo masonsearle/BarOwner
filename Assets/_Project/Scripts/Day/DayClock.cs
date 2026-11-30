@@ -71,6 +71,7 @@ namespace BarOwner.Day
         {
             if (!IsServer || !IsSpawned) return;
 
+            if (_phase.Value == PubPhase.Open) ServerOpeningNightKeg();
             switch (_phase.Value)
             {
                 case PubPhase.Open:

@@ -75,13 +75,25 @@ namespace BarOwner.Bar
             _pints.Value = connected ? Mathf.Clamp(pints, 0f, Keg.Capacity) : 0f;
         }
 
+        private bool _lineRanDry; // SERVER: ran out while open (so plugging a full one in gets a cheer)
+
         /// <summary>SERVER: take up to <paramref name="amount"/> pints from the keg. Returns what came out.</summary>
         public float ServerDrain(float amount)
         {
             if (!IsServer || !_connected.Value) return 0f;
             float taken = Mathf.Min(amount, _pints.Value);
             _pints.Value -= taken;
+            if (_pints.Value <= 0.01f) _lineRanDry = true;
             return taken;
+        }
+
+        /// <summary>
+        /// SERVER (opening night, tutorial pubs): the lager keg's nearly done, so it runs dry around 21:00 and the
+        /// new landlord gets their first keg change while it's busy. Only ever lowers what's left.
+        /// </summary>
+        public void ServerNearlyEmpty(float pints)
+        {
+            if (IsServer && _connected.Value && _pints.Value > pints) _pints.Value = pints;
         }
 
         // ---------------------------------------------------------------- IInteractable (local)
@@ -122,10 +134,15 @@ namespace BarOwner.Bar
             if (keg.Grabbable.HolderId != rpcParams.Receive.SenderClientId) return;
             if (Vector3.Distance(keg.transform.position, transform.position) > connectRange) return;
 
+            bool wasDry = _lineRanDry;
             _pints.Value = keg.Pints;
             _drink.Value = keg.Drink;
             _connected.Value = true;
             kegObject.Despawn();
+            _lineRanDry = false;
+            // A line coming back after running dry mid-shift: a little cheer (GDD L11 moment).
+            if (wasDry && keg.Pints > 0.5f && Day.DayClock.Instance != null && Day.DayClock.Instance.Phase != Day.PubPhase.Closed)
+                Day.DayClock.Instance.ServerMoment(Day.Moment.KegBack, transform.position);
         }
 
         /// <summary>

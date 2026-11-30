@@ -26,6 +26,7 @@ namespace BarOwner.Day
         Goal,
         OneEighty,
         TierUp,
+        KegBack,
     }
 
     /// <summary>
@@ -47,6 +48,20 @@ namespace BarOwner.Day
             if (!IsServer) return;
             _everythingUnlocked.Value = everythingUnlocked;
             _milestones.Value = milestones;
+        }
+
+        private bool _openingKegDone;
+
+        /// <summary>
+        /// SERVER, every frame while open: on a tutorial pub's opening night, the lager keg gets low at about 20:40
+        /// so it runs dry around 21:00 (a guided keg change on night 1; the spare's in the cellar).
+        /// </summary>
+        private void ServerOpeningNightKeg()
+        {
+            if (_openingKegDone || EverythingUnlocked || Progression.Day != 1 || Hour < 20.65f) return;
+            _openingKegDone = true;
+            foreach (var s in Bar.KegSocket.All)
+                if (s != null && s.IsSpawned && s.Line == Bar.DrinkType.Lager && s.HasBeer) { s.ServerNearlyEmpty(4f); break; }
         }
 
         /// <summary>SERVER: mark a milestone (cheap to call every time: only the first one counts).</summary>
@@ -94,6 +109,11 @@ namespace BarOwner.Day
                     break;
                 case Moment.OneEighty:
                     CameraShake.Kick(at, 0.5f, 18f);
+                    break;
+                case Moment.KegBack:
+                    Sfx.At(Sfx.CrowdCheer, at, 0.5f);
+                    CameraShake.Kick(at, 0.25f, 12f);
+                    if (near) PlayerHUD.ShowLocalMessage(Loc.T("Back on!"), 1.4f);
                     break;
                 case Moment.TierUp:
                     Sfx.Ui(Sfx.Hired, 0.8f);

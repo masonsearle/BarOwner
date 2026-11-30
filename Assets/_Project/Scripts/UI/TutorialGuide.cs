@@ -821,7 +821,7 @@ namespace BarOwner.UI
                 if (s.Pints < 12f && s.Pints > 0.01f)
                     Tip("kegLow", Loc.T("Running low"), Loc.F("The {0} keg's nearly out. Order another on the laptop (Orders): it's left out front. Carry it down to the cellar, unplug the old one [E] and plug the new one in [E]. Empties go in the cage for your deposit back.", Drinks.NameInText(s.Drink)));
                 else if (s.Pints <= 0.01f)
-                    Tip("kegEmpty", Loc.T("A keg's run dry"), Loc.F("The {0} line's empty: nobody gets one till you change the keg. Spares are ordered on the laptop and left out front.", Drinks.NameInText(s.Drink)));
+                    Tip("kegEmpty", Loc.T("A keg's run dry"), Loc.F("The {0} line's empty: nobody gets one till you change the keg. There's a spare in the cellar; more come from the laptop (Orders).", Drinks.NameInText(s.Drink)));
             }
             var sink = GlassSink.Instance;
             if (serving && sink != null && sink.IsSpawned && sink.Clean == 0 && sink.Owned > 0)
