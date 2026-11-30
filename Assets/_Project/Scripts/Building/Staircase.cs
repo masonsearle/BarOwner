@@ -5,41 +5,82 @@ using UnityEngine;
 namespace BarOwner.Building
 {
     /// <summary>
-    /// A staircase from the ground floor up to the first floor (GDD M28). Its origin is the middle of its footprint;
-    /// it climbs towards local +Z. A ramp collider under the steps is what people (and the NavMesh) walk on; the
-    /// footprint is a trigger. The first floor cuts a stairwell over its upper two thirds.
+    /// A staircase from the ground floor up to the first floor (GDD M28): straight, or turning left or right at a
+    /// half landing (build mode: [T] while placing or moving it changes the shape, like The Sims). Its origin is the
+    /// middle of its footprint; it starts climbing towards local +Z. Ramp colliders under the steps are what people
+    /// (and the NavMesh) walk on; the footprint is a trigger. The deck cuts a stairwell wherever there's no headroom.
     /// </summary>
     public class Staircase : MonoBehaviour
     {
         public const float Length = 5.5f, Width = 1.2f;
+        /// <summary>A turning staircase: two 2.75 m flights and a 1.2 m half landing; 3.95 m square overall.</summary>
+        public const float Flight = 2.75f, TurnSize = Width + Flight;
 
         public static readonly List<Staircase> All = new();
-        /// <summary>A staircase was put in, taken out or moved (the first floor recuts its stairwells).</summary>
+        /// <summary>A staircase was put in, taken out or moved (the deck recuts its stairwells).</summary>
         public static event Action Changed;
 
-        [SerializeField, Tooltip("The sloping box people walk on.")] private BoxCollider ramp;
+        [SerializeField, Tooltip("0 = straight, -1 = turns left at the landing, 1 = turns right.")] private int turn;
+        [SerializeField, Tooltip("The sloping boxes (and the landing) people walk on.")] private BoxCollider[] ramps;
+        [SerializeField, HideInInspector] private BoxCollider ramp; // (older prefabs: one straight ramp)
 
         private Vector3 _lastPos;
         private Quaternion _lastRot;
 
-        public BoxCollider Ramp => ramp;
-
-        /// <summary>The hole in the first floor (world XZ), over the part of the stairs without headroom.</summary>
-        public Rect Stairwell
+        public int Turn => turn;
+        public IEnumerable<BoxCollider> Ramps
         {
             get
             {
-                Vector3 a = transform.TransformPoint(new Vector3(-Width * 0.5f - 0.05f, 0f, -Length / 6f));
-                Vector3 b = transform.TransformPoint(new Vector3(Width * 0.5f + 0.05f, 0f, Length * 0.5f + 0.05f));
-                return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z));
+                if (ramps != null) foreach (var r in ramps) if (r != null) yield return r;
+                if (ramp != null) yield return ramp;
+            }
+        }
+
+        /// <summary>Where you step off at the top (local), at floor level.</summary>
+        public Vector3 ExitLocal => turn == 0 ? new Vector3(0f, 0f, Length * 0.5f - 0.3f)
+            : new Vector3(turn * (TurnSize * 0.5f - 0.3f), 0f, TurnSize * 0.5f - Width * 0.5f);
+
+        /// <summary>The holes in the deck (local XZ rects) over the parts of the stairs without headroom.</summary>
+        public static IEnumerable<Rect> WellsLocal(int turn)
+        {
+            const float pad = 0.05f;
+            if (turn == 0)
+            {
+                yield return Rect.MinMaxRect(-Width * 0.5f - pad, -Length / 6f, Width * 0.5f + pad, Length * 0.5f + pad);
+                yield break;
+            }
+            float h = TurnSize * 0.5f;
+            // The first flight's top third and the landing (x on the far side from the turn), then the second flight.
+            float fx0 = -turn * h, fx1 = -turn * (h - Width);
+            yield return Rect.MinMaxRect(Mathf.Min(fx0, fx1) - pad, -h + Flight * 2f / 3f, Mathf.Max(fx0, fx1) + pad, h + pad);
+            float sx0 = -turn * (h - Width), sx1 = turn * h;
+            yield return Rect.MinMaxRect(Mathf.Min(sx0, sx1) - pad, h - Width - pad, Mathf.Max(sx0, sx1) + pad, h + pad);
+        }
+
+        /// <summary>The stairwells in world XZ.</summary>
+        public IEnumerable<Rect> Wells
+        {
+            get
+            {
+                foreach (var r in WellsLocal(turn))
+                {
+                    Vector3 a = transform.TransformPoint(new Vector3(r.xMin, 0f, r.yMin));
+                    Vector3 b = transform.TransformPoint(new Vector3(r.xMax, 0f, r.yMax));
+                    yield return Rect.MinMaxRect(Mathf.Min(a.x, b.x), Mathf.Min(a.z, b.z), Mathf.Max(a.x, b.x), Mathf.Max(a.z, b.z));
+                }
             }
         }
 
         /// <summary>Is this point (XZ) over any staircase's stairwell?</summary>
         public static bool InStairwell(Vector3 p)
         {
+            var q = new Vector2(p.x, p.z);
             foreach (var s in All)
-                if (s != null && s.isActiveAndEnabled && s.Stairwell.Contains(new Vector2(p.x, p.z))) return true;
+            {
+                if (s == null || !s.isActiveAndEnabled) continue;
+                foreach (var r in s.Wells) if (r.Contains(q)) return true;
+            }
             return false;
         }
 

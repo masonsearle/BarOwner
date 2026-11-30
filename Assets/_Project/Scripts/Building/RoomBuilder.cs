@@ -18,6 +18,8 @@ namespace BarOwner.Building
 
         /// <summary>Raised whenever the set of built rooms changes.</summary>
         public static event Action Changed;
+        /// <summary>Raised after every re-think of the walls (the deck drops its parapet where a wall stands).</summary>
+        public static event Action Rebuilt;
 
         public const float Cell = 0.5f;
 
@@ -129,6 +131,14 @@ namespace BarOwner.Building
         public Vector2 GridMin => gridMin;
         public int GridWidth => _w;
         public int GridHeight => _h;
+        /// <summary>Is there a wall on this storey along a cell edge? (Horizontal: the line below row j; else left of column i.)</summary>
+        public bool WallOnEdge(int level, bool alongX, int i, int j)
+        {
+            var s = _storeys[level];
+            return alongX ? i >= 0 && i < _w && j >= 0 && j <= _h && s.HBlock[i + j * _w]
+                          : i >= 0 && i <= _w && j >= 0 && j < _h && s.VBlock[i + j * (_w + 1)];
+        }
+
         public bool DeckAt(int i, int j) => i >= 0 && j >= 0 && i < _w && j < _h && DeckCell(i, j);
 
         private void Update()
@@ -167,6 +177,7 @@ namespace BarOwner.Building
             bool changed = false;
             for (int level = 0; level < _storeys.Length; level++) changed |= RebuildStorey(level);
             for (int level = 0; level < _storeys.Length; level++) BuildVisuals(level); // lights re-laid even if only inner walls moved
+            Rebuilt?.Invoke();
             if (!changed) return;
             Changed?.Invoke();
             Placeable.RaiseSeatsChanged(); // seats in new rooms become usable (or stop being)

@@ -135,8 +135,7 @@ namespace BarOwner.Customers
                 // Stairs: their ramp is walkable (ground floor to first floor).
                 if (p.TryGetComponent(out Staircase stairs))
                 {
-                    var ramp = stairs.Ramp;
-                    if (ramp != null)
+                    foreach (var ramp in stairs.Ramps)
                         sources.Add(new NavMeshBuildSource
                         {
                             shape = NavMeshBuildSourceShape.Box,

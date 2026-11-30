@@ -63,6 +63,8 @@ namespace BarOwner.Building
         BarFridge = 50,    // glass-door bottle fridge, a back-bar unit
         SpiritsBar = 51,   // back bar with spirit optics, a mixer gun and the garnish tray (mixed drinks)
         Staircase = 52,    // ground floor to the first floor (needs the First floor upgrade, GDD M28)
+        StaircaseLeft = 53,  // the same, turning left at a half landing ([T] in build mode cycles the shapes)
+        StaircaseRight = 54, // ... turning right
     }
 
     /// <summary>Where something may go.</summary>
@@ -156,7 +158,8 @@ namespace BarOwner.Building
             FurnitureType.BarCounter or FurnitureType.BackBar or FurnitureType.BackBarPlain or FurnitureType.BarFridge or FurnitureType.SpiritsBar => PlacementKind.BarPiece,
             FurnitureType.TapLager or FurnitureType.TapBitter or FurnitureType.TapCider or FurnitureType.Till
                 or FurnitureType.GlassRack or FurnitureType.GlassSink or FurnitureType.Glasswasher => PlacementKind.Fixture,
-            FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk or FurnitureType.Staircase => PlacementKind.Facility,
+            FurnitureType.ToiletCubicle or FurnitureType.HandBasin or FurnitureType.OfficeDesk or FurnitureType.Staircase
+                or FurnitureType.StaircaseLeft or FurnitureType.StaircaseRight => PlacementKind.Facility,
             FurnitureType.KitchenFridge or FurnitureType.Fryer or FurnitureType.Grill or FurnitureType.Oven or FurnitureType.KitchenPass => PlacementKind.Facility,
             FurnitureType.Dartboard or FurnitureType.MenuBoard => PlacementKind.WallMount,
             _ when IsBoard(type) => PlacementKind.WallMount,
@@ -214,6 +217,8 @@ namespace BarOwner.Building
             FurnitureType.GlassSink => Loc.T("Glass-washing sink"),
             FurnitureType.ToiletCubicle => Loc.T("Toilet cubicle"),
             FurnitureType.Staircase => Loc.T("Staircase"),
+            FurnitureType.StaircaseLeft => Loc.T("Staircase (turns left)"),
+            FurnitureType.StaircaseRight => Loc.T("Staircase (turns right)"),
             FurnitureType.HandBasin => Loc.T("Hand basin + mirror"),
             FurnitureType.OfficeDesk => Loc.T("Office desk"),
             FurnitureType.PoolTable => Loc.T("Pool table"),
@@ -269,7 +274,7 @@ namespace BarOwner.Building
             FurnitureType.GlassRack => 4000,
             FurnitureType.GlassSink => 10000,
             FurnitureType.ToiletCubicle => 25000,
-            FurnitureType.Staircase => 90000,
+            FurnitureType.Staircase or FurnitureType.StaircaseLeft or FurnitureType.StaircaseRight => 90000,
             FurnitureType.HandBasin => 8000,
             FurnitureType.OfficeDesk => 12000,
             FurnitureType.PoolTable => 50000,
@@ -321,7 +326,8 @@ namespace BarOwner.Building
             FurnitureType.Till => Loc.T("goes on a bar counter"),
             FurnitureType.GlassRack or FurnitureType.GlassSink => Loc.T("goes on a bar counter or back bar"),
             FurnitureType.ToiletCubicle => Loc.T("customers queue outside the door; back it against a wall"),
-            FurnitureType.Staircase => Loc.T("up to the first floor (needs the First floor upgrade): place it on the ground floor; it climbs away from you"),
+            FurnitureType.Staircase or FurnitureType.StaircaseLeft or FurnitureType.StaircaseRight =>
+                Loc.T("up to the first floor (needs the First floor upgrade): on the ground floor, climbing away from you. [T] changes the shape: straight, turn left, turn right"),
             FurnitureType.HandBasin => Loc.T("where customers wash their hands after the loo; back it against a wall"),
             FurnitureType.OfficeDesk => Loc.T("the laptop lives here once you've bought it"),
             FurnitureType.PoolTable => Loc.T("4 spots round it to stand and watch; the lads love one"),
@@ -521,7 +527,7 @@ namespace BarOwner.Building
             if (footprint != null && footprint.GetComponentInParent<Staircase>() != null)
             {
                 if (!ExpansionManager.IsUnlocked(ExpansionId.FirstFloor)) { reason = Loc.T("Buy the First floor upgrade on the laptop first"); return false; }
-                Vector3 top = position + rotation * new Vector3(0f, UpperFloor.Height + 1f, Staircase.Length * 0.5f - 0.3f);
+                Vector3 top = position + rotation * (footprint.GetComponentInParent<Staircase>().ExitLocal + Vector3.up * (UpperFloor.Height + 1f));
                 if (position.y > 1f || !PubZones.IsIndoorOpen(probe) || !RoomBuilder.IsDeck(top))
                 {
                     reason = Loc.T("Stairs go on the ground floor, inside the building, with the top end under the first floor");
@@ -533,7 +539,9 @@ namespace BarOwner.Building
             {
                 case PlacementKind.Structure:
                     // Upstairs, walls go anywhere on the deck (the roofs of the building and your rooms).
-                    if (UpperFloor.LevelOf(position) > 0 ? !RoomBuilder.IsDeck(probe, true) || PubZones.IsBehindBar(probe)
+                    // (A wall can stand on the deck's edge, over the parapet: either side being deck will do.)
+                    Vector3 across = rotation * Vector3.forward * 0.26f;
+                    if (UpperFloor.LevelOf(position) > 0 ? !(RoomBuilder.IsDeck(probe + across, true) || RoomBuilder.IsDeck(probe - across, true)) || PubZones.IsBehindBar(probe)
                         : (!PubZones.IsIndoorOpen(probe) && !PubZones.OnLand(probe)) || PubZones.IsBehindBar(probe))
                     {
                         reason = Loc.T("Walls go on your land or inside the pub (not behind the bar)");

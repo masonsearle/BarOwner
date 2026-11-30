@@ -113,6 +113,7 @@ namespace BarOwner.EditorTools
                         ArtSkin(root, "Prop_Doorway");
                         box.center = new Vector3(0f, 1.575f, 0f); box.size = new Vector3(1f, 3.15f, 0.12f);
                         box.isTrigger = true;
+                        root.AddComponent<DoorwayJoin>(); // doorways side by side open into one wide arch
                         break;
                     }
                     case FurnitureType.BarCounter:
@@ -266,7 +267,9 @@ namespace BarOwner.EditorTools
                         BuildSpiritsBar(root, m, box);
                         break;
                     case FurnitureType.Staircase:
-                        BuildStaircase(root, m, box);
+                    case FurnitureType.StaircaseLeft:
+                    case FurnitureType.StaircaseRight:
+                        BuildStaircase(root, m, box, type == FurnitureType.StaircaseLeft ? -1 : type == FurnitureType.StaircaseRight ? 1 : 0);
                         break;
                     case FurnitureType.TapLager:
                     case FurnitureType.TapBitter:
@@ -444,43 +447,82 @@ namespace BarOwner.EditorTools
         /// and the ice & garnish tray on the left. Staff stand on its +Z side like any back bar.
         /// </summary>
         /// <summary>
-        /// A staircase (GDD M28): 1.2 m wide, 5.5 m long, climbing 3.3 m towards +Z from the middle of its footprint.
-        /// People walk on an invisible ramp under the steps; the footprint is a trigger that reaches up past the first
-        /// floor so nothing's built over the stairwell. Art to come (Prop_Staircase); greybox steps until then.
+        /// A staircase (GDD M28). Straight: 1.2 m wide, 5.5 m long, climbing 3.3 m towards +Z from the middle of its
+        /// footprint. Turning (turn = -1 left, 1 right): two 2.75 m flights of 8 steps with a 1.2 m half landing at
+        /// 1.65 m, 3.95 m square overall. People walk on invisible ramps under the steps; the footprint is a trigger
+        /// reaching up past the first floor so nothing's built over the stairwell. Art to come; greybox steps until then.
         /// </summary>
-        private static void BuildStaircase(GameObject root, Palette m, BoxCollider box)
+        private static void BuildStaircase(GameObject root, Palette m, BoxCollider box, int turn)
         {
-            const float L = Staircase.Length, W = Staircase.Width, H = UpperFloor.Height;
+            const float W = Staircase.Width, H = UpperFloor.Height;
             box.isTrigger = true;
-            box.center = new Vector3(0f, (H + 1.3f) * 0.5f, 0f);
-            box.size = new Vector3(W, H + 1.3f, L);
-            if (ArtProp(root.transform, "Prop_Staircase", Vector3.zero) == null)
+            var ramps = new List<BoxCollider>();
+            string art = turn == 0 ? "Prop_Staircase" : turn < 0 ? "Prop_Staircase_Left" : "Prop_Staircase_Right";
+            bool hasArt = ArtProp(root.transform, art, Vector3.zero) != null;
+
+            // One flight: from 'start' (local, at floor height y0) along 'dir' for 'length', rising 'rise', 'steps' steps.
+            void FlightOf(Vector3 start, Vector3 dir, float length, float y0, float rise, int steps)
             {
-                const int steps = 16;
-                float rise = H / steps, run = L / steps;
-                for (int i = 0; i < steps; i++)
+                float run = length / steps, stepRise = rise / steps;
+                var rot = Quaternion.LookRotation(dir);
+                if (!hasArt)
+                    for (int i = 0; i < steps; i++)
+                    {
+                        float top = y0 + (i + 1) * stepRise;
+                        var step = Primitive(PrimitiveType.Cube, "Step", root.transform, start + dir * ((i + 0.5f) * run) + Vector3.up * (top * 0.5f), new Vector3(W, top, run), i % 2 == 0 ? m.Wood : m.WoodDark, false);
+                        step.transform.localRotation = rot;
+                    }
+                var go = new GameObject("Ramp");
+                go.transform.SetParent(root.transform, false);
+                float angle = Mathf.Atan2(rise, length) * Mathf.Rad2Deg, slopeLen = Mathf.Sqrt(rise * rise + length * length);
+                go.transform.localPosition = start + dir * (length * 0.5f) + Vector3.up * (y0 + rise * 0.5f - 0.05f);
+                go.transform.localRotation = rot * Quaternion.Euler(-angle, 0f, 0f);
+                var ramp = go.AddComponent<BoxCollider>();
+                ramp.size = new Vector3(W - 0.1f, 0.1f, slopeLen + 0.15f);
+                ramps.Add(ramp);
+            }
+
+            if (turn == 0)
+            {
+                const float L = Staircase.Length;
+                box.center = new Vector3(0f, (H + 1.3f) * 0.5f, 0f);
+                box.size = new Vector3(W, H + 1.3f, L);
+                FlightOf(new Vector3(0f, 0f, -L * 0.5f), Vector3.forward, L, 0f, H, 16);
+                if (!hasArt)
                 {
-                    float top = (i + 1) * rise;
-                    Primitive(PrimitiveType.Cube, "Step", root.transform, new Vector3(0f, top * 0.5f, -L * 0.5f + (i + 0.5f) * run), new Vector3(W, top, run), i % 2 == 0 ? m.Wood : m.WoodDark, false);
-                }
-                // Handrails both sides, along the slope.
-                float slope = Mathf.Atan2(H, L) * Mathf.Rad2Deg, len = Mathf.Sqrt(H * H + L * L);
-                foreach (float side in new[] { -1f, 1f })
-                {
-                    var rail = Primitive(PrimitiveType.Cube, "Handrail", root.transform, new Vector3(side * (W * 0.5f - 0.03f), H * 0.5f + 0.95f, 0f), new Vector3(0.05f, 0.06f, len), m.Brass, false);
-                    rail.transform.localRotation = Quaternion.Euler(-slope, 0f, 0f);
+                    float slope = Mathf.Atan2(H, L) * Mathf.Rad2Deg, len = Mathf.Sqrt(H * H + L * L);
+                    foreach (float side in new[] { -1f, 1f })
+                    {
+                        var rail = Primitive(PrimitiveType.Cube, "Handrail", root.transform, new Vector3(side * (W * 0.5f - 0.03f), H * 0.5f + 0.95f, 0f), new Vector3(0.05f, 0.06f, len), m.Brass, false);
+                        rail.transform.localRotation = Quaternion.Euler(-slope, 0f, 0f);
+                    }
                 }
             }
-            // The walking surface (and what the NavMesh uses): a thin box along the slope, just under the step noses.
-            var rampGo = new GameObject("Ramp");
-            rampGo.transform.SetParent(root.transform, false);
-            float angle = Mathf.Atan2(H, L) * Mathf.Rad2Deg, length = Mathf.Sqrt(H * H + L * L);
-            rampGo.transform.localPosition = new Vector3(0f, H * 0.5f - 0.05f, 0f);
-            rampGo.transform.localRotation = Quaternion.Euler(-angle, 0f, 0f);
-            var ramp = rampGo.AddComponent<BoxCollider>();
-            ramp.size = new Vector3(W - 0.1f, 0.1f, length + 0.15f);
+            else
+            {
+                const float S = Staircase.TurnSize, F = Staircase.Flight;
+                float half = S * 0.5f, mid = H * 0.5f;
+                box.center = new Vector3(0f, (H + 1.3f) * 0.5f, 0f);
+                box.size = new Vector3(S, H + 1.3f, S);
+                float firstX = -turn * (half - W * 0.5f);
+                // First flight up +Z, then the half landing, then the second flight towards the turn.
+                FlightOf(new Vector3(firstX, 0f, -half), Vector3.forward, F, 0f, mid, 8);
+                var landing = new GameObject("Landing");
+                landing.transform.SetParent(root.transform, false);
+                landing.transform.localPosition = new Vector3(firstX, mid - 0.05f, half - W * 0.5f);
+                var landingBox = landing.AddComponent<BoxCollider>();
+                landingBox.size = new Vector3(W, 0.1f, W);
+                ramps.Add(landingBox);
+                if (!hasArt) Primitive(PrimitiveType.Cube, "LandingBlock", root.transform, new Vector3(firstX, mid * 0.5f, half - W * 0.5f), new Vector3(W, mid, W), m.WoodDark, false);
+                FlightOf(new Vector3(-turn * (half - W), mid, half - W * 0.5f), new Vector3(turn, 0f, 0f), F, mid, mid, 8);
+            }
             var stairs = root.AddComponent<Staircase>();
-            SetRef(stairs, "ramp", ramp);
+            var so = new SerializedObject(stairs);
+            so.FindProperty("turn").intValue = turn;
+            var list = so.FindProperty("ramps");
+            list.arraySize = ramps.Count;
+            for (int i = 0; i < ramps.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = ramps[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void BuildSpiritsBar(GameObject root, Palette m, BoxCollider box)

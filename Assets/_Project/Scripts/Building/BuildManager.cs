@@ -184,6 +184,27 @@ namespace BarOwner.Building
             return host.transform.rotation * Quaternion.Euler(0f, turn, 0f);
         }
 
+        /// <summary>Any client: swap a staircase for another shape (straight / turn left / turn right) where it stands.</summary>
+        [Rpc(SendTo.Server)]
+        public void RequestReshapeStairsRpc(NetworkObjectReference target, FurnitureType shape)
+        {
+            if (!BuildingAllowed || !target.TryGet(out NetworkObject obj) || !obj.TryGetComponent(out Placeable old)) return;
+            if (old.GetComponent<Staircase>() == null) return;
+            if (shape != FurnitureType.Staircase && shape != FurnitureType.StaircaseLeft && shape != FurnitureType.StaircaseRight) return;
+            var prefab = FurniturePrefab(shape);
+            if (prefab == null) return;
+            Vector3 position = old.transform.position;
+            Quaternion rotation = old.transform.rotation;
+            if (!BuildRules.CanPlace(prefab.GetComponent<BoxCollider>(), position, rotation, obj.gameObject, out string why, PlacementKind.Facility))
+            {
+                DayClock.Instance?.ServerAnnounce(why ?? Loc.T("That shape doesn't fit there"), 2f);
+                return;
+            }
+            obj.Despawn();
+            SpawnFurniture(shape, position, rotation);
+            QueueNavRebuild();
+        }
+
         [Rpc(SendTo.Server)]
         public void RequestMoveRpc(NetworkObjectReference target, Vector3 position, float yaw)
         {

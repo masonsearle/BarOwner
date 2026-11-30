@@ -13,6 +13,20 @@ name from `Art/Props`; then run **Build Pub Scene**.
   rods) would be lovely.
 - **No colliders** are needed: the code adds an invisible ramp people walk on.
 
+## 1b. `Prop_Staircase_Left.fbx` and `Prop_Staircase_Right.fbx` (turning stairs)
+- Two flights of 8 steps with a **1.2 m half landing** at 1.65 m: **3.95 × 3.95 m** overall, rising 3.3 m.
+- **Origin:** on the floor at the middle of the 3.95 m square. The first flight starts at z −1.975 and climbs
+  towards +Z along one side (x −1.975…−0.775 for the right-turning one, mirrored for the left); the landing fills the
+  far corner (z 0.775…1.975); the second flight climbs towards +X (right) or −X (left) along z 0.775…1.975 and steps
+  off at the far side at y 3.3.
+- Same look as the straight one: treads, closed strings, spindles and handrails, newel posts at the landing.
+
+## 1c. `Prop_Doorway.fbx`: split the jambs
+- Doorways placed side by side now open into one wide arch: the code hides the posts between them.
+- Please re-export `Prop_Doorway` with the two side posts/architraves as separate children named **`Jamb_L`**
+  (−X side) and **`Jamb_R`** (+X side), and the head/lintel as **`Header`** running the full 1 m. Until then a joined
+  doorway shows its greybox pieces.
+
 ## 2. `Prop_Balustrade.fbx` (nice to have)
 - A 1 m length of banister rail with spindles, about 0.95 m high, origin on the floor at the middle, running along
   local X. The code will line the stairwell's open edges upstairs with these in a later pass.

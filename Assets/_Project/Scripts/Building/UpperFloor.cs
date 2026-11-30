@@ -43,6 +43,7 @@ namespace BarOwner.Building
             Instance = this;
             Staircase.Changed += Rebuild;
             RoomBuilder.Changed += Rebuild;
+            RoomBuilder.Rebuilt += Rebuild;
             Rebuild();
         }
 
@@ -50,6 +51,7 @@ namespace BarOwner.Building
         {
             Staircase.Changed -= Rebuild;
             RoomBuilder.Changed -= Rebuild;
+            RoomBuilder.Rebuilt -= Rebuild;
             if (Instance == this) Instance = null;
         }
 
@@ -113,10 +115,11 @@ namespace BarOwner.Building
                     }
                     // A parapet along every edge that drops off the deck (not round stairwells).
                     bool Off(int ni, int nj) => ni < 0 || nj < 0 || ni >= w || nj >= h || !deck[ni + nj * w];
-                    if (Off(i - 1, j)) Parapet(wall, new Vector3(x0, 0f, z0), new Vector3(x0, 0f, z1), Vector3.left);
-                    if (Off(i + 1, j)) Parapet(wall, new Vector3(x1, 0f, z1), new Vector3(x1, 0f, z0), Vector3.right);
-                    if (Off(i, j - 1)) Parapet(wall, new Vector3(x1, 0f, z0), new Vector3(x0, 0f, z0), Vector3.back);
-                    if (Off(i, j + 1)) Parapet(wall, new Vector3(x0, 0f, z1), new Vector3(x1, 0f, z1), Vector3.forward);
+                    // (No parapet where you've built a wall upstairs along the edge.)
+                    if (Off(i - 1, j) && !rooms.WallOnEdge(1, false, i, j)) Parapet(wall, new Vector3(x0, 0f, z0), new Vector3(x0, 0f, z1), Vector3.left);
+                    if (Off(i + 1, j) && !rooms.WallOnEdge(1, false, i + 1, j)) Parapet(wall, new Vector3(x1, 0f, z1), new Vector3(x1, 0f, z0), Vector3.right);
+                    if (Off(i, j - 1) && !rooms.WallOnEdge(1, true, i, j)) Parapet(wall, new Vector3(x1, 0f, z0), new Vector3(x0, 0f, z0), Vector3.back);
+                    if (Off(i, j + 1) && !rooms.WallOnEdge(1, true, i, j + 1)) Parapet(wall, new Vector3(x0, 0f, z1), new Vector3(x1, 0f, z1), Vector3.forward);
                 }
                 // Floor colliders: one box per run of solid cells along the row.
                 int run = 0;

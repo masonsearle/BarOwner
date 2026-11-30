@@ -790,9 +790,38 @@ namespace BarOwner.UI
             MakeGhost(placeable.gameObject);
         }
 
+        private static bool IsStairs(FurnitureType t) => t == FurnitureType.Staircase || t == FurnitureType.StaircaseLeft || t == FurnitureType.StaircaseRight;
+
+        private static FurnitureType NextStairs(FurnitureType t) => t switch
+        {
+            FurnitureType.Staircase => FurnitureType.StaircaseLeft,
+            FurnitureType.StaircaseLeft => FurnitureType.StaircaseRight,
+            _ => FurnitureType.Staircase,
+        };
+
         private void UpdateGhost(Keyboard kb, Mouse mouse, bool overUi)
         {
             if (_moving != null && !_moving.IsSpawned) { CancelGhost(); return; }
+
+            // Stairs: [T] changes the shape (straight, turn left, turn right), like The Sims.
+            if (kb.tKey.wasPressedThisFrame)
+            {
+                var current = _buyingFurniture ?? (_moving != null && !_moving.IsDecor ? _moving.Furniture : (FurnitureType?)null);
+                if (current.HasValue && IsStairs(current.Value))
+                {
+                    var next = NextStairs(current.Value);
+                    if (_moving != null)
+                    {
+                        BuildManager.Instance?.RequestReshapeStairsRpc(_moving.NetworkObject, next);
+                        CancelGhost();
+                        return;
+                    }
+                    float keepYaw = _yaw;
+                    StartBuying(next, null);
+                    _yaw = keepYaw;
+                    SetStatus(FurnitureCatalog.Name(next));
+                }
+            }
 
             bool free = kb.leftAltKey.isPressed || kb.rightAltKey.isPressed;
             float step = _structure ? 90f : free ? 5f : 45f;
